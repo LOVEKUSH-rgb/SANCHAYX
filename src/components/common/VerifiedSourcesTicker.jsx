@@ -11,7 +11,7 @@ export const VerifiedSourcesTicker = () => {
     { name: 'LIC of India', detail: t('ticker.activePlans38', '38 Verified Active Plans') },
     { name: 'PFRDA', detail: t('ticker.pfrdaData', 'APY & NPS Statutory Data') },
     { name: 'Income Tax Dept', detail: t('ticker.taxRules', 'Sec 80C & 10(10D) Rules') },
-    { name: 'myScheme / DBT', detail: t('ticker.freeBenefits22', '22+ Free Sovereign Benefits') },
+    { name: 'myScheme / DBT', detail: t('ticker.freeBenefits21', '21+ Active Free Benefits') },
   ];
 
   return (

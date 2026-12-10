@@ -204,8 +204,8 @@ export function calculateLocalRecommendations(profile = {}, goal = {}, preferenc
       officialAuthority: item.officialAuthority || item.authority || 'Government of India',
       official_url: item.official_url || item.officialSourceUrl || 'https://india.gov.in',
       officialSourceUrl: item.officialSourceUrl || item.official_url || 'https://india.gov.in',
-      last_verified_date: item.last_verified_date || item.lastVerifiedDate || '2026-08-29',
-      lastVerifiedDate: item.lastVerifiedDate || item.last_verified_date || '2026-08-29',
+      last_verified_date: item.last_verified_date || item.lastVerifiedDate || null,
+      lastVerifiedDate: item.lastVerifiedDate || item.last_verified_date || null,
       benefits: {
         interest_rate: ben.interest_rate || item.currentInterestRate || ben.amount || 'Statutory Benefit',
         summary: ben.summary || item.descriptionSimple

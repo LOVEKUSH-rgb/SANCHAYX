@@ -101,9 +101,12 @@ GOV_SCHEME_INDICATOR_KEYWORDS = [
     "ప్రభుత్వ పథకాలు", "ప్రభుత్వ పథకం", "పథకాలు", "పథకం", "యోజన",
     # Specific Sovereign Identifiers
     "ppf", "ssy", "apy", "nps", "scss", "nsc", "kvp", "pmjdy", "pmkisan", "pm-kisan",
-    "pm-jay", "pmjay", "pmfby", "pmmvy", "mssc", "pm-kmy", "pm-sym", "pmsvanidhi",
+    "pm-jay", "pmjay", "pmfby", "pmmvy", "mssc", "pmvvy", "pm-kmy", "pm-sym", "pmsvanidhi",
     "sukanya samriddhi", "atal pension", "public provident fund", "national pension",
-    "kisan vikas patra", "senior citizen savings", "mahila samman"
+    "kisan vikas patra", "senior citizen savings", "mahila samman", "vaya vandana",
+    "rajshree", "lado protsahan", "rythu bharosa", "annadata sukhibhava", "ntr bharosa",
+    "pension kanuka", "rythu bandhu", "cheyutha", "aasara", "bsky", "biju swasthya",
+    "gopabandhu", "gjay", "kalia", "cm-kisan", "biju pucca ghar", "antyodaya gruha"
 ]
 
 
@@ -111,6 +114,7 @@ FREE_BENEFIT_INDICATOR_KEYWORDS = [
     "free", "muft", "mufat", "nishulk", "shulk", "scholarship", "chhatravratti",
     "coaching", "free coaching", "free training", "free rice", "pmgkay", "pm daksh",
     "pm-daksh", "smile", "transgender", "dhtess", "hsmis", "vjnt", "sebc", "nagaland",
+    "naya savera", "नया सवेरा",
     "free benefits", "free assistance", "free yojana", "free scheme", "muft yojana",
     "free scooty", "free food", "free tablet", "free laptop", "stipend",
     "free plans", "free plan", "free schemes", "subsidy", "subsidies",
@@ -195,6 +199,9 @@ def detect_query_domain(message: str, context: Optional[Dict[str, Any]] = None) 
         return "MIXED"
     if has_lic and has_free:
         return "MIXED"
+    if ("naya savera" in msg_lower or "नया सवेरा" in msg_lower) and not has_lic and not any(w in msg_lower for w in ["ppf", "ssy", "apy", "nps", "scss", "nsc", "kvp", "mssc", "pmvvy"]):
+        return "FREE_BENEFITS"
+
     if has_gov and has_free and not is_compound_free:
         return "MIXED"
 

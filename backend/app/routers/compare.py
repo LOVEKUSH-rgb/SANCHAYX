@@ -41,12 +41,29 @@ def compare_schemes(req: CompareRequest):
         # Extract Fields
         name = doc.get("name", sid)
         category = doc.get("category", "")
-        authority = doc.get("authority", doc.get("official_authority", "Government of India"))
-        official_url = doc.get("official_url", doc.get("official_source_url", "https://india.gov.in"))
-        ver = doc.get("verification", {})
-        verified = doc.get("verified", ver.get("status") == "VERIFIED")
-        ver_status = str(doc.get("verification_status") or ver.get("status") or "verified").lower()
-        last_date = doc.get("last_verified_date") or ver.get("last_verified") or "2026-08-29"
+        ownership = doc.get("ownership") if isinstance(doc.get("ownership"), dict) else {}
+        authority = doc.get("authority") or doc.get("official_authority") or ownership.get("ministry") or "Government of India"
+        ver = doc.get("verification") if isinstance(doc.get("verification"), dict) else {}
+        official_url = doc.get("official_url") or doc.get("official_source_url") or ver.get("official_url")
+        raw_ver_status = doc.get("verification_status") or ver.get("status") or ("verified" if doc.get("verified") else "unverified")
+        ver_status = str(raw_ver_status).lower()
+        verified = bool(doc.get("verified")) if "verified" in doc else (ver_status == "verified")
+        raw_status = doc.get("status")
+        status_obj = raw_status if isinstance(raw_status, dict) else {}
+        active_val = doc.get("active") if "active" in doc else status_obj.get("active")
+        legacy_val = doc.get("legacy") if "legacy" in doc else status_obj.get("legacy")
+        lifecycle_val = (
+            doc.get("lifecycle_status")
+            or status_obj.get("lifecycle_status")
+            or (raw_status if isinstance(raw_status, str) else None)
+        )
+        superseded_val = doc.get("superseded_by") or status_obj.get("superseded_by")
+        transition_val = (
+            doc.get("transition_note")
+            or status_obj.get("transition_note")
+            or doc.get("lifecycle_warning")
+        )
+        last_date = doc.get("last_verified_date") or ver.get("last_verified")
 
         elig = doc.get("eligibility", {})
         min_age = elig.get("min_age") if "min_age" in elig else elig.get("age_min")
@@ -124,7 +141,13 @@ def compare_schemes(req: CompareRequest):
             image_url=img_url,
             is_insurance=is_insurance,
             user_eligible=user_eligible,
-            eligibility_reasons=reasons
+            eligibility_reasons=reasons,
+            active=active_val,
+            legacy=bool(legacy_val) if legacy_val is not None else None,
+            lifecycle_status=lifecycle_val,
+            superseded_by=superseded_val,
+            transition_note=transition_val,
+            verification_note=ver.get("verification_note"),
         ))
 
     summary = (

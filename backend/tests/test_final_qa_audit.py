@@ -78,10 +78,15 @@ class SanchayComprehensiveQAAudit(unittest.TestCase):
         lic_ids = [p.get("plan_id") for p in active_lic]
         self.assertEqual(len(lic_ids), len(set(lic_ids)), "LIC plan IDs must be strictly unique.")
 
-        # 3. Free Benefits (Phase 22 requirement: exactly 22 unique free benefits)
-        self.assertEqual(len(self.all_fb), 22, f"Expected exactly 22 unique Free Benefits, found {len(self.all_fb)}")
+        # 3. Free Benefits (historical total preserved + active vs discontinued separated)
         fb_ids = [b.get("benefit_id") for b in self.all_fb]
         self.assertEqual(len(fb_ids), len(set(fb_ids)), "Free Benefit IDs must be strictly unique.")
+        active_fb = [b for b in self.all_fb if b.get("status") == "active_listed"]
+        discontinued_fb = [b for b in self.all_fb if b.get("status") == "discontinued"]
+        self.assertGreaterEqual(len(self.all_fb), 22)
+        self.assertEqual(len(self.all_fb), len(active_fb) + len(discontinued_fb))
+        self.assertGreaterEqual(len(active_fb), 21)
+        self.assertGreaterEqual(len(discontinued_fb), 1)
 
     # =========================================================================
     # PHASE 2 & 3: GOVERNMENT SCHEME FILTERS & COMBINATIONS AUDIT
@@ -335,8 +340,10 @@ class SanchayComprehensiveQAAudit(unittest.TestCase):
     # PHASE 12, 13, 14, 15, 16: FREE BENEFITS FILTERS, TYPES & ENGINE AUDIT
     # =========================================================================
     def test_12_free_benefits_unique_count_and_categories(self):
-        """[Phase 12] Verify unique count of 22 and valid categories in Free Benefits."""
-        self.assertEqual(len(self.all_fb), 22, f"Target count is exactly 22 unique free benefits, found {len(self.all_fb)}")
+        """[Phase 12] Verify Free Benefits catalog integrity, active/discontinued split, and valid categories."""
+        active_fb = [b for b in self.all_fb if b.get("status") == "active_listed"]
+        self.assertGreaterEqual(len(self.all_fb), 22)
+        self.assertGreaterEqual(len(active_fb), 21)
         for b in self.all_fb:
             self.assertIsNotNone(b.get("category"), f"Benefit {b.get('benefit_id')} missing category.")
 
@@ -471,13 +478,16 @@ class SanchayComprehensiveQAAudit(unittest.TestCase):
         self.assertGreater(len(rec_res.recommendations), 0)
 
         # 3. Free Benefits Router
-        fb_list = list_free_benefits()
-        self.assertEqual(len(fb_list), 22)
+        fb_active = list_free_benefits()
+        fb_all = list_free_benefits(include_discontinued=True)
+        self.assertEqual(len(fb_all), len(self.all_fb))
+        self.assertEqual(len(fb_active), sum(1 for b in self.all_fb if b.get("status") == "active_listed"))
+        self.assertFalse(any(b.get("status") == "discontinued" for b in fb_active))
         fb_eval_req = FreeBenefitsEvaluationRequest(
             profile=FreeBenefitUserProfile(age=24, state="Rajasthan", annual_family_income=250000.0, occupation="job_seeker")
         )
         fb_eval_res = evaluate_free_benefits(fb_eval_req)
-        self.assertEqual(fb_eval_res.total_evaluated, 22)
+        self.assertEqual(fb_eval_res.total_evaluated, len(fb_active))
         self.assertGreater(fb_eval_res.eligible_count, 0)
 
         # 4. LIC Router

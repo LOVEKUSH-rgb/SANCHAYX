@@ -6,6 +6,7 @@ import { SakhiFloatingButton } from '../components/assistant/SakhiFloatingButton
 import { SakhiChatPanel } from '../components/assistant/SakhiChatPanel';
 import { getFreeBenefits } from '../services/api';
 import { FALLBACK_FREE_BENEFITS, filterLocalFreeBenefits } from '../data/freeBenefitsFallback';
+import { INDIAN_STATES, INDIAN_UNION_TERRITORIES } from '../data/indiaJurisdictions';
 import { FreeBenefitDetailsModal } from '../components/free_benefits/FreeBenefitDetailsModal';
 import { FreeBenefitEligibilityModal } from '../components/free_benefits/FreeBenefitEligibilityModal';
 import { useLanguage } from '../context/LanguageContext';
@@ -17,7 +18,9 @@ export const FreeBenefitsPage = () => {
   const { savedPlanIds, addToMyPlans, removeFromMyPlans, isAuthenticated, openAuthModal } = useAuth();
   const [sakhiChatOpen, setSakhiChatOpen] = useState(false);
 
-  const [benefits, setBenefits] = useState(FALLBACK_FREE_BENEFITS);
+  const [benefits, setBenefits] = useState(
+    FALLBACK_FREE_BENEFITS.filter(b => b.status === 'active_listed')
+  );
   const [loading, setLoading] = useState(false);
 
   // Filters
@@ -40,6 +43,7 @@ export const FreeBenefitsPage = () => {
       category: selectedCategory !== 'all' ? selectedCategory : undefined,
       benefit_type: selectedBenefitType !== 'all' ? selectedBenefitType : undefined,
       status: activeOnly ? 'active_listed' : undefined,
+      include_discontinued: !activeOnly,
       q: searchQuery.trim() || undefined
     };
 
@@ -161,16 +165,18 @@ export const FreeBenefitsPage = () => {
                   onChange={(e) => setSelectedState(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl bg-[#060b08] border border-emerald-500/25 font-bold text-white focus:border-emerald-400 focus:outline-hidden"
                 >
-                  <option value="all" className="bg-[#0c1611] text-white">All States & All India</option>
+                  <option value="all" className="bg-[#0c1611] text-white">All States, UTs & Central</option>
                   <option value="All India" className="bg-[#0c1611] text-white">All India (Central Schemes)</option>
-                  <option value="Assam" className="bg-[#0c1611] text-white">Assam</option>
-                  <option value="Delhi" className="bg-[#0c1611] text-white">Delhi</option>
-                  <option value="Gujarat" className="bg-[#0c1611] text-white">Gujarat</option>
-                  <option value="Haryana" className="bg-[#0c1611] text-white">Haryana</option>
-                  <option value="Maharashtra" className="bg-[#0c1611] text-white">Maharashtra</option>
-                  <option value="Nagaland" className="bg-[#0c1611] text-white">Nagaland</option>
-                  <option value="Puducherry" className="bg-[#0c1611] text-white">Puducherry</option>
-                  <option value="Rajasthan" className="bg-[#0c1611] text-white">Rajasthan</option>
+                  <optgroup label="States (28)" className="bg-[#0c1611] text-white">
+                    {INDIAN_STATES.map((st) => (
+                      <option key={st.code} value={st.name} className="bg-[#0c1611] text-white">{st.name}</option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Union Territories (8)" className="bg-[#0c1611] text-white">
+                    {INDIAN_UNION_TERRITORIES.map((ut) => (
+                      <option key={ut.code} value={ut.name} className="bg-[#0c1611] text-white">{ut.name}</option>
+                    ))}
+                  </optgroup>
                 </select>
               </div>
 
@@ -229,7 +235,9 @@ export const FreeBenefitsPage = () => {
               </label>
 
               <span className="text-xs font-mono font-bold text-slate-400">
-                {benefits.length} verified benefit(s) found
+                {activeOnly
+                  ? `${benefits.length} active benefit(s) found`
+                  : `${benefits.length} benefit(s) found (${benefits.filter((b) => b.status === 'discontinued').length} discontinued)`}
               </span>
             </div>
 
@@ -265,6 +273,7 @@ export const FreeBenefitsPage = () => {
               const displayElig = locItem.displayEligibility || item.eligibility_text || item.eligibility;
               const displayType = locItem.displayBenefitType || getLocalizedBenefitType(item.benefit_type, currentLang);
               const isCompletelyFree = item.benefit_type === 'completely_free';
+              const isDiscontinued = item.status === 'discontinued';
 
               return (
                 <div
@@ -274,7 +283,11 @@ export const FreeBenefitsPage = () => {
                   <div>
                     {/* Top Badges */}
                     <div className="flex items-center justify-between gap-2 mb-3">
-                      {isCompletelyFree ? (
+                      {isDiscontinued ? (
+                        <span className="px-2.5 py-1 rounded-full bg-red-950/90 text-red-300 border border-red-500/40 text-[10.5px] font-mono font-bold uppercase tracking-wider">
+                          DISCONTINUED
+                        </span>
+                      ) : isCompletelyFree ? (
                         <span className="px-2.5 py-1 rounded-full bg-emerald-950/90 text-emerald-300 text-[10.5px] font-mono font-bold uppercase tracking-wider border border-emerald-500/30">
                           ★ 100% FREE
                         </span>
@@ -323,6 +336,15 @@ export const FreeBenefitsPage = () => {
                       ID: {item.benefit_id}
                     </span>
 
+                    {isDiscontinued && item.lifecycle_warning && (
+                      <div className="mt-2.5 p-2.5 rounded-xl bg-red-950/50 border border-red-500/30 text-[11px] text-red-200 leading-relaxed">
+                        <strong className="font-mono uppercase text-[10px] text-red-300 block mb-0.5">
+                          Discontinued Scheme Notice
+                        </strong>
+                        <span>{item.lifecycle_warning}</span>
+                      </div>
+                    )}
+
                     {/* Benefit summary box */}
                     <div className="mt-3 p-3 rounded-2xl bg-[#08120d] border border-emerald-500/20 text-xs text-slate-300">
                       <strong className="font-mono text-[10px] uppercase text-emerald-400 block mb-0.5">
@@ -342,13 +364,19 @@ export const FreeBenefitsPage = () => {
 
                   {/* Actions Footer */}
                   <div className="pt-4 border-t border-emerald-500/15 flex items-center justify-between gap-2">
-                    <button
-                      onClick={() => setEligibilityBenefit(item)}
-                      className="px-3.5 py-2 rounded-xl bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-300 border border-emerald-500/30 font-mono font-bold text-xs uppercase tracking-wider transition-colors inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                      <span>Eligibility</span>
-                    </button>
+                    {isDiscontinued ? (
+                      <span className="px-3 py-1.5 rounded-xl bg-red-950/60 text-red-300 border border-red-500/30 font-mono font-bold text-[10.5px] uppercase tracking-wider">
+                        Applications Closed
+                      </span>
+                    ) : (
+                      <button
+                        onClick={() => setEligibilityBenefit(item)}
+                        className="px-3.5 py-2 rounded-xl bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-300 border border-emerald-500/30 font-mono font-bold text-xs uppercase tracking-wider transition-colors inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                        <span>Eligibility</span>
+                      </button>
+                    )}
 
                     <div className="flex items-center gap-1.5">
                       <button
@@ -359,7 +387,7 @@ export const FreeBenefitsPage = () => {
                         <ArrowRight className="w-3.5 h-3.5" />
                       </button>
 
-                      {(item.application_url || item.official_source) && (
+                      {!isDiscontinued && (item.application_url || item.official_source) && (
                         <a
                           href={item.application_url || item.official_source}
                           target="_blank"

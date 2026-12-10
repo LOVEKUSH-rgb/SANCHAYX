@@ -103,7 +103,7 @@ export const LICPlanDetailsModal = ({ plan, onClose }) => {
             <span>•</span>
             <span>{t('lic.irdaiReg', 'IRDAI Registration')}: <strong className="text-[#202B26]">512</strong></span>
             <span>•</span>
-            <span>{t('featuredSchemes.verifiedDate', 'Last Verified')}: <strong className="text-[#202B26]">{plan.last_verified || '2026-08-31'}</strong></span>
+            <span>{t('featuredSchemes.verifiedDate', 'Last Verified')}: <strong className="text-[#202B26]">{plan.last_verified || 'Snapshot Reference'}</strong></span>
           </div>
         </div>
 

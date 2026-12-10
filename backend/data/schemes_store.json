@@ -888,7 +888,7 @@
       "return_type": null
     },
     "benefits": {
-      "summary": "LIC-administered pension plan for senior citizens; new subscriptions have been closed periodically - status needs current confirmation.",
+      "summary": "LIC-administered guaranteed pension plan for senior citizens (modified May 26, 2020). Closed for new subscriptions after March 31, 2023; existing policies continue honoring payouts for their 10-year term.",
       "amount": null,
       "tax_benefit": null
     },
@@ -897,7 +897,7 @@
       "withdrawal_rules": ""
     },
     "recommendation": {
-      "recommendable": true,
+      "recommendable": false,
       "suitable_goals": [
         "pension",
         "retirement",
@@ -907,9 +907,10 @@
     },
     "verification": {
       "status": "VERIFIED",
-      "last_verified": "2026-08-28",
+      "last_verified": "2026-12-10",
       "source_authority": "Life Insurance Corporation of India / DFS",
-      "official_url": "https://licindia.in/"
+      "official_url": "https://licindia.in/",
+      "verification_note": "Closed for new purchases after 2023-03-31 per LIC withdrawal documentation; existing 10-year policies remain active."
     },
     "search": {
       "keywords": [
@@ -919,9 +920,13 @@
       ]
     },
     "status": {
-      "active": true,
+      "active": false,
       "legacy": true,
-      "recommendation_enabled": true
+      "recommendation_enabled": false,
+      "lifecycle_status": "closed_to_new_applicants",
+      "closed_date": "2023-03-31",
+      "superseded_by": null,
+      "transition_note": "Closed to new subscriptions on 31 March 2023. Existing policyholders continue receiving benefits for their 10-year policy term."
     }
   },
   {
@@ -3863,17 +3868,18 @@
       "withdrawal_rules": ""
     },
     "recommendation": {
-      "recommendable": true,
+      "recommendable": false,
       "suitable_goals": [
         "child_education"
       ],
       "not_suitable_for": []
     },
     "verification": {
-      "status": "VERIFIED",
-      "last_verified": "2026-08-28",
+      "status": "REVIEW_REQUIRED",
+      "last_verified": null,
       "source_authority": "Department of Higher Education",
-      "official_url": "https://scholarships.gov.in/"
+      "official_url": "https://scholarships.gov.in/",
+      "verification_note": "Current academic-year income ceiling and scholarship slab rates require official NSP/MoE notification verification."
     },
     "search": {
       "keywords": [
@@ -3885,7 +3891,9 @@
     "status": {
       "active": true,
       "legacy": false,
-      "recommendation_enabled": true
+      "recommendation_enabled": false,
+      "lifecycle_status": "review_required",
+      "transition_note": "Current academic-year income ceiling and scholarship slab rates require official NSP/MoE notification verification."
     }
   },
   {
@@ -4108,7 +4116,7 @@
       "withdrawal_rules": ""
     },
     "recommendation": {
-      "recommendable": true,
+      "recommendable": false,
       "suitable_goals": [
         "child_education",
         "skill_development"
@@ -4116,10 +4124,11 @@
       "not_suitable_for": []
     },
     "verification": {
-      "status": "VERIFIED",
-      "last_verified": "2026-08-28",
+      "status": "REVIEW_REQUIRED",
+      "last_verified": null,
       "source_authority": "Ministry of Social Justice and Empowerment",
-      "official_url": "https://scholarships.gov.in/"
+      "official_url": "https://scholarships.gov.in/",
+      "verification_note": "Current fellowship stipend rates and eligibility notification require official MoSJE/UGC verification."
     },
     "search": {
       "keywords": [
@@ -4131,7 +4140,9 @@
     "status": {
       "active": true,
       "legacy": false,
-      "recommendation_enabled": true
+      "recommendation_enabled": false,
+      "lifecycle_status": "review_required",
+      "transition_note": "Current fellowship stipend rates and eligibility notification require official MoSJE/UGC verification."
     }
   },
   {
@@ -4190,17 +4201,18 @@
       "withdrawal_rules": ""
     },
     "recommendation": {
-      "recommendable": true,
+      "recommendable": false,
       "suitable_goals": [
         "child_education"
       ],
       "not_suitable_for": []
     },
     "verification": {
-      "status": "VERIFIED",
-      "last_verified": "2026-08-28",
+      "status": "REVIEW_REQUIRED",
+      "last_verified": null,
       "source_authority": "Ministry of Social Justice and Empowerment",
-      "official_url": "https://yet.nta.ac.in/"
+      "official_url": "https://yet.nta.ac.in/",
+      "verification_note": "Current parental income ceiling, exam/merit selection rules, and scholarship amounts require official MoSJE notification verification."
     },
     "search": {
       "keywords": [
@@ -4212,7 +4224,9 @@
     "status": {
       "active": true,
       "legacy": false,
-      "recommendation_enabled": true
+      "recommendation_enabled": false,
+      "lifecycle_status": "review_required",
+      "transition_note": "Current parental income ceiling, exam/merit selection rules, and scholarship amounts require official MoSJE notification verification."
     }
   },
   {
@@ -6403,7 +6417,7 @@
       "withdrawal_rules": ""
     },
     "recommendation": {
-      "recommendable": true,
+      "recommendable": false,
       "suitable_goals": [
         "farmer_support"
       ],
@@ -6411,9 +6425,10 @@
     },
     "verification": {
       "status": "VERIFIED",
-      "last_verified": "2026-08-28",
+      "last_verified": "2026-12-10",
       "source_authority": "Government of Telangana",
-      "official_url": "https://rythubandhu.telangana.gov.in/"
+      "official_url": "https://rythubandhu.telangana.gov.in/",
+      "verification_note": "Erstwhile Rythu Bandhu transitioned into Telangana Rythu Bharosa (rythubharosa.telangana.gov.in)."
     },
     "search": {
       "keywords": [
@@ -6423,9 +6438,13 @@
       ]
     },
     "status": {
-      "active": true,
-      "legacy": false,
-      "recommendation_enabled": true
+      "active": false,
+      "legacy": true,
+      "recommendation_enabled": false,
+      "lifecycle_status": "superseded",
+      "superseded_by": "agri_ts_rythu_bharosa_001",
+      "closed_date": null,
+      "transition_note": "Erstwhile Rythu Bandhu transitioned into Telangana Rythu Bharosa (rythubharosa.telangana.gov.in)."
     }
   },
   {
@@ -6572,7 +6591,7 @@
       "withdrawal_rules": ""
     },
     "recommendation": {
-      "recommendable": true,
+      "recommendable": false,
       "suitable_goals": [
         "farmer_support"
       ],
@@ -6580,9 +6599,10 @@
     },
     "verification": {
       "status": "VERIFIED",
-      "last_verified": "2026-08-28",
+      "last_verified": "2026-12-10",
       "source_authority": "Government of Andhra Pradesh",
-      "official_url": "https://ysrrythubharosa.ap.gov.in/"
+      "official_url": "https://ysrrythubharosa.ap.gov.in/",
+      "verification_note": "Replaced by Andhra Pradesh Annadata Sukhibhava scheme for current farmer income support disbursements."
     },
     "search": {
       "keywords": [
@@ -6592,9 +6612,13 @@
       ]
     },
     "status": {
-      "active": true,
-      "legacy": false,
-      "recommendation_enabled": true
+      "active": false,
+      "legacy": true,
+      "recommendation_enabled": false,
+      "lifecycle_status": "superseded",
+      "superseded_by": "agri_ap_annadata_sukhibhava_001",
+      "closed_date": null,
+      "transition_note": "Replaced by Andhra Pradesh Annadata Sukhibhava scheme for current farmer income support disbursements."
     }
   },
   {
@@ -6657,7 +6681,7 @@
       "withdrawal_rules": ""
     },
     "recommendation": {
-      "recommendable": true,
+      "recommendable": false,
       "suitable_goals": [
         "farmer_support",
         "livelihood_support"
@@ -6666,9 +6690,10 @@
     },
     "verification": {
       "status": "VERIFIED",
-      "last_verified": "2026-08-28",
+      "last_verified": "2026-12-10",
       "source_authority": "Government of Odisha",
-      "official_url": "https://kalia.odisha.gov.in/"
+      "official_url": "https://kalia.odisha.gov.in/",
+      "verification_note": "Restructured and succeeded by CM-KISAN Odisha (cmkisan.odisha.gov.in)."
     },
     "search": {
       "keywords": [
@@ -6678,9 +6703,13 @@
       ]
     },
     "status": {
-      "active": true,
-      "legacy": false,
-      "recommendation_enabled": true
+      "active": false,
+      "legacy": true,
+      "recommendation_enabled": false,
+      "lifecycle_status": "superseded",
+      "superseded_by": "agri_odisha_cm_kisan_001",
+      "closed_date": null,
+      "transition_note": "Restructured and succeeded by CM-KISAN Odisha (cmkisan.odisha.gov.in)."
     }
   },
   {
@@ -8419,7 +8448,7 @@
       "withdrawal_rules": ""
     },
     "recommendation": {
-      "recommendable": true,
+      "recommendable": false,
       "suitable_goals": [
         "healthcare",
         "women_empowerment"
@@ -8428,9 +8457,10 @@
     },
     "verification": {
       "status": "VERIFIED",
-      "last_verified": "2026-08-28",
+      "last_verified": "2026-12-10",
       "source_authority": "Government of Odisha",
-      "official_url": "https://bsky.odisha.gov.in/"
+      "official_url": "https://health.odisha.gov.in/",
+      "verification_note": "Renamed and revamped as Gopabandhu Jan Arogya Yojana (GJAY) and integrated with Ayushman Bharat PM-JAY."
     },
     "search": {
       "keywords": [
@@ -8440,9 +8470,13 @@
       ]
     },
     "status": {
-      "active": true,
-      "legacy": false,
-      "recommendation_enabled": true
+      "active": false,
+      "legacy": true,
+      "recommendation_enabled": false,
+      "lifecycle_status": "superseded",
+      "superseded_by": "hlth_odisha_gjay_001",
+      "closed_date": null,
+      "transition_note": "Renamed and revamped as Gopabandhu Jan Arogya Yojana (GJAY) and integrated with Ayushman Bharat PM-JAY."
     }
   },
   {
@@ -8745,7 +8779,7 @@
       "return_type": "fixed_govt_notified"
     },
     "benefits": {
-      "summary": "Two-year fixed deposit scheme offering a high guaranteed 7.5% p.a. interest rate for women and minor girls (account opened via guardian).",
+      "summary": "Two-year small savings deposit scheme offering 7.5% p.a. compounded quarterly for women and minor girls. Closed to new accounts/deposits after March 31, 2025 (Dept. of Posts SB Order No. 03/2025); existing accounts remain active through 2-year maturity.",
       "amount": null,
       "tax_benefit": "TDS rules apply under IT Act"
     },
@@ -8754,7 +8788,7 @@
       "withdrawal_rules": "Partial withdrawal up to 40% of eligible balance allowed after 1 year from account opening."
     },
     "recommendation": {
-      "recommendable": true,
+      "recommendable": false,
       "suitable_goals": [
         "short_term_savings",
         "women_empowerment"
@@ -8763,9 +8797,10 @@
     },
     "verification": {
       "status": "VERIFIED",
-      "last_verified": "2026-08-28",
-      "source_authority": "Department of Economic Affairs / India Post",
-      "official_url": "https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx"
+      "last_verified": "2026-12-10",
+      "source_authority": "Ministry of Finance (DEA) / Department of Posts (India Post)",
+      "official_url": "https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx",
+      "verification_note": "Two-year operational window (2023-04-01 to 2025-03-31) closed to new deposits after 2025-03-31 per PIB releases and Dept. of Posts SB Order No. 03/2025."
     },
     "search": {
       "keywords": [
@@ -8776,9 +8811,13 @@
       ]
     },
     "status": {
-      "active": true,
-      "legacy": false,
-      "recommendation_enabled": true
+      "active": false,
+      "legacy": true,
+      "recommendation_enabled": false,
+      "lifecycle_status": "closed_to_new_applicants",
+      "closed_date": "2025-03-31",
+      "superseded_by": null,
+      "transition_note": "Scheme window closed to new deposits after 31 March 2025. Accounts opened on or before 31 March 2025 continue for their 2-year tenure."
     }
   },
   {
@@ -9949,7 +9988,7 @@
       "withdrawal_rules": ""
     },
     "recommendation": {
-      "recommendable": true,
+      "recommendable": false,
       "suitable_goals": [
         "girl_child",
         "child_education"
@@ -9958,9 +9997,10 @@
     },
     "verification": {
       "status": "VERIFIED",
-      "last_verified": "2026-08-28",
+      "last_verified": "2026-12-10",
       "source_authority": "Government of Rajasthan",
-      "official_url": "https://wcd.rajasthan.gov.in/"
+      "official_url": "https://wcd.rajasthan.gov.in/",
+      "verification_note": "Restructured and superseded by Mukhyamantri Lado Protsahan Yojana effective 1 August 2024. Existing Rajshree enrollees transition under WCD Rajasthan guidelines."
     },
     "search": {
       "keywords": [
@@ -9970,9 +10010,13 @@
       ]
     },
     "status": {
-      "active": true,
-      "legacy": false,
-      "recommendation_enabled": true
+      "active": false,
+      "legacy": true,
+      "recommendation_enabled": false,
+      "lifecycle_status": "superseded",
+      "superseded_by": "wmn_raj_lado_protsahan_001",
+      "closed_date": "2024-07-31",
+      "transition_note": "Restructured and superseded by Mukhyamantri Lado Protsahan Yojana effective 1 August 2024. Existing Rajshree enrollees transition under WCD Rajasthan guidelines."
     }
   },
   {
@@ -10829,7 +10873,7 @@
     },
     "short_name": "DDA Housing",
     "ownership": {
-      "level": "state",
+      "level": "ut",
       "state": "Delhi",
       "ministry": "Ministry of Housing and Urban Affairs / DDA",
       "department": "Delhi Development Authority"
@@ -11216,7 +11260,7 @@
       "withdrawal_rules": ""
     },
     "recommendation": {
-      "recommendable": true,
+      "recommendable": false,
       "suitable_goals": [
         "housing",
         "home_construction"
@@ -11225,9 +11269,10 @@
     },
     "verification": {
       "status": "VERIFIED",
-      "last_verified": "2026-08-28",
+      "last_verified": "2026-12-10",
       "source_authority": "Government of Odisha",
-      "official_url": "https://rhodisha.gov.in/"
+      "official_url": "https://rhodisha.gov.in/",
+      "verification_note": "Superseded for new rural housing sanctions by Antyodaya Gruha Yojana (AGY); pending legacy BPGY houses remain tracked under rhodisha.gov.in."
     },
     "search": {
       "keywords": [
@@ -11237,9 +11282,13 @@
       ]
     },
     "status": {
-      "active": true,
-      "legacy": false,
-      "recommendation_enabled": true
+      "active": false,
+      "legacy": true,
+      "recommendation_enabled": false,
+      "lifecycle_status": "superseded",
+      "superseded_by": "hsg_odisha_antyodaya_gruha_001",
+      "closed_date": null,
+      "transition_note": "Superseded for new rural housing sanctions by Antyodaya Gruha Yojana (AGY); pending legacy BPGY houses remain tracked under rhodisha.gov.in."
     }
   },
   {
@@ -14370,10 +14419,10 @@
   {
     "scheme_id": "soc_ts_asara_pension_001",
     "name": {
-      "en": "Telangana Aasara Pensions",
-      "hi": "तेलंगाना आसरा पेंशन योजना"
+      "en": "Telangana Cheyutha (Aasara) Pensions",
+      "hi": "तेलंगाना चेयुथा (आसरा) पेंशन योजना"
     },
-    "short_name": "Aasara Telangana",
+    "short_name": "Cheyutha / Aasara Telangana",
     "ownership": {
       "level": "state",
       "state": "Telangana",
@@ -14421,8 +14470,8 @@
       "return_type": null
     },
     "benefits": {
-      "summary": "Substantial monthly pension of Rs 2,016 per month for elderly (57+ yrs), widows, and weavers; and Rs 3,016 per month for persons with disabilities in Telangana.",
-      "amount": "2016-3016/month",
+      "summary": "Monthly social security pension of Rs 2,016/month for elderly (57+ yrs), widows, weavers, beedi workers, and single women, and Rs 4,016/month for eligible Persons with Disabilities (40%+ SADAREM). Proposed hike of general pension to Rs 4,000 is flagged for official G.O. verification.",
+      "amount": "2016-4016/month",
       "tax_benefit": null
     },
     "liquidity": {
@@ -14440,21 +14489,28 @@
     },
     "verification": {
       "status": "VERIFIED",
-      "last_verified": "2026-08-28",
-      "source_authority": "Government of Telangana",
-      "official_url": "https://aasara.telangana.gov.in/"
+      "last_verified": "2026-12-10",
+      "source_authority": "SERP, Government of Telangana",
+      "official_url": "https://www.cheyutha.telangana.gov.in/",
+      "verification_note": "Portal operates under cheyutha.telangana.gov.in with documented operational rates Rs 2,016/mo (general) and Rs 4,016/mo (PwD). Proposed Rs 4,000 general pension hike is pending official Government Order confirmation (REVIEW_REQUIRED for proposed rate change)."
     },
     "search": {
       "keywords": [
         "Aasara pension",
         "telangana 2016 pension",
-        "aasara serp portal"
+        "aasara serp portal",
+        "Cheyutha pension"
       ]
     },
     "status": {
       "active": true,
       "legacy": false,
-      "recommendation_enabled": true
+      "recommendation_enabled": true,
+      "lifecycle_status": "active",
+      "transition_note": "Administered on cheyutha.telangana.gov.in (formerly Aasara); operational SERP rates are Rs 2,016/mo (general) and Rs 4,016/mo (PwD). Proposed Rs 4,000 general pension revision is under review pending official G.O.",
+      "pending_review_fields": [
+        "proposed_general_pension_4000_pending_go"
+      ]
     }
   },
   {
@@ -14518,7 +14574,7 @@
       "withdrawal_rules": ""
     },
     "recommendation": {
-      "recommendable": true,
+      "recommendable": false,
       "suitable_goals": [
         "old_age_support",
         "widow_support",
@@ -14528,9 +14584,10 @@
     },
     "verification": {
       "status": "VERIFIED",
-      "last_verified": "2026-08-28",
+      "last_verified": "2026-12-10",
       "source_authority": "Government of Andhra Pradesh",
-      "official_url": "https://sspensions.ap.gov.in/"
+      "official_url": "https://sspensions.ap.gov.in/",
+      "verification_note": "Renamed and enhanced as NTR Bharosa Social Security Pension Scheme on sspensions.ap.gov.in."
     },
     "search": {
       "keywords": [
@@ -14540,9 +14597,13 @@
       ]
     },
     "status": {
-      "active": true,
-      "legacy": false,
-      "recommendation_enabled": true
+      "active": false,
+      "legacy": true,
+      "recommendation_enabled": false,
+      "lifecycle_status": "superseded",
+      "superseded_by": "soc_ap_ntr_bharosa_001",
+      "closed_date": null,
+      "transition_note": "Renamed and enhanced as NTR Bharosa Social Security Pension Scheme on sspensions.ap.gov.in."
     }
   },
   {
@@ -15557,6 +15618,639 @@
       "active": true,
       "legacy": false,
       "recommendation_enabled": true
+    }
+  },
+  {
+    "scheme_id": "wmn_raj_lado_protsahan_001",
+    "name": {
+      "en": "Rajasthan Mukhyamantri Lado Protsahan Yojana",
+      "hi": "राजस्थान मुख्यमंत्री लाडो प्रोत्साहन योजना"
+    },
+    "short_name": "Lado Protsahan Rajasthan",
+    "ownership": {
+      "level": "state",
+      "state": "Rajasthan",
+      "ministry": "Women and Child Development Department, Government of Rajasthan",
+      "department": "Department of Women Empowerment / WCD Rajasthan"
+    },
+    "category": "WOMEN",
+    "sub_category": "Staged cash grant for girl child birth & education",
+    "scheme_type": "CASH_TRANSFER",
+    "target_groups": [
+      "girl_child",
+      "mothers"
+    ],
+    "goals": [
+      "girl_child",
+      "child_education"
+    ],
+    "eligibility": {
+      "min_age": null,
+      "max_age": null,
+      "gender": "female",
+      "residency": "Resident Indian",
+      "income_limit": null,
+      "income_unit": null,
+      "occupation": [],
+      "education": [],
+      "marital_status": [],
+      "disability_requirement": null,
+      "guardian_required": null,
+      "child_age_limit": null,
+      "special_conditions": [
+        "Rajasthan resident family with eligible girl child born in government or authorized medical institution"
+      ]
+    },
+    "financial": {
+      "minimum_contribution": null,
+      "maximum_contribution": null,
+      "contribution_frequency": null,
+      "lock_in": null,
+      "maturity": null,
+      "interest_rate": null,
+      "return_type": null
+    },
+    "benefits": {
+      "summary": "Successor to Mukhyamantri Rajshree Yojana (effective August 1, 2024), providing total financial assistance of Rs 1,50,000 via DBT across 7 milestones from institutional birth through graduation/age 21.",
+      "amount": "Total 150000 in 7 stages",
+      "tax_benefit": null
+    },
+    "liquidity": {
+      "level": "",
+      "withdrawal_rules": ""
+    },
+    "recommendation": {
+      "recommendable": true,
+      "suitable_goals": [
+        "girl_child",
+        "child_education"
+      ],
+      "not_suitable_for": []
+    },
+    "verification": {
+      "status": "VERIFIED",
+      "last_verified": "2026-12-10",
+      "source_authority": "Women and Child Development Department, Government of Rajasthan",
+      "official_url": "https://wcd.rajasthan.gov.in/",
+      "verification_note": "Verified against wcd.rajasthan.gov.in and myScheme Lado Protsahan Yojana listing (effective 2024-08-01)."
+    },
+    "search": {
+      "keywords": [
+        "Lado Protsahan Yojana",
+        "Laado Protsahan",
+        "rajasthan girl child grant 150000",
+        "Rajshree successor"
+      ]
+    },
+    "status": {
+      "active": true,
+      "legacy": false,
+      "recommendation_enabled": true,
+      "lifecycle_status": "active",
+      "effective_date": "2024-08-01",
+      "supersedes": "wmn_raj_rajshree_001"
+    }
+  },
+  {
+    "scheme_id": "agri_ap_annadata_sukhibhava_001",
+    "name": {
+      "en": "Andhra Pradesh Annadata Sukhibhava",
+      "hi": "आंध्र प्रदेश अन्नदाता सुखीभव योजना"
+    },
+    "short_name": "Annadata Sukhibhava AP",
+    "ownership": {
+      "level": "state",
+      "state": "Andhra Pradesh",
+      "ministry": "Department of Agriculture, Government of Andhra Pradesh",
+      "department": "Agriculture Department AP"
+    },
+    "category": "AGRICULTURE",
+    "sub_category": "Direct income support for farmers & tenant farmers",
+    "scheme_type": "CASH_TRANSFER",
+    "target_groups": [
+      "farmers",
+      "tenant_farmers"
+    ],
+    "goals": [
+      "farmer_support"
+    ],
+    "eligibility": {
+      "min_age": null,
+      "max_age": null,
+      "gender": "all",
+      "residency": "Resident Indian",
+      "income_limit": null,
+      "income_unit": null,
+      "occupation": [
+        "farmer"
+      ],
+      "education": [],
+      "marital_status": [],
+      "disability_requirement": null,
+      "guardian_required": null,
+      "child_age_limit": null,
+      "special_conditions": [
+        "Eligible landowning or tenant/FRA cultivator farmer family in Andhra Pradesh"
+      ]
+    },
+    "financial": {
+      "minimum_contribution": null,
+      "maximum_contribution": null,
+      "contribution_frequency": null,
+      "lock_in": null,
+      "maturity": null,
+      "interest_rate": null,
+      "return_type": null
+    },
+    "benefits": {
+      "summary": "Successor to YSR Rythu Bharosa providing Rs 20,000 per year via DBT (Rs 14,000 AP state contribution plus Rs 6,000 PM-KISAN central share) to eligible landowning and tenant farmer families.",
+      "amount": "20000/year",
+      "tax_benefit": null
+    },
+    "liquidity": {
+      "level": "",
+      "withdrawal_rules": ""
+    },
+    "recommendation": {
+      "recommendable": true,
+      "suitable_goals": [
+        "farmer_support"
+      ],
+      "not_suitable_for": []
+    },
+    "verification": {
+      "status": "VERIFIED",
+      "last_verified": "2026-12-10",
+      "source_authority": "Government of Andhra Pradesh",
+      "official_url": "https://annadathasukhibhava.ap.gov.in/",
+      "verification_note": "Verified on official Andhra Pradesh Annadata Sukhibhava portal (annadathasukhibhava.ap.gov.in)."
+    },
+    "search": {
+      "keywords": [
+        "Annadata Sukhibhava",
+        "andhra farmer support",
+        "YSR Rythu Bharosa successor"
+      ]
+    },
+    "status": {
+      "active": true,
+      "legacy": false,
+      "recommendation_enabled": true,
+      "lifecycle_status": "active",
+      "supersedes": "agri_ap_rythu_bharosa_001"
+    }
+  },
+  {
+    "scheme_id": "soc_ap_ntr_bharosa_001",
+    "name": {
+      "en": "Andhra Pradesh NTR Bharosa Social Security Pension",
+      "hi": "आंध्र प्रदेश एनटीआर भरोसा सामाजिक सुरक्षा पेंशन"
+    },
+    "short_name": "NTR Bharosa Pension",
+    "ownership": {
+      "level": "state",
+      "state": "Andhra Pradesh",
+      "ministry": "Panchayat Raj & Rural Development Department, Government of Andhra Pradesh",
+      "department": "SERP Andhra Pradesh"
+    },
+    "category": "SOCIAL_SECURITY",
+    "sub_category": "Doorstep monthly cash pension",
+    "scheme_type": "CASH_TRANSFER",
+    "target_groups": [
+      "old_age",
+      "widows",
+      "disabled",
+      "dialysis_patients"
+    ],
+    "goals": [
+      "old_age_support",
+      "widow_support",
+      "disability_support"
+    ],
+    "eligibility": {
+      "min_age": 60,
+      "max_age": null,
+      "gender": "all",
+      "residency": "Resident Indian",
+      "income_limit": null,
+      "income_unit": null,
+      "occupation": [],
+      "education": [],
+      "marital_status": [],
+      "disability_requirement": null,
+      "guardian_required": null,
+      "child_age_limit": null,
+      "special_conditions": [
+        "BPL/eligible vulnerable category resident in Andhra Pradesh (age threshold applies to Old Age Pension category; other categories have category-specific rules)"
+      ]
+    },
+    "financial": {
+      "minimum_contribution": null,
+      "maximum_contribution": null,
+      "contribution_frequency": null,
+      "lock_in": null,
+      "maturity": null,
+      "interest_rate": null,
+      "return_type": null
+    },
+    "benefits": {
+      "summary": "Flagship AP social security pension (formerly YSR Pension Kanuka) providing Rs 4,000/month for old age, widows, single women, weavers, and artisans; Rs 6,000/month for PwDs; and Rs 10,000-Rs 15,000/month for severe disability and chronic kidney dialysis patients.",
+      "amount": "4000-15000/month",
+      "tax_benefit": null
+    },
+    "liquidity": {
+      "level": "",
+      "withdrawal_rules": ""
+    },
+    "recommendation": {
+      "recommendable": true,
+      "suitable_goals": [
+        "old_age_support",
+        "widow_support",
+        "disability_support"
+      ],
+      "not_suitable_for": []
+    },
+    "verification": {
+      "status": "VERIFIED",
+      "last_verified": "2026-12-10",
+      "source_authority": "SERP, Government of Andhra Pradesh",
+      "official_url": "https://sspensions.ap.gov.in/",
+      "verification_note": "Verified on sspensions.ap.gov.in."
+    },
+    "search": {
+      "keywords": [
+        "NTR Bharosa",
+        "andhra pension",
+        "sspensions ap",
+        "YSR Pension Kanuka successor"
+      ]
+    },
+    "status": {
+      "active": true,
+      "legacy": false,
+      "recommendation_enabled": true,
+      "lifecycle_status": "active",
+      "supersedes": "soc_ap_pension_kanuka_001"
+    }
+  },
+  {
+    "scheme_id": "agri_ts_rythu_bharosa_001",
+    "name": {
+      "en": "Telangana Rythu Bharosa",
+      "hi": "तेलंगाना रायथु भरोसा योजना"
+    },
+    "short_name": "Rythu Bharosa Telangana",
+    "ownership": {
+      "level": "state",
+      "state": "Telangana",
+      "ministry": "Department of Agriculture, Government of Telangana",
+      "department": "Agriculture Department Telangana"
+    },
+    "category": "AGRICULTURE",
+    "sub_category": "Direct farm investment support",
+    "scheme_type": "CASH_TRANSFER",
+    "target_groups": [
+      "landholding_farmers"
+    ],
+    "goals": [
+      "farmer_support"
+    ],
+    "eligibility": {
+      "min_age": null,
+      "max_age": null,
+      "gender": "all",
+      "residency": "Resident Indian",
+      "income_limit": null,
+      "income_unit": null,
+      "occupation": [
+        "farmer"
+      ],
+      "education": [],
+      "marital_status": [],
+      "disability_requirement": null,
+      "guardian_required": null,
+      "child_age_limit": null,
+      "special_conditions": [
+        "Eligible agricultural landholder/cultivator in Telangana as per state portal guidelines"
+      ]
+    },
+    "financial": {
+      "minimum_contribution": null,
+      "maximum_contribution": null,
+      "contribution_frequency": null,
+      "lock_in": null,
+      "maturity": null,
+      "interest_rate": null,
+      "return_type": null
+    },
+    "benefits": {
+      "summary": "Telangana agricultural investment assistance scheme (replacing Rythu Bandhu) providing Rs 12,000 per acre per year (Rs 6,000 per crop season) via DBT to eligible farmers.",
+      "amount": "12000/acre/year",
+      "tax_benefit": null
+    },
+    "liquidity": {
+      "level": "",
+      "withdrawal_rules": ""
+    },
+    "recommendation": {
+      "recommendable": true,
+      "suitable_goals": [
+        "farmer_support"
+      ],
+      "not_suitable_for": []
+    },
+    "verification": {
+      "status": "VERIFIED",
+      "last_verified": "2026-12-10",
+      "source_authority": "Government of Telangana",
+      "official_url": "https://rythubharosa.telangana.gov.in/",
+      "verification_note": "Verified via official Telangana portal rythubharosa.telangana.gov.in and telangana.gov.in."
+    },
+    "search": {
+      "keywords": [
+        "Rythu Bharosa Telangana",
+        "telangana farmer investment support",
+        "Rythu Bandhu successor"
+      ]
+    },
+    "status": {
+      "active": true,
+      "legacy": false,
+      "recommendation_enabled": true,
+      "lifecycle_status": "active",
+      "supersedes": "agri_ts_rythu_bandhu_001"
+    }
+  },
+  {
+    "scheme_id": "hlth_odisha_gjay_001",
+    "name": {
+      "en": "Odisha Gopabandhu Jan Arogya Yojana (GJAY / PM-JAY Integrated)",
+      "hi": "ओडिशा गोपबंधु जन आरोग्य योजना"
+    },
+    "short_name": "GJAY Odisha",
+    "ownership": {
+      "level": "state",
+      "state": "Odisha",
+      "ministry": "Health and Family Welfare Department, Government of Odisha",
+      "department": "State Health Assurance Society Odisha"
+    },
+    "category": "HEALTH",
+    "sub_category": "Cashless hospital treatment with extra women cover",
+    "scheme_type": "HEALTH_COVER",
+    "target_groups": [
+      "ration_card_holders",
+      "women"
+    ],
+    "goals": [
+      "healthcare",
+      "women_empowerment"
+    ],
+    "eligibility": {
+      "min_age": null,
+      "max_age": null,
+      "gender": "all",
+      "residency": "Resident Indian",
+      "income_limit": null,
+      "income_unit": null,
+      "occupation": [],
+      "education": [],
+      "marital_status": [],
+      "disability_requirement": null,
+      "guardian_required": null,
+      "child_age_limit": null,
+      "special_conditions": [
+        "NFSA/SFSA eligible families in Odisha for cashless private hospitalization; universal free care at Odisha govt facilities"
+      ]
+    },
+    "financial": {
+      "minimum_contribution": null,
+      "maximum_contribution": null,
+      "contribution_frequency": null,
+      "lock_in": null,
+      "maturity": null,
+      "interest_rate": null,
+      "return_type": null
+    },
+    "benefits": {
+      "summary": "Successor to BSKY integrated with Ayushman Bharat PM-JAY, offering Rs 5 lakh/family annual cashless cover plus Rs 5 lakh additional cover for women (Rs 10 lakh total) at empanelled private hospitals, and free care in Odisha government health facilities.",
+      "amount": "500000-1000000",
+      "tax_benefit": null
+    },
+    "liquidity": {
+      "level": "",
+      "withdrawal_rules": ""
+    },
+    "recommendation": {
+      "recommendable": true,
+      "suitable_goals": [
+        "healthcare",
+        "women_empowerment"
+      ],
+      "not_suitable_for": []
+    },
+    "verification": {
+      "status": "VERIFIED",
+      "last_verified": "2026-12-10",
+      "source_authority": "Health & Family Welfare Department, Government of Odisha",
+      "official_url": "https://gjay.odisha.gov.in/",
+      "verification_note": "Verified via health.odisha.gov.in, gjay.odisha.gov.in, and myScheme."
+    },
+    "search": {
+      "keywords": [
+        "Gopabandhu Jan Arogya Yojana",
+        "GJAY Odisha",
+        "BSKY renamed",
+        "odisha health cover"
+      ]
+    },
+    "status": {
+      "active": true,
+      "legacy": false,
+      "recommendation_enabled": true,
+      "lifecycle_status": "active",
+      "supersedes": "hlth_odisha_bsky_001"
+    }
+  },
+  {
+    "scheme_id": "agri_odisha_cm_kisan_001",
+    "name": {
+      "en": "Odisha CM-KISAN Scheme",
+      "hi": "ओडिशा सीएम-किसान योजना"
+    },
+    "short_name": "CM-KISAN Odisha",
+    "ownership": {
+      "level": "state",
+      "state": "Odisha",
+      "ministry": "Department of Agriculture and Farmers' Empowerment, Government of Odisha",
+      "department": "Directorate of Agriculture Odisha"
+    },
+    "category": "AGRICULTURE",
+    "sub_category": "Farmer & landless agricultural household support",
+    "scheme_type": "CASH_TRANSFER",
+    "target_groups": [
+      "small_marginal_farmers",
+      "landless_agricultural_labourers"
+    ],
+    "goals": [
+      "farmer_support",
+      "livelihood_support"
+    ],
+    "eligibility": {
+      "min_age": null,
+      "max_age": null,
+      "gender": "all",
+      "residency": "Resident Indian",
+      "income_limit": null,
+      "income_unit": null,
+      "occupation": [
+        "farmer"
+      ],
+      "education": [],
+      "marital_status": [],
+      "disability_requirement": null,
+      "guardian_required": null,
+      "child_age_limit": null,
+      "special_conditions": [
+        "Small/marginal farmer or landless agricultural household in Odisha fulfilling state CM-KISAN norms"
+      ]
+    },
+    "financial": {
+      "minimum_contribution": null,
+      "maximum_contribution": null,
+      "contribution_frequency": null,
+      "lock_in": null,
+      "maturity": null,
+      "interest_rate": null,
+      "return_type": null
+    },
+    "benefits": {
+      "summary": "Restructured successor to KALIA providing Rs 4,000/year state assistance (two instalments of Rs 2,000 alongside Rs 6,000 PM-KISAN = Rs 10,000/yr) to small/marginal farmers, and Rs 12,500 livelihood support to landless agricultural households.",
+      "amount": "4000-12500",
+      "tax_benefit": null
+    },
+    "liquidity": {
+      "level": "",
+      "withdrawal_rules": ""
+    },
+    "recommendation": {
+      "recommendable": true,
+      "suitable_goals": [
+        "farmer_support",
+        "livelihood_support"
+      ],
+      "not_suitable_for": []
+    },
+    "verification": {
+      "status": "VERIFIED",
+      "last_verified": "2026-12-10",
+      "source_authority": "Department of Agriculture & Farmers' Empowerment, Government of Odisha",
+      "official_url": "https://cmkisan.odisha.gov.in/",
+      "verification_note": "Verified on official portal cmkisan.odisha.gov.in."
+    },
+    "search": {
+      "keywords": [
+        "CM-KISAN Odisha",
+        "odisha farmer assistance",
+        "KALIA successor"
+      ]
+    },
+    "status": {
+      "active": true,
+      "legacy": false,
+      "recommendation_enabled": true,
+      "lifecycle_status": "active",
+      "supersedes": "agri_odisha_kalia_001"
+    }
+  },
+  {
+    "scheme_id": "hsg_odisha_antyodaya_gruha_001",
+    "name": {
+      "en": "Odisha Antyodaya Gruha Yojana (AGY)",
+      "hi": "ओडिशा अंत्योदय गृह योजना"
+    },
+    "short_name": "Antyodaya Gruha Odisha",
+    "ownership": {
+      "level": "state",
+      "state": "Odisha",
+      "ministry": "Panchayati Raj and Drinking Water Department, Government of Odisha",
+      "department": "Rural Housing Odisha"
+    },
+    "category": "HOUSING",
+    "sub_category": "Pucca housing for vulnerable rural households",
+    "scheme_type": "HOUSING_ASSISTANCE",
+    "target_groups": [
+      "kutcha_households",
+      "disaster_affected_families"
+    ],
+    "goals": [
+      "housing",
+      "home_construction"
+    ],
+    "eligibility": {
+      "min_age": null,
+      "max_age": null,
+      "gender": "all",
+      "residency": "Resident Indian",
+      "income_limit": null,
+      "income_unit": null,
+      "occupation": [],
+      "education": [],
+      "marital_status": [],
+      "disability_requirement": null,
+      "guardian_required": null,
+      "child_age_limit": null,
+      "special_conditions": [
+        "Houseless or kutcha-house rural households in Odisha not covered under PMAY-G"
+      ]
+    },
+    "financial": {
+      "minimum_contribution": null,
+      "maximum_contribution": null,
+      "contribution_frequency": null,
+      "lock_in": null,
+      "maturity": null,
+      "interest_rate": null,
+      "return_type": null
+    },
+    "benefits": {
+      "summary": "Successor rural housing scheme to BPGY providing Rs 1,20,000 in 3 DBT instalments for constructing a minimum 25 sq.m. pucca house, plus MGNREGA wage convergence and early-completion incentives.",
+      "amount": "120000",
+      "tax_benefit": null
+    },
+    "liquidity": {
+      "level": "",
+      "withdrawal_rules": ""
+    },
+    "recommendation": {
+      "recommendable": true,
+      "suitable_goals": [
+        "housing",
+        "home_construction"
+      ],
+      "not_suitable_for": []
+    },
+    "verification": {
+      "status": "VERIFIED",
+      "last_verified": "2026-12-10",
+      "source_authority": "Panchayati Raj & Drinking Water Department, Government of Odisha",
+      "official_url": "https://rhodisha.gov.in/",
+      "verification_note": "Verified on rhodisha.gov.in and myScheme Antyodaya Gruha Yojana."
+    },
+    "search": {
+      "keywords": [
+        "Antyodaya Gruha Yojana",
+        "AGY Odisha",
+        "Biju Pucca Ghar successor",
+        "rural housing odisha"
+      ]
+    },
+    "status": {
+      "active": true,
+      "legacy": false,
+      "recommendation_enabled": true,
+      "lifecycle_status": "active",
+      "supersedes": "hsg_odisha_biju_pucca_ghar_001"
     }
   }
 ]

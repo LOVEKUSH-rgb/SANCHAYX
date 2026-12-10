@@ -71,7 +71,7 @@ def normalize_scheme_record(raw: Dict[str, Any]) -> Dict[str, Any]:
     official_url = raw.get("official_url") or raw.get("official_source_url") or raw.get("officialSourceUrl") or "https://india.gov.in"
     verified = raw.get("verified", True)
     verification_status = raw.get("verification_status", "verified")
-    last_verified = raw.get("last_verified_date") or raw.get("last_verified") or "2026-08-28"
+    last_verified = raw.get("last_verified_date") or raw.get("last_verified")
 
     return {
         "scheme_id": scheme_id,

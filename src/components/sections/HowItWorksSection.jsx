@@ -12,7 +12,7 @@ export const HowItWorksSection = () => {
       icon: <Landmark className="w-5 h-5 text-[#176B50]" />,
       tag: `${t('howItWorks.pillar', 'PILLAR')} 01`,
       title: t('howItWorks.pillar1Title', 'Government Schemes'),
-      count: `184+ ${t('featuredSchemes.schemes', 'Schemes')}`,
+      count: `180+ ${t('featuredSchemes.activeSchemes', 'Active Schemes')}`,
       desc: t('howItWorks.pillar1Desc', 'Sovereign small savings (PPF, SSY), guaranteed pensions (APY, NPS), and collateral-free enterprise credit (MUDRA).'),
       hoverBorder: 'hover:border-[#176B50]/40',
       badge: 'bg-[#E7F1EB] text-[#176B50] border border-[#D5E4DC]',
@@ -34,7 +34,7 @@ export const HowItWorksSection = () => {
       icon: <Gift className="w-5 h-5 text-teal-700" />,
       tag: `${t('howItWorks.pillar', 'PILLAR')} 03`,
       title: t('howItWorks.pillar3Title', 'Free Benefits & Direct Aid'),
-      count: `22 ${t('freeBenefits.freeBenefitsCount', 'Free Benefits')}`,
+      count: `21 ${t('freeBenefits.activeBenefitsCount', 'Active Free Benefits')}`,
       desc: t('howItWorks.pillar3Desc', '100% free foodgrains (PMGKAY), ₹5 Lakh cashless healthcare (PM-JAY), and accredited skill training with monthly stipends.'),
       hoverBorder: 'hover:border-teal-400',
       badge: 'bg-teal-50 text-teal-800 border border-teal-200',
@@ -54,7 +54,7 @@ export const HowItWorksSection = () => {
       num: '02',
       title: t('howItWorks.step2Tag', 'EVALUATE'),
       desc: t('howItWorks.step2Title', '2. Rule Engine Evaluates All 3 Pillars'),
-      details: t('howItWorks.step2Desc', 'Our deterministic engine cross-checks 184+ Govt Schemes, 38+ LIC Plans, and 22+ Free Benefits matching 100% of statutory rules.'),
+      details: t('howItWorks.step2Desc', 'Our deterministic engine cross-checks 180+ Active Govt Schemes, 38 Active LIC Plans, and 21 Active Free Benefits matching statutory rules.'),
       tag: t('howItWorks.step2Badge', 'Deterministic Matching')
     },
     {

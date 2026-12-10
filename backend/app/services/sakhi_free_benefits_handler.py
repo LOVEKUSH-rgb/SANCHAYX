@@ -42,6 +42,7 @@ def is_free_benefits_query(message: str) -> bool:
 def find_matching_free_benefits(message: str, user_profile: Optional[FreeBenefitUserProfile] = None) -> List[Dict[str, Any]]:
     col = get_free_benefits_collection()
     all_docs = list(col.find({}))
+    active_docs = [d for d in all_docs if d.get("status") == "active_listed"]
     msg_lower = message.lower().strip()
     user_state = (user_profile.state or "").lower() if user_profile and user_profile.state else ""
     user_occ = (user_profile.occupation or "").lower() if user_profile and user_profile.occupation else ""
@@ -82,9 +83,9 @@ def find_matching_free_benefits(message: str, user_profile: Optional[FreeBenefit
     if matches:
         return matches
 
-    # 2. State specific query (e.g. Rajasthan, Maharashtra, Delhi, Telangana)
+    # 2. State specific query (e.g. Rajasthan, Maharashtra, Delhi, Telangana) — active benefits only
     matched_by_state = []
-    for doc in all_docs:
+    for doc in active_docs:
         st = str(doc.get("state", "")).lower()
         if st != "all india":
             if st in msg_lower or (user_state and (st in user_state or user_state in st)):
@@ -92,7 +93,7 @@ def find_matching_free_benefits(message: str, user_profile: Optional[FreeBenefit
 
     if matched_by_state:
         # Also include flagship central schemes accessible in that state
-        for doc in all_docs:
+        for doc in active_docs:
             if doc.get("level") == "central" or doc.get("state") == "All India":
                 if doc not in matched_by_state:
                     matched_by_state.append(doc)
@@ -113,7 +114,7 @@ def find_matching_free_benefits(message: str, user_profile: Optional[FreeBenefit
     is_energy = any(w in msg_lower for w in ["solar", "bijli", "electricity", "energy", "सोलर", "बिजली"])
     is_women = any(w in msg_lower for w in ["women", "woman", "girl", "female", "mahila", "ladki", "महिला", "महिलाओं", "बेटी", "लड़की", "कन्या", "स्त्री"])
 
-    for doc in all_docs:
+    for doc in active_docs:
         cat = str(doc.get("category", "")).lower()
         b_name = str(doc.get("name", "")).lower()
         elig = str(doc.get("eligibility_text", "")).lower()
@@ -135,7 +136,7 @@ def find_matching_free_benefits(message: str, user_profile: Optional[FreeBenefit
         return matched_by_cat
 
     # 4. Default: return all active listed records
-    return [d for d in all_docs if d.get("status") == "active_listed"]
+    return active_docs
 
 
 from app.services.profile_extractor import extract_user_profile_facts
@@ -266,7 +267,7 @@ def handle_free_benefits_chat(
             scheme_name=f"Verified Free Benefit: {benefit_name}",
             authority="Government of India / myScheme",
             official_url=official_url or official_source or "https://www.myscheme.gov.in",
-            last_verified=target_benefit.get("last_verified", "2026-09-10")
+            last_verified=target_benefit.get("last_verified")
         ))
 
         if eval_res.status == "ELIGIBLE":
@@ -373,15 +374,17 @@ def handle_free_benefits_chat(
 
     # 2. General / Specific Free Benefits inquiry
     if not matched_benefits:
+        col_fb = get_free_benefits_collection()
+        active_fb_count = col_fb.count_documents({"status": "active_listed"})
         empty_answers = {
-            "hi": "वर्तमान में हमारे सत्यापित मुफ्त सरकारी लाभ कैटलॉग में 22 आधिकारिक रूप से सत्यापित योजनाएं शामिल हैं (जैसे PMGKAY मुफ्त खाद्यान्न, आयुष्मान भारत PM-JAY ₹5 लाख मुफ्त इलाज, PMKVY कौशल प्रशिक्षण, और छात्रवृत्तियां)। आपके खोज मानदंड से मेल खाता कोई रिकॉर्ड नहीं मिला।",
-            "mr": "सध्या आमच्या अधिकृत मोफत सरकारी लाभ कॅटलॉगमध्ये २२ सत्यापित योजना समाविष्ट आहेत (उदा. PMGKAY मोफत धान्य, आयुष्यमान भारत मोफत उपचार, PMKVY कौशल्य प्रशिक्षण, आणि शिष्यवृत्ती). तुमच्या निकषांशी जुळणारा कोणताही थेट रेकॉर्ड आढळला नाही.",
-            "bn": "বর্তমানে আমাদের যাচাইকৃত সরকারি সুবিধা ক্যাটালগে ২২টি অনুমোদিত স্কিম রয়েছে (যেমন PMGKAY বিনামূল্যে খাদ্যশস্য, আয়ুষ্মান ভারত বিনামূল্যে চিকিৎসা, PMKVY দক্ষতা প্রশিক্ষণ এবং বৃত্তি)। আপনার অনুসন্ধানের সাথে সরাসরি মিলে এমন কোনো রেকর্ড পাওয়া যায়নি।",
-            "te": "ప్రస్తుతం మా ధృవీకరించబడిన ఉచిత ప్రభుత్వ ప్రయోజనాల కేటలాగ్‌లో 22 అధికారిక పథకాలు ఉన్నాయి (ఉదాహరణకు PMGKAY ఉచిత రేషన్, ఆయుష్మాన్ భారత్ ఉచిత చికిత్స, PMKVY నైపుణ్య శిక్షణ మరియు స్కాలర్‌షిప్‌లు). మీ శోధనకు సరిపోలే రికార్డు కనుగొనబడలేదు.",
+            "hi": f"वर्तमान में हमारे सत्यापित मुफ्त सरकारी लाभ कैटलॉग में {active_fb_count} सक्रिय आधिकारिक योजनाएं शामिल हैं (जैसे PMGKAY मुफ्त खाद्यान्न, आयुष्मान भारत PM-JAY ₹5 लाख मुफ्त इलाज, PMKVY कौशल प्रशिक्षण, और छात्रवृत्तियां)। आपके खोज मानदंड से मेल खाता कोई रिकॉर्ड नहीं मिला।",
+            "mr": f"सध्या आमच्या अधिकृत मोफत सरकारी लाभ कॅटलॉगमध्ये {active_fb_count} सक्रिय सत्यापित योजना समाविष्ट आहेत (उदा. PMGKAY मोफत धान्य, आयुष्यमान भारत मोफत उपचार, PMKVY कौशल्य प्रशिक्षण, आणि शिष्यवृत्ती). तुमच्या निकषांशी जुळणारा कोणताही थेट रेकॉर्ड आढळला नाही.",
+            "bn": f"বর্তমানে আমাদের যাচাইকৃত সরকারি সুবিধা ক্যাটালগে {active_fb_count}টি সক্রিয় অনুমোদিত স্কিম রয়েছে (যেমন PMGKAY বিনামূল্যে খাদ্যশস্য, আয়ুষ্মান ভারত বিনামূল্যে চিকিৎসা, PMKVY দক্ষতা প্রশিক্ষণ এবং বৃত্তি)। আপনার অনুসন্ধানের সাথে সরাসরি মিলে এমন কোনো রেকর্ড পাওয়া যায়নি।",
+            "te": f"ప్రస్తుతం మా ధృవీకరించబడిన ఉచిత ప్రభుత్వ ప్రయోజనాల కేటలాగ్‌లో {active_fb_count} క్రియాశీల అధికారిక పథకాలు ఉన్నాయి (ఉదాహరణకు PMGKAY ఉచిత రేషన్, ఆయుష్మాన్ భారత్ ఉచిత చికిత్స, PMKVY నైపుణ్య శిక్షణ మరియు స్కాలర్‌షిప్‌లు). మీ శోధనకు సరిపోలే రికార్డు కనుగొనబడలేదు.",
             "en": (
-                "Currently, our verified Free Benefits & Assistance catalog contains 22 officially verified Central, State, and UT schemes "
+                f"Currently, our active Free Benefits & Assistance catalog contains {active_fb_count} active Central, State, and UT schemes "
                 "(including PMGKAY free food grains, Ayushman Bharat PM-JAY health coverage, PMKVY skill training, PM Surya Ghar subsidy, and state scholarships). "
-                "No verified record directly matched your exact search query. You can browse all active schemes in our Free Benefits catalog."
+                "No record directly matched your exact search query. You can browse all active schemes in our Free Benefits catalog."
             )
         }
         btn_browse = {
@@ -395,7 +398,7 @@ def handle_free_benefits_chat(
             answer=empty_answers.get(lang, empty_answers["en"]),
             language=lang,
             intent="free_benefits_info",
-            sources=[SourceCitation(scheme_id="FREE-BENEFITS-CATALOG", scheme_name="SANCHAY Verified Free Benefits", authority="Government of India / myScheme", official_url="https://www.myscheme.gov.in", last_verified="2026-09-10")],
+            sources=[SourceCitation(scheme_id="FREE-BENEFITS-CATALOG", scheme_name="SANCHAY Verified Free Benefits", authority="Government of India / myScheme", official_url="https://www.myscheme.gov.in", last_verified=None)],
             action_buttons=[SakhiActionButton(label=btn_browse.get(lang, btn_browse["en"]), action="navigate", payload={"path": "/free-benefits"})],
             eligibility_result="NO_APPLICABLE_BENEFIT",
             suggested_prompts=["What is PMGKAY?", "Ayushman Bharat eligibility", "PM Surya Ghar subsidy", "All Free Benefits"],
@@ -437,6 +440,9 @@ def handle_free_benefits_chat(
         eval_results.append(eval_res)
 
         lines.append(f"### {i}. {b_name} ({b_state})")
+        if str(b.get("status", "")).lower() == "discontinued":
+            warn_msg = b.get("lifecycle_warning") or "Discontinued program — historical record only."
+            lines.append(f"- ⚠️ **Program Status:** **Discontinued** — {warn_msg}")
         lines.append(f"- **{cur_labels['type']}:** {b_type}")
         lines.append(f"- **{cur_labels['benefit']}:** {b_summary}")
         lines.append(f"- **{cur_labels['elig']}:** {b_elig}")
@@ -477,7 +483,7 @@ def handle_free_benefits_chat(
             scheme_name=f"{b_name} ({b_state})",
             authority="Government of India / myScheme",
             official_url=b_app_url or b_source or "https://www.myscheme.gov.in",
-            last_verified=b.get("last_verified", "2026-09-10")
+            last_verified=b.get("last_verified")
         ))
 
     btn_explore = {

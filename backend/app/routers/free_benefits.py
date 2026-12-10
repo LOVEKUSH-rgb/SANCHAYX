@@ -42,23 +42,28 @@ def list_free_benefits(
     level: Optional[str] = Query(None, description="Filter by level: central, state, ut"),
     category: Optional[str] = Query(None, description="Filter by category: food, education, skill_employment"),
     benefit_type: Optional[str] = Query(None, description="Filter by benefit_type"),
-    status: Optional[str] = Query(None, description="Filter by status, e.g. active_listed"),
+    status: Optional[str] = Query(None, description="Filter by status, e.g. active_listed, discontinued"),
+    include_discontinued: bool = Query(False, description="Include historical discontinued benefits with warnings"),
     q: Optional[str] = Query(None, description="Search query")
 ):
     """
-    Returns verified free benefits matching specified filter parameters.
+    Returns free benefits matching specified filter parameters.
+    By default returns active_listed programs; pass include_discontinued=true or status=discontinued for historical records.
     """
+    from app.services.jurisdictions import normalize_jurisdiction
     col = get_free_benefits_collection()
     query: Dict[str, Any] = {}
 
     if isinstance(state, str) and state.strip().lower() != "all":
-        # Match specific state or central/all india schemes
-        st_clean = state.strip()
-        query["$or"] = [
-            {"state": {"$regex": f"^{re.escape(st_clean)}$", "$options": "i"}},
-            {"state": "All India"},
-            {"level": "central"}
-        ]
+        st_clean = normalize_jurisdiction(state.strip()) or state.strip()
+        if st_clean.lower() in ("all india", "central"):
+            query["$or"] = [{"state": "All India"}, {"level": "central"}]
+        else:
+            query["$or"] = [
+                {"state": {"$regex": f"^{re.escape(st_clean)}$", "$options": "i"}},
+                {"state": "All India"},
+                {"level": "central"}
+            ]
 
     if isinstance(level, str) and level.strip().lower() != "all":
         query["level"] = {"$regex": f"^{re.escape(level.strip())}$", "$options": "i"}
@@ -71,6 +76,8 @@ def list_free_benefits(
 
     if isinstance(status, str) and status.strip().lower() != "all":
         query["status"] = status.strip()
+    elif not (isinstance(include_discontinued, bool) and include_discontinued):
+        query["status"] = "active_listed"
 
     raw_docs = list(col.find(query))
     docs = [serialize_doc(d) for d in raw_docs if d]
@@ -94,6 +101,21 @@ def list_free_benefits(
         return filtered
 
     return docs
+
+
+@router.get("/stats", summary="Get Free Benefits catalog metrics")
+def get_free_benefits_stats():
+    col = get_free_benefits_collection()
+    docs = list(col.find({}))
+    total = len(docs)
+    active = sum(1 for d in docs if d.get("status") == "active_listed")
+    discontinued = sum(1 for d in docs if d.get("status") == "discontinued")
+    return {
+        "total_catalog": total,
+        "active_listed": active,
+        "discontinued": discontinued,
+        "recommendation_eligible": active,
+    }
 
 
 @router.get("/latest", response_model=List[Dict[str, Any]], summary="Get latest active Free Benefits for homepage updates")
@@ -162,8 +184,8 @@ def evaluate_free_benefits(
             results=[res]
         )
 
-    # Evaluate across all benefits in the database
-    all_docs = col.find({})
+    # Evaluate across active benefits in the database
+    all_docs = list(col.find({"status": "active_listed"}))
     results = evaluate_all_free_benefits(all_docs, payload.profile)
 
     eligible_count = sum(1 for r in results if r.status == "ELIGIBLE")

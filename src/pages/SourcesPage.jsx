@@ -15,55 +15,55 @@ export const SourcesPage = () => {
       authority: 'Ministry of Finance',
       scope: 'Official notified small-savings scheme interest rates and policy rules.',
       url: 'https://www.finmin.nic.in',
-      frequency: 'Quarterly Revisions',
+      frequency: 'Snapshot Verified (Quarterly Govt Revisions)',
     },
     {
       authority: 'National Savings Institute / India Post',
       scope: 'Scheme eligibility, contribution caps, and withdrawal details.',
       url: 'https://www.indiapost.gov.in',
-      frequency: 'Continuous Validation',
+      frequency: 'Periodic Official Portal Review',
     },
     {
       authority: 'Pension Fund Regulatory & Development Authority (PFRDA)',
       scope: 'Atal Pension Yojana (APY) and National Pension System (NPS) guidelines.',
       url: 'https://www.pfrda.org.in',
-      frequency: 'Monthly Sync',
+      frequency: 'Periodic Official Portal Review',
     },
     {
       authority: 'Life Insurance Corporation of India (LIC)',
       scope: 'Statutory life assurance, pension annuity, ULIP, and micro-insurance plan gazettes (IRDAI Reg. 512).',
       url: 'https://www.licindia.in',
-      frequency: 'IRDAI Gazette Alignment',
+      frequency: 'Product Gazette Reference (Snapshot)',
     },
     {
       authority: 'Income Tax Department',
       scope: 'Section 80C, 80CCD tax deduction rules and tax-free status provisions.',
       url: 'https://www.incometax.gov.in',
-      frequency: 'Annual Finance Act Sync',
+      frequency: 'Annual Finance Act Reference',
     },
     {
       authority: 'myScheme & Direct Benefit Transfer (DBT) Mission',
       scope: '100% Free Sovereign Benefits, direct welfare assistance, educational stipends, and zero-broker citizen schemes.',
       url: 'https://www.myscheme.gov.in',
-      frequency: 'Continuous Gazette Alignment',
+      frequency: 'Periodic Official Portal Review',
     },
     {
       authority: 'National Health Authority (Ayushman Bharat PM-JAY)',
       scope: '₹5 Lakh annual cashless sovereign family health insurance, free treatment, and Ayushman Card eligibility rules.',
       url: 'https://pmjay.gov.in',
-      frequency: 'Statutory Health Gazette Sync',
+      frequency: 'Official Portal Reference (Snapshot)',
     },
     {
       authority: 'Department of Food & Public Distribution (NFSA / PM-GKAY)',
       scope: 'Free food grains, Pradhan Mantri Garib Kalyan Anna Yojana, and National Food Security statutory directives.',
       url: 'https://nfsa.gov.in',
-      frequency: 'Central Directives Alignment',
+      frequency: 'Central Portal Reference (Snapshot)',
     },
     {
       authority: 'Ministry of New & Renewable Energy (PM Surya Ghar: Muft Bijli)',
       scope: 'Up to 300 units free monthly solar electricity and verified capital rooftop subsidy guidelines.',
       url: 'https://pmsuryaghar.gov.in',
-      frequency: 'National Portal Directives',
+      frequency: 'National Portal Reference (Snapshot)',
     },
   ];
 
@@ -101,7 +101,7 @@ export const SourcesPage = () => {
                     {src.scope}
                   </p>
                   <span className="inline-block mt-2 text-[10px] font-mono font-bold text-slate-500 uppercase tracking-wider">
-                    {t('sources.updateFrequency', 'Update Frequency')}: {src.frequency}
+                    {t('sources.reviewCadence', 'Reference Cadence')}: {src.frequency}
                   </span>
                 </div>
 

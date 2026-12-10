@@ -33,7 +33,7 @@
     "ctaFindSchemes": "मेरी योजनाएं खोजें →",
     "ctaExplore": "सभी योजनाएं देखें",
     "activeLicBadge": "38+ सक्रिय LIC योजनाएं",
-    "freeBenefitsBadge": "22+ मुफ्त लाभ एवं सहायता",
+    "freeBenefitsBadge": "21+ सक्रिय मुफ्त लाभ",
     "trustedBy": "आधिकारिक सरकारी मंत्रालयों से सत्यापित डेटा",
     "statVerifiedSchemes": "सत्यापित योजनाएं",
     "statGazettes": "आधिकारिक राजपत्र",
@@ -50,7 +50,7 @@
     "readySubtitle": "अपना जीवन चरण, लक्ष्य और मासिक बजट दर्ज करें। संचय कुछ ही सेकंड में आपकी वैधानिक पात्रता और Fit Score की गणना करता है।"
   },
   "ticker": {
-    "liveNewsFeed": "लाइव समाचार अपडेट",
+    "liveNewsFeed": "कैटलॉग मुख्य बिंदु",
     "latestFreeBenefits": "नवीनतम मुफ्त लाभ",
     "hoverPause": "रोकने के लिए कर्सर रखें • राजपत्र विवरण के लिए क्लिक करें",
     "viewAllFreeBenefits": "सभी मुफ्त लाभ देखें",
@@ -59,7 +59,8 @@
     "checkShort": "जांचें",
     "trustFramework": "विश्वास का ढांचा",
     "verifiedOfficialSources": "सत्यापित आधिकारिक स्रोत",
-    "central": "केंद्रीय"
+    "central": "केंद्रीय",
+    "catalogHighlights": "कैटलॉग मुख्य बिंदु"
   },
   "featuredSchemes": {
     "exploreTitle": "सरकारी योजनाएं देखें",
@@ -436,7 +437,7 @@
     "homeTitle": "मुफ्त लाभ एवं कल्याणकारी योजनाएं",
     "homeSubtitle": "मुफ्त राशन, ₹5 लाख तक कैशलेस स्वास्थ्य सेवा, मुफ्त कोचिंग और सरकारी कौशल प्रशिक्षण वजीफे।",
     "homePillarTag": "सीधी सरकारी सहायता:",
-    "verifiedFreeSchemes": "22 सत्यापित मुफ्त योजनाएं",
+    "verifiedFreeSchemes": "21 सक्रिय मुफ्त योजनाएं",
     "freeCashlessAid": "100% मुफ्त एवं कैशलेस सहायता",
     "viewAll22": "सभी 22 मुफ्त लाभ देखें →",
     "searchPlaceholder": "मुफ्त लाभ खोजें (जैसे मुफ्त राशन, आयुष्मान भारत, कौशल विकास, मुफ्त कोचिंग)...",
@@ -475,7 +476,8 @@
     "verifying": "वैधानिक नियमों का मूल्यांकन जारी है...",
     "eligibleResult": "आप पात्र प्रतीत होते हैं!",
     "ineligibleResult": "वैधानिक आवश्यकता पूरी नहीं हुई",
-    "reviewResult": "समीक्षा आवश्यक"
+    "reviewResult": "समीक्षा आवश्यक",
+    "statCount": "🎁 21 सक्रिय मुफ्त योजनाएं"
   },
   "auth": {
     "citizenLogin": "नागरिक लॉगिन",

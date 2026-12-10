@@ -33,7 +33,7 @@
     "ctaFindSchemes": "Find My Schemes →",
     "ctaExplore": "Explore All Schemes",
     "activeLicBadge": "38+ Active LIC Plans",
-    "freeBenefitsBadge": "22+ Free Benefits & Aid",
+    "freeBenefitsBadge": "21+ Active Free Benefits",
     "trustedBy": "Verified data from official government departments",
     "statVerifiedSchemes": "Verified Schemes",
     "statGazettes": "Official Gazettes",
@@ -50,7 +50,7 @@
     "readySubtitle": "Enter your life stage, goal, and monthly budget. Sanchay calculates your deterministic eligibility and fit score in seconds."
   },
   "ticker": {
-    "liveNewsFeed": "Live News Feed",
+    "liveNewsFeed": "Catalog Highlights",
     "latestFreeBenefits": "Latest Free Benefits",
     "hoverPause": "Hover to pause • Click item to review gazette details",
     "viewAllFreeBenefits": "View All Free Benefits",
@@ -59,7 +59,9 @@
     "checkShort": "Check",
     "trustFramework": "TRUST FRAMEWORK",
     "verifiedOfficialSources": "Verified Official Sources",
-    "central": "Central"
+    "central": "Central",
+    "catalogHighlights": "Catalog Highlights",
+    "freeBenefits21": "21+ Active Free Benefits"
   },
   "featuredSchemes": {
     "exploreTitle": "Explore Government Schemes",
@@ -436,9 +438,9 @@
     "homeTitle": "Free Benefits & Welfare Schemes",
     "homeSubtitle": "Zero-cost food rations, ₹5 Lakh cashless healthcare, free competitive coaching, and government skill stipends with no broker commissions.",
     "homePillarTag": "SOVEREIGN DIRECT AID:",
-    "verifiedFreeSchemes": "22 Verified Free Schemes",
+    "verifiedFreeSchemes": "21 Active Free Schemes",
     "freeCashlessAid": "100% Free & Cashless Aid",
-    "viewAll22": "VIEW ALL 22 FREE BENEFITS →",
+    "viewAll22": "VIEW ALL 21 ACTIVE FREE BENEFITS →",
     "searchPlaceholder": "Search free benefits (e.g. Free Rations, Ayushman Bharat, PMKVY, Free Coaching)...",
     "filterLevelAll": "All Levels",
     "filterLevelCentral": "Central Only",
@@ -475,7 +477,9 @@
     "verifying": "Evaluating Statutory Rules...",
     "eligibleResult": "You Appear Eligible!",
     "ineligibleResult": "Statutory Requirement Not Met",
-    "reviewResult": "Review Required"
+    "reviewResult": "Review Required",
+    "statCount": "🎁 21 Active Free Benefits",
+    "viewAllButton": "VIEW ALL 21 ACTIVE FREE BENEFITS →"
   },
   "auth": {
     "citizenLogin": "Citizen Login",

@@ -232,11 +232,11 @@ def get_scheme_official_url(scheme: Optional[Dict[str, Any]]) -> str:
     return ver.get("official_url") or scheme.get("official_url") or scheme.get("official_source_url") or "https://india.gov.in"
 
 
-def get_scheme_last_verified(scheme: Optional[Dict[str, Any]]) -> str:
+def get_scheme_last_verified(scheme: Optional[Dict[str, Any]]) -> Optional[str]:
     if not scheme:
-        return "2026-08-29"
+        return None
     ver = scheme.get("verification", {})
-    return ver.get("last_verified") or scheme.get("last_verified_date") or "2026-08-29"
+    return ver.get("last_verified") or scheme.get("last_verified_date")
 
 
 def get_scheme_interest_or_benefit(scheme: Optional[Dict[str, Any]], lang: str = "en") -> str:
@@ -310,8 +310,17 @@ def build_evidence_block(scheme: Dict[str, Any]) -> Dict[str, Any]:
         "verification": {
             "authority": ver.get("source_authority") or own.get("ministry") or scheme.get("authority") or "Government of India",
             "official_url": ver.get("official_url") or scheme.get("official_url") or "https://india.gov.in",
-            "last_verified": ver.get("last_verified") or scheme.get("last_verified_date") or "2026-08-29",
-            "status": ver.get("status", "VERIFIED")
+            "last_verified": ver.get("last_verified") or scheme.get("last_verified_date"),
+            "status": ver.get("status", "VERIFIED"),
+            "verification_note": ver.get("verification_note")
+        },
+        "lifecycle": {
+            "active": (scheme.get("status") or {}).get("active", scheme.get("active", True)),
+            "legacy": (scheme.get("status") or {}).get("legacy", False),
+            "lifecycle_status": (scheme.get("status") or {}).get("lifecycle_status", "active"),
+            "superseded_by": (scheme.get("status") or {}).get("superseded_by"),
+            "closed_date": (scheme.get("status") or {}).get("closed_date"),
+            "transition_note": (scheme.get("status") or {}).get("transition_note")
         }
     }
 
@@ -711,7 +720,23 @@ class GeminiSakhiAdapter:
             "pomis": "pomis_001", "post office monthly": "pomis_001", "monthly income scheme": "pomis_001",
             "sgb": "sgb_001", "sovereign gold": "sgb_001",
             "pmmvy": "pmmvy_001", "matru vandana": "pmmvy_001", "maternity benefit": "pmmvy_001",
-            "mssc": "mssc_001", "mahila samman": "mssc_001", "mahila savings": "mssc_001",
+            "pmvvy": "pmvvy_001", "vaya vandana": "pmvvy_001", "pradhan mantri vaya vandana": "pmvvy_001", "pradhan mantri vaya vandana yojana": "pmvvy_001",
+            "mssc": "wmn_mssc_001", "mahila samman": "wmn_mssc_001", "mahila savings": "wmn_mssc_001", "mahila samman savings certificate": "wmn_mssc_001",
+            "rajshree": "wmn_raj_rajshree_001", "mukhyamantri rajshree": "wmn_raj_rajshree_001", "rajasthan mukhyamantri rajshree yojana": "wmn_raj_rajshree_001",
+            "lado protsahan": "wmn_raj_lado_protsahan_001", "laado protsahan": "wmn_raj_lado_protsahan_001",
+            "ysr rythu bharosa": "agri_ap_rythu_bharosa_001", "andhra pradesh ysr rythu bharosa": "agri_ap_rythu_bharosa_001", "andhra rythu bharosa": "agri_ap_rythu_bharosa_001", "ap rythu bharosa": "agri_ap_rythu_bharosa_001",
+            "annadata sukhibhava": "agri_ap_annadata_sukhibhava_001",
+            "ysr pension kanuka": "soc_ap_pension_kanuka_001", "pension kanuka": "soc_ap_pension_kanuka_001",
+            "ntr bharosa": "soc_ap_ntr_bharosa_001",
+            "telangana rythu bandhu": "agri_ts_rythu_bandhu_001", "rythu bandhu": "agri_ts_rythu_bandhu_001",
+            "telangana rythu bharosa": "agri_ts_rythu_bharosa_001", "rythu bharosa": "agri_ts_rythu_bharosa_001",
+            "cheyutha": "soc_ts_asara_pension_001", "aasara": "soc_ts_asara_pension_001", "aasara pension": "soc_ts_asara_pension_001",
+            "biju swasthya kalyan yojana": "hlth_odisha_bsky_001", "biju swasthya kalyan": "hlth_odisha_bsky_001", "biju swasthya": "hlth_odisha_bsky_001", "bsky": "hlth_odisha_bsky_001",
+            "gjay": "hlth_odisha_gjay_001", "gopabandhu": "hlth_odisha_gjay_001", "gopabandhu jan arogya": "hlth_odisha_gjay_001",
+            "kalia": "agri_odisha_kalia_001", "kalia scheme": "agri_odisha_kalia_001",
+            "cm-kisan": "agri_odisha_cm_kisan_001",
+            "biju pucca ghar": "hsg_odisha_biju_pucca_ghar_001", "bpgy": "hsg_odisha_biju_pucca_ghar_001",
+            "antyodaya gruha": "hsg_odisha_antyodaya_gruha_001",
             "pm-kisan": "pmkisan_001", "pmkisan": "pmkisan_001", "kisan samman": "pmkisan_001",
             "pm-jay": "pmjay_001", "pmjay": "pmjay_001", "ayushman": "pmjay_001", "ayushman bharat": "pmjay_001",
             "pmfby": "pmfby_001", "crop insurance": "pmfby_001", "fasal bima": "pmfby_001",
@@ -749,15 +774,18 @@ class GeminiSakhiAdapter:
         name_m = re.search(r'\b(?:my\s+name\s+is|i\s+am|myself|call\s+me|mera\s+naam)\s+([a-zA-Z]+)\b', text, re.IGNORECASE)
         user_name_lower = name_m.group(1).lower().strip() if name_m else None
 
-        # Check standard aliases with word boundaries
-        for alias, sid in standard_aliases.items():
+        # Check standard aliases sorted longest-first with explicit AP vs TS Rythu Bharosa disambiguation
+        is_ap_rythu_context = any(k in t_clean for k in ["ysr", "andhra", "ap "]) or t_clean.startswith("ap ")
+        for alias, sid in sorted(standard_aliases.items(), key=lambda kv: len(kv[0]), reverse=True):
+            if alias == "rythu bharosa" and is_ap_rythu_context:
+                continue
             pattern = r'\b' + re.escape(alias) + r'\b'
             if re.search(pattern, t_clean):
                 if sid not in found_ids:
                     found_ids.append(sid)
 
-        # Dynamic search in MongoDB for scheme names (en, hi, mr, bn, te) and short names
-        all_docs = list(col.find({"$or": [{"status.active": True}, {"active": True}]}))
+        # Dynamic search across ALL scheme records (including preserved legacy records)
+        all_docs = list(col.find({}))
         for d in all_docs:
             sid = d.get("scheme_id", d.get("id"))
             if sid in found_ids:
@@ -797,11 +825,12 @@ class GeminiSakhiAdapter:
 
     def get_db_stats(self) -> Dict[str, Any]:
         col = get_schemes_collection()
-        total = col.count_documents({})
-        active = col.count_documents({"$or": [{"status.active": True}, {"active": True}]})
-        verified = col.count_documents({
-            "$or": [{"verification.status": "VERIFIED"}, {"verified": True}, {"verification_status": "verified"}]
-        })
+        docs = list(col.find({}))
+        total = len(docs)
+        active = sum(1 for d in docs if d.get("status", {}).get("active", d.get("active", True)) and not d.get("status", {}).get("legacy", False))
+        legacy = sum(1 for d in docs if d.get("status", {}).get("legacy", False))
+        verified = sum(1 for d in docs if str((d.get("verification") or {}).get("status") or d.get("verification_status") or "").upper() == "VERIFIED")
+        dates = [str((d.get("verification") or {}).get("last_verified") or "") for d in docs if (d.get("verification") or {}).get("last_verified")]
         try:
             categories = col.distinct("category")
         except Exception:
@@ -809,10 +838,11 @@ class GeminiSakhiAdapter:
         return {
             "total_schemes": total,
             "active_schemes": active,
+            "legacy_schemes": legacy,
             "verified_schemes": verified,
             "categories_count": len(categories) or 15,
             "categories": categories,
-            "last_updated": "2026-08-29"
+            "last_updated": max(dates) if dates else None
         }
 
     def resolve_schemes(self, scheme_ids: List[str], text_query: str = "", allow_defaults: bool = True) -> List[Dict[str, Any]]:
@@ -824,16 +854,13 @@ class GeminiSakhiAdapter:
         resolved = []
         found_ids = set()
 
-        # 1. Exact ID or short_name match
+        # 1. Exact ID or short_name match (allows explaining historical/superseded schemes with lifecycle warnings)
         for sid in scheme_ids:
             doc = collection.find_one({
                 "$or": [
                     {"scheme_id": sid},
                     {"id": sid},
                     {"short_name": {"$regex": f"^{re.escape(sid)}$", "$options": "i"}}
-                ],
-                "$and": [
-                    {"$or": [{"status.active": True}, {"active": True}]}
                 ]
             })
             if doc and doc.get("scheme_id", doc.get("id")) not in found_ids:
@@ -856,7 +883,7 @@ class GeminiSakhiAdapter:
             # 1. Flagship Pension / Retirement Detection (with typo tolerance)
             is_pension_query = any(w in t_lower for w in ["pension", "retirement", "retierment", "retirment", "retire", "old age", "vriddha", "वृद्धावस्था", "पेन्शन", "अवसर", "పెన్షన్", "annuity", "superannuation"])
             if is_pension_query:
-                flagship_pension_ids = ["nps_001", "apy_001", "ppf_001", "scss_001", "pmvvy_001", "pmsym_001", "epf_001"]
+                flagship_pension_ids = ["nps_001", "apy_001", "ppf_001", "scss_001", "pmsym_001", "epf_001"]
                 for pid in flagship_pension_ids:
                     pdoc = collection.find_one({"$or": [{"scheme_id": pid}, {"id": pid}]})
                     if pdoc and pdoc.get("scheme_id", pdoc.get("id")) not in found_ids:
@@ -941,7 +968,10 @@ class GeminiSakhiAdapter:
             if cat_filters:
                 cursor = collection.find({
                     "$or": cat_filters,
-                    "$and": [{"$or": [{"status.active": True}, {"active": True}]}]
+                    "$and": [
+                        {"$or": [{"status.active": True}, {"active": True}]},
+                        {"status.legacy": {"$ne": True}}
+                    ]
                 })
                 for d in cursor:
                     did = d.get("scheme_id", d.get("id"))
@@ -980,7 +1010,8 @@ class GeminiSakhiAdapter:
                         {"benefits.summary": {"$regex": w, "$options": "i"}}
                     ],
                     "$and": [
-                        {"$or": [{"status.active": True}, {"active": True}]}
+                        {"$or": [{"status.active": True}, {"active": True}]},
+                        {"status.legacy": {"$ne": True}}
                     ]
                 })
                 for d in cursor:
@@ -991,7 +1022,12 @@ class GeminiSakhiAdapter:
 
         # Fallback default flagship schemes if empty and allow_defaults is True
         if not resolved and allow_defaults:
-            all_active = list(collection.find({"$or": [{"status.active": True}, {"active": True}]}))
+            all_active = list(collection.find({
+                "$and": [
+                    {"$or": [{"status.active": True}, {"active": True}]},
+                    {"status.legacy": {"$ne": True}}
+                ]
+            }))
             return all_active[:8]
 
         return resolved
@@ -1506,7 +1542,12 @@ class GeminiSakhiAdapter:
         # -------------------------------------------------------------
         # 2a. Personalized Recommendation & Profile Execution (Two-Stage Engine)
         # -------------------------------------------------------------
-        is_rec_query = (
+        is_specific_scheme_explain = (
+            bool(extracted_schemes)
+            and intent in ("EXPLAIN_SCHEME", "BENEFITS", "WITHDRAWAL_RULES", "HOW_TO_APPLY", "SOURCE_LOOKUP", "CHECK_ELIGIBILITY")
+            and not any(w in msg_lower for w in ["recommend", "suggest", "fit score", "suitability", "suitable schemes", "which schemes", "what schemes"])
+        )
+        is_rec_query = not is_specific_scheme_explain and (
             parsed_budget is not None or
             any(w in msg_lower for w in [
                 "fit score", "suitability", "rank the top", "suitable for me", "suitable schemes",
@@ -1533,7 +1574,12 @@ class GeminiSakhiAdapter:
             )
 
             col = get_schemes_collection()
-            all_active_docs = list(col.find({"$or": [{"status.active": True}, {"active": True}]}))
+            all_active_docs = list(col.find({
+                "$and": [
+                    {"$or": [{"status.active": True}, {"active": True}]},
+                    {"status.legacy": {"$ne": True}}
+                ]
+            }))
 
             scored_list = []
             for sc in all_active_docs:
@@ -1546,7 +1592,7 @@ class GeminiSakhiAdapter:
 
             # Fallback if specific retirement goal was requested but score threshold filtered docs
             if not top_schemes and parsed_goal == "retirement":
-                flagship_pension_ids = ["nps_001", "apy_001", "ppf_001", "scss_001", "pmvvy_001"]
+                flagship_pension_ids = ["nps_001", "apy_001", "ppf_001", "scss_001"]
                 for pid in flagship_pension_ids:
                     pdoc = col.find_one({"$or": [{"scheme_id": pid}, {"id": pid}]})
                     if pdoc:
@@ -1561,7 +1607,7 @@ class GeminiSakhiAdapter:
                     "en": (
                         "### 🔍 Search Result: No Applicable Match Found\n\n"
                         "No currently matching verified scheme was found based on the exact profile and criteria provided.\n\n"
-                        "👉 You can use **Find My Schemes** with adjusted preferences or explore all 184 schemes in the catalog."
+                        "👉 You can use **Find My Schemes** with adjusted preferences or explore all active schemes in the catalog."
                     ),
                     "hi": (
                         "### 🔍 परिणाम: कोई उपयुक्त योजना नहीं मिली\n\n"
@@ -1787,8 +1833,8 @@ Evidence Blocks:
                     source_authority=src_auth,
                     authority=src_auth,
                     official_url=top_sc.verified_source.get("official_url", "https://india.gov.in") if top_sc.verified_source else "https://india.gov.in",
-                    last_verified=top_sc.verified_source.get("last_verified", "2026-08-29") if top_sc.verified_source else "2026-08-29",
-                    last_verified_date=top_sc.verified_source.get("last_verified", "2026-08-29") if top_sc.verified_source else "2026-08-29"
+                    last_verified=top_sc.verified_source.get("last_verified") if top_sc.verified_source else None,
+                    last_verified_date=top_sc.verified_source.get("last_verified") if top_sc.verified_source else None
                 ))
 
             # Determine eligibility status: NEVER claim ELIGIBLE if required facts are unverified
@@ -1924,10 +1970,10 @@ Evidence Blocks:
                     "| **Sukanya Samriddhi Yojana (SSY)** | **8.2% p.a.** | Girl child under 10 years | Annual |\n"
                     "| **Senior Citizen Savings Scheme (SCSS)** | **8.2% p.a.** | Age 60+ (or 55+ with retirement benefits) | Quarterly Paid |\n"
                     "| **National Savings Certificate (NSC)** | **7.7% p.a.** | All Indian residents | Annual (compounded) |\n"
-                    "| **Mahila Samman Savings Certificate (MSSC)** | **7.5% p.a.** | Women & Girls | Quarterly (compounded) |\n"
                     "| **Kisan Vikas Patra (KVP)** | **7.5% p.a.** | All Indian residents (doubles in 115 months) | Annual (compounded) |\n"
                     "| **Post Office Monthly Income Scheme (POMIS)** | **7.4% p.a.** | All Indian residents | Monthly Paid |\n"
-                    "| **Public Provident Fund (PPF)** | **7.1% p.a.** | All Indian residents (Tax-free EEE) | Annual (compounded) |\n\n"
+                    "| **Public Provident Fund (PPF)** | **7.1% p.a.** | All Indian residents (Tax-free EEE) | Annual (compounded) |\n"
+                    "| *Mahila Samman Savings Certificate (MSSC) — Closed Mar 31, 2025* | *7.5% p.a. (existing accounts only)* | *Existing holders only (closed to new deposits)* | *Quarterly (compounded)* |\n\n"
                     "**Key Takeaways:**\n"
                     "• **Highest Overall Rate:** **Sukanya Samriddhi Yojana (8.2%)** and **SCSS (8.2%)** offer the highest sovereign return.\n"
                     "• **Highest for General Adults:** **National Savings Certificate (7.7%)** offers the highest interest rate with no age or gender restrictions.\n"
@@ -1941,9 +1987,9 @@ Evidence Blocks:
                     "| **सुकन्या समृद्धि योजना (SSY)** | **8.2% वार्षिक** | 10 वर्ष से कम आयु की बालिका | वार्षिक |\n"
                     "| **वरिष्ठ नागरिक बचत योजना (SCSS)** | **8.2% वार्षिक** | 60+ वर्ष के नागरिक | त्रैमासिक |\n"
                     "| **राष्ट्रीय बचत पत्र (NSC)** | **7.7% वार्षिक** | सभी भारतीय नागरिक | वार्षिक चक्रवर्ती |\n"
-                    "| **महिला सम्मान बचत प्रमाणपत्र (MSSC)** | **7.5% वार्षिक** | महिलाएं और बालिकाएं | त्रैमासिक चक्रवर्ती |\n"
                     "| **किसान विकास पत्र (KVP)** | **7.5% वार्षिक** | सभी नागरिक (115 महीने में दोगुना) | वार्षिक चक्रवर्ती |\n"
-                    "| **पब्लिक प्रोविडेंट फंड (PPF)** | **7.1% वार्षिक** | सभी नागरिक (पूरी तरह कर-मुक्त EEE) | वार्षिक चक्रवर्ती |\n\n"
+                    "| **पब्लिक प्रोविडेंट फंड (PPF)** | **7.1% वार्षिक** | सभी नागरिक (पूरी तरह कर-मुक्त EEE) | वार्षिक चक्रवर्ती |\n"
+                    "| *महिला सम्मान बचत प्रमाणपत्र (MSSC) — 31 मार्च 2025 से नए जमा बंद* | *7.5% वार्षिक (केवल पूर्व खाते)* | *केवल मौजूदा खाताधारक* | *त्रैमासिक चक्रवर्ती* |\n\n"
                     "• **सर्वोच्च ब्याज दर:** **सुकन्या समृद्धि (8.2%)** और **SCSS (8.2%)** में मिलती है।\n"
                     "• **सामान्य नागरिकों के लिए सर्वोच्च:** **NSC (7.7%)** बिना आयु सीमा के सर्वोत्तम ब्याज देता है।"
                 )
@@ -2015,9 +2061,9 @@ Evidence Blocks:
                     "| **2** | **Senior Citizen Savings Scheme (SCSS)** | **8.20% p.a.** | Paid Quarterly (80C Eligible) | Age 60+ Senior Citizens (5 yrs tenure) |\n"
                     "| **3** | **National Savings Certificate (NSC VIII)** | **7.70% p.a.** | Compounded Annually (80C Eligible) | Resident Indians (5 yrs lock-in) |\n"
                     "| **4** | **Kisan Vikas Patra (KVP)** | **7.50% p.a.** | Doubles in 115 Months | All Resident Adults (9 yrs 7 mos) |\n"
-                    "| **5** | **Mahila Samman Savings Certificate (MSSC)** | **7.50% p.a.** | Compounded Quarterly | Women & Girls (2 yrs tenure) |\n"
-                    "| **6** | **Post Office Monthly Income Scheme (POMIS)** | **7.40% p.a.** | Monthly Payout to Savings Account | Resident Individuals (5 yrs tenure) |\n"
-                    "| **7** | **Public Provident Fund (PPF)** | **7.10% p.a.** | Compounded Annually (Tax-Free EEE) | Resident Individuals (15 yrs tenure) |\n\n"
+                    "| **5** | **Post Office Monthly Income Scheme (POMIS)** | **7.40% p.a.** | Monthly Payout to Savings Account | Resident Individuals (5 yrs tenure) |\n"
+                    "| **6** | **Public Provident Fund (PPF)** | **7.10% p.a.** | Compounded Annually (Tax-Free EEE) | Resident Individuals (15 yrs tenure) |\n"
+                    "| *Legacy Note* | *Mahila Samman Savings Certificate (MSSC)* | *7.50% p.a. (Closed Mar 31, 2025)* | *Compounded Quarterly* | *Existing accounts only (closed to new deposits)* |\n\n"
                     "👉 **Note:** All interest rates are statutory, 100% sovereign-guaranteed by the Government of India, and reviewed quarterly by the Ministry of Finance."
                 ),
                 "hi": (
@@ -2029,9 +2075,9 @@ Evidence Blocks:
                     "| **2** | **वरिष्ठ नागरिक बचत योजना (SCSS)** | **8.20% वार्षिक** | त्रैमासिक ब्याज भुगतान (80C छूट) | 60+ वर्ष के वरिष्ठ नागरिक (5 वर्ष अवधि) |\n"
                     "| **3** | **राष्ट्रीय बचत पत्र (NSC VIII)** | **7.70% वार्षिक** | वार्षिक चक्रवृद्धि (80C छूट) | सभी भारतीय निवासी (5 वर्ष अवधि) |\n"
                     "| **4** | **किसान विकास पत्र (KVP)** | **7.50% वार्षिक** | 115 माह में राशि दोगुनी | सभी वयस्क नागरिक (9 वर्ष 7 माह) |\n"
-                    "| **5** | **महिला सम्मान बचत प्रमाणपत्र (MSSC)** | **7.50% वार्षिक** | त्रैमासिक चक्रवृद्धि | महिलाएं एवं बालिकाएं (2 वर्ष अवधि) |\n"
-                    "| **6** | **डाकघर मासिक आय योजना (POMIS)** | **7.40% वार्षिक** | प्रति माह नियमित पेंशन/आय | सभी निवासी (5 वर्ष अवधि) |\n"
-                    "| **7** | **पब्लिक प्रोविडेंट फंड (PPF)** | **7.10% वार्षिक** | वार्षिक चक्रवृद्धि (100% कर-मुक्त EEE) | सभी निवासी (15 वर्ष अवधि) |\n\n"
+                    "| **5** | **डाकघर मासिक आय योजना (POMIS)** | **7.40% वार्षिक** | प्रति माह नियमित पेंशन/आय | सभी निवासी (5 वर्ष अवधि) |\n"
+                    "| **6** | **पब्लिक प्रोविडेंट फंड (PPF)** | **7.10% वार्षिक** | वार्षिक चक्रवृद्धि (100% कर-मुक्त EEE) | सभी निवासी (15 वर्ष अवधि) |\n"
+                    "| *पूर्व योजना* | *महिला सम्मान बचत प्रमाणपत्र (MSSC)* | *7.50% वार्षिक (31 मार्च 2025 से नए खाते बंद)* | *त्रैमासिक चक्रवृद्धि* | *केवल मौजूदा खाताधारक (2 वर्ष अवधि)* |\n\n"
                     "👉 **नोट:** सभी ब्याज दरें वित्त मंत्रालय, भारत सरकार द्वारा आधिकारिक रूप से अधिसूचित और 100% सुरक्षित हैं।"
                 )
             }
@@ -2083,6 +2129,28 @@ Evidence Blocks:
                 app_mode = target_free_benefit.get("application_mode", "Online")
                 benefit_text = target_free_benefit.get("benefit", "")
                 elig_text = target_free_benefit.get("eligibility_text", "")
+                if str(target_free_benefit.get("status", "")).lower() == "discontinued":
+                    closed_dt = target_free_benefit.get("closed_date") or "Discontinued"
+                    warn_text = target_free_benefit.get("lifecycle_warning") or "This program has been officially discontinued and is no longer accepting new applications."
+                    disc_ans = (
+                        f"### ⚠️ Program Discontinued: {fb_name}\n\n"
+                        f"• **Status:** Discontinued ({closed_dt})\n"
+                        f"• **Notice:** {warn_text}\n"
+                        f"• **Official Reference:** [{fb_name} Reference]({portal_url})"
+                    )
+                    return SakhiChatResponse(
+                        answer=disc_ans,
+                        intent="HOW_TO_APPLY",
+                        sources=[SourceCitation(scheme_id=target_free_benefit.get("benefit_id"), scheme_name=fb_name, authority="Government of India / myScheme", official_url=portal_url)],
+                        eligibility_result="INELIGIBLE",
+                        language=language,
+                        suggested_prompts=["Browse all Free Benefits", "Find My Schemes"],
+                        action_buttons=[
+                            SakhiActionButton(label="Official Reference", action="open_url", payload={"url": portal_url}),
+                            SakhiActionButton(label="Browse Free Benefits", action="navigate", payload={"path": "/free-benefits"})
+                        ],
+                        disclaimer="Program status verified against official Government directives."
+                    )
 
                 ans_text = (
                     f"### 🏛️ Official Application Portal: {fb_name}\n\n"
@@ -2121,12 +2189,54 @@ Evidence Blocks:
                 )
 
             if target_scheme:
-                s_name = target_scheme.get("name")
-                if isinstance(s_name, dict):
-                    s_name = s_name.get(lang) or s_name.get("en", "")
-                official_url = target_scheme.get("official_url", "https://india.gov.in")
-                authority = target_scheme.get("authority", "Government of India")
+                s_name = get_scheme_display_name(target_scheme, lang)
+                official_url = get_scheme_official_url(target_scheme)
+                authority = get_scheme_authority(target_scheme)
                 elig_summary = target_scheme.get("eligibility_summary", "")
+                s_status = target_scheme.get("status", {}) if isinstance(target_scheme.get("status"), dict) else {}
+
+                if s_status.get("legacy") or not s_status.get("active", True):
+                    lc_status = str(s_status.get("lifecycle_status") or "closed").replace("_", " ").title()
+                    closed_dt = s_status.get("closed_date")
+                    succ_id = s_status.get("superseded_by")
+                    t_note = s_status.get("transition_note") or "This historical scheme is closed to new applicants."
+                    succ_line = ""
+                    actions_legacy = [SakhiActionButton(label="Official Reference", action="open_url", payload={"url": official_url})]
+                    if succ_id:
+                        col_s = get_schemes_collection()
+                        succ_doc = col_s.find_one({"scheme_id": succ_id})
+                        if succ_doc:
+                            succ_name = get_scheme_display_name(succ_doc, lang)
+                            succ_url = get_scheme_official_url(succ_doc)
+                            succ_line = f"\n• **Active Successor Scheme:** **{succ_name}** ([Official Portal]({succ_url}))"
+                            actions_legacy.append(SakhiActionButton(label="Successor Portal", action="open_url", payload={"url": succ_url}))
+                    actions_legacy.append(SakhiActionButton(label="Explore Active Schemes", action="navigate", payload={"path": "/schemes"}))
+
+                    closed_detail = f" (Closed after {closed_dt})" if closed_dt else ""
+                    legacy_apply_ans = (
+                        f"### ⚠️ Applications Closed: {s_name}\n\n"
+                        f"• **Lifecycle Status:** **{lc_status}**{closed_detail}\n"
+                        f"• **Important Notice:** {t_note}\n"
+                        f"• **Official Reference Portal:** [{s_name} Official Reference]({official_url}) — *{authority}*"
+                        f"{succ_line}\n\n"
+                        f"New registrations or new deposits cannot be opened under this historical scheme."
+                    ) if lang != "hi" else (
+                        f"### ⚠️ आवेदन बंद: {s_name}\n\n"
+                        f"• **योजना की स्थिति:** **{lc_status}**{closed_detail}\n"
+                        f"• **महत्वपूर्ण सूचना:** {t_note}\n"
+                        f"• **आधिकारिक संदर्भ पोर्टल:** [{s_name}]({official_url}) — *{authority}*"
+                        f"{succ_line}\n\n"
+                        f"इस ऐतिहासिक योजना के अंतर्गत नए आवेदन या नए खाते नहीं खोले जा सकते हैं।"
+                    )
+                    return SakhiChatResponse(
+                        answer=legacy_apply_ans,
+                        intent="HOW_TO_APPLY",
+                        sources=self.build_sources([target_scheme]),
+                        eligibility_result="INELIGIBLE",
+                        language=language,
+                        suggested_prompts=["Explore Active Schemes", "Find My Schemes"],
+                        action_buttons=actions_legacy
+                    )
 
                 ans_text_dict = {
                     "en": (
@@ -2495,6 +2605,38 @@ Evidence Blocks:
 
                 if elig_eval.status == "INELIGIBLE":
                     failed_msg = elig_eval.failed_criteria[0] if elig_eval.failed_criteria else "Mandatory statutory constraints violated."
+                    p_status = primary.get("status", {}) if isinstance(primary.get("status"), dict) else {}
+                    is_closed_legacy = bool(p_status.get("legacy") or not p_status.get("active", True))
+                    succ_id = p_status.get("superseded_by")
+                    succ_note = ""
+                    if succ_id:
+                        succ_doc = get_schemes_collection().find_one({"scheme_id": succ_id})
+                        if succ_doc:
+                            succ_note = f"\n• **Active Successor Scheme:** **{get_scheme_display_name(succ_doc, lang)}** ([Official Portal]({get_scheme_official_url(succ_doc)}))"
+                    if is_closed_legacy:
+                        closed_hdr = {
+                            "en": (
+                                f"### ❌ Eligibility Verdict: INELIGIBLE (Program Closed / Superseded)\n\n"
+                                f"**Scheme:** {short_name}\n\n"
+                                f"• **Reason:** {failed_msg}{succ_note}\n"
+                                f"• **Existing Beneficiaries:** {p_status.get('transition_note') or 'Only existing enrollees prior to closure remain covered under original guidelines.'}"
+                            ),
+                            "hi": (
+                                f"### ❌ पात्रता परिणाम: अपात्र (योजना बंद / प्रतिस्थापित)\n\n"
+                                f"**योजना:** {short_name}\n\n"
+                                f"• **कारण:** {failed_msg}{succ_note}"
+                            )
+                        }
+                        return SakhiChatResponse(
+                            answer=closed_hdr.get(lang, closed_hdr["en"]),
+                            intent="CHECK_ELIGIBILITY",
+                            sources=sources[:1],
+                            eligibility_result="INELIGIBLE",
+                            guardrail_applied=None,
+                            language=language,
+                            suggested_prompts=["Explore Active Schemes", "Find My Schemes"],
+                            action_buttons=[SakhiActionButton(label="Official Reference", action="open_url", payload={"url": get_scheme_official_url(primary)})]
+                        )
                     ineligible_templates = {
                         "en": (
                             f"### ❌ Eligibility Verdict: INELIGIBLE\n\n"
@@ -2855,7 +2997,7 @@ Evidence Blocks:
             # Delegate non-scheme open inquiries to the flexible conversational engine
             return self._handle_general_conversation(message=message, language=language, context=context, user_name=user_name)
 
-        if matched_schemes:
+        if matched_schemes and not (extracted_schemes and intent == "EXPLAIN_SCHEME"):
             # Generate grounded AI response with Gemini if available
             generated_cat_answer = None
             client = self.get_client()
@@ -2920,9 +3062,13 @@ Evidence Blocks:
                 short_n = s.get("short_name") or sname
                 fin_s = s.get("financial", {}) if isinstance(s.get("financial"), dict) else {}
                 ben_s = s.get("benefits", {}) if isinstance(s.get("benefits"), dict) else {}
+                st_s = s.get("status", {}) if isinstance(s.get("status"), dict) else {}
                 rate_str = fin_s.get("interest_rate") or ben_s.get("amount") or ben_s.get("summary") or "Statutory Benefit"
                 auth_str = get_scheme_authority(s)
-                bullets.append(f"• **{short_n} ({sname}):** {rate_str} — *{auth_str}*")
+                lc_suffix = ""
+                if st_s.get("legacy") or not st_s.get("active", True):
+                    lc_suffix = f" [⚠️ {str(st_s.get('lifecycle_status') or 'legacy').replace('_', ' ').upper()}: {st_s.get('transition_note') or 'Not open for new applicants'}]"
+                bullets.append(f"• **{short_n} ({sname}):** {rate_str} — *{auth_str}*{lc_suffix}")
 
             bullets_text = "\n".join(bullets)
             greeting_hdr = f"### 👋 Hello {user_name}!\n\n" if user_name else ""
@@ -2977,11 +3123,11 @@ Evidence Blocks:
             return SakhiChatResponse(
                 answer=(
                     "### 🏛️ SANCHAY Scheme Assistant\n\n"
-                    "I can provide complete statutory details on any of the 184 verified Government schemes (e.g., PPF, Sukanya Samriddhi, Atal Pension Yojana, PM Mudra, Stand-Up India, PM-KISAN, SCSS, NSC).\n\n"
+                    "I can provide statutory details on verified Government schemes in our catalog (e.g., PPF, Sukanya Samriddhi, Atal Pension Yojana, PM Mudra, Stand-Up India, PM-KISAN, SCSS, NSC).\n\n"
                     "👉 Please specify a scheme name, or use **Find My Schemes** to evaluate your deterministic eligibility."
                 ) if lang == "en" else (
                     "### 🏛️ संचय योजना सहायक\n\n"
-                    "मैं डेटाबेस की सभी 184 सत्यापित सरकारी योजनाओं (जैसे PPF, सुकन्या समृद्धि, अटल पेंशन, मुद्रा योजना आदि) पर पूरी जानकारी दे सकती हूँ।"
+                    "मैं डेटाबेस में शामिल सत्यापित सरकारी योजनाओं (जैसे PPF, सुकन्या समृद्धि, अटल पेंशन, मुद्रा योजना आदि) पर पूरी जानकारी दे सकती हूँ।"
                 ),
                 intent="EXPLAIN_SCHEME",
                 sources=[],
@@ -3058,26 +3204,43 @@ User Question: "{message}"
 
         # Deterministic Grounded Template Fallback
         if not generated_answer:
+            p_status = primary.get("status", {}) if isinstance(primary.get("status"), dict) else {}
+            p_ver = primary.get("verification", {}) if isinstance(primary.get("verification"), dict) else {}
+            lifecycle_banner = ""
+            succ_extra = ""
+            if p_status.get("legacy") or not p_status.get("active", True):
+                lc_label = str(p_status.get("lifecycle_status") or "legacy").replace("_", " ").upper()
+                lc_note = p_status.get("transition_note") or "This historical scheme is not currently accepting new applications."
+                succ_id = p_status.get("superseded_by")
+                if succ_id:
+                    s_doc = get_schemes_collection().find_one({"scheme_id": succ_id})
+                    if s_doc:
+                        succ_extra = f"\n• **Active Successor Scheme:** **{get_scheme_display_name(s_doc, lang)}** ([Official Portal]({get_scheme_official_url(s_doc)}))"
+                lifecycle_banner = f"> ⚠️ **Program Status ({lc_label}):** {lc_note}\n\n"
+            elif str(p_ver.get("status", "")).upper() == "REVIEW_REQUIRED":
+                rn_note = p_ver.get("verification_note") or "Latest income/benefit limits require official portal confirmation."
+                lifecycle_banner = f"> ℹ️ **Verification Review Notice:** {rn_note}\n\n"
+
             if intent == "WITHDRAWAL_RULES":
-                generated_answer = (
+                generated_answer = lifecycle_banner + (
                     f"### 🏦 Withdrawal & Liquidity Rules for {p_name}\n\n"
                     f"• **Lock-in Period:** {p_lock_in}\n"
                     f"• **Withdrawal Terms:** {p_withdrawal}\n"
                     f"• **Authority:** {p_auth}\n\n"
-                    f"All liquidity terms are verified against official gazettes published by {p_auth}."
+                    f"All liquidity terms are grounded in official notifications published by {p_auth}."
                 )
             elif intent == "BENEFITS":
-                generated_answer = (
+                generated_answer = lifecycle_banner + (
                     f"### 📈 Benefits & Yield Details for {p_name}\n\n"
                     f"• **Interest Rate / Yield:** {p_rate}\n"
                     f"• **Minimum Contribution:** {p_min_str}\n"
                     f"• **Maximum Contribution:** {p_max_str}\n"
                     f"• **Tax Benefit:** {p_tax}\n"
                     f"• **Summary:** {p_desc}\n\n"
-                    f"Directly verified from {p_auth} official notifications."
+                    f"Sourced from {p_auth} official notifications."
                 )
             else:
-                generated_answer = (
+                generated_answer = lifecycle_banner + (
                     f"### {p_full_name} ({p_name})\n\n"
                     f"{p_desc}\n\n"
                     f"• **Current Interest Rate / Benefit:** {p_rate}\n"
@@ -3087,6 +3250,7 @@ User Question: "{message}"
                     f"• **Maximum Deposit:** {p_max_str}\n"
                     f"• **Tax Treatment:** {p_tax}\n"
                     f"• **Official Authority:** {p_auth}"
+                    f"{succ_extra}"
                 )
 
         # Apply Code-Level Numeric Guardrail

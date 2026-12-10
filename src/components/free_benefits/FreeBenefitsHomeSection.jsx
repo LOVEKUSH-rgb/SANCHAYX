@@ -12,18 +12,19 @@ export const FreeBenefitsHomeSection = () => {
   const [selectedBenefit, setSelectedBenefit] = useState(null);
   const [eligibilityBenefit, setEligibilityBenefit] = useState(null);
 
-  // Top 6 flagship sovereign free benefits to showcase on the home page
+  // Top 6 active flagship sovereign free benefits to showcase on the home page
   const featuredIds = [
     'CENTRAL-PMJAY-FREE-HEALTH',
     'CENTRAL-PMGKAY',
     'CENTRAL-PMKVY-FREE-SKILL',
     'ASSAM-FREE-HEART-SURGERY',
-    'CENTRAL-NAYA-SAVERA-FREE-COACHING',
+    'CENTRAL-FREE-COACHING-SC-OBC',
     'CENTRAL-PM-SURYA-GHAR'
   ];
 
+  const activeBenefitsCount = FALLBACK_FREE_BENEFITS.filter(b => b.status === 'active_listed').length;
   const showcaseBenefits = featuredIds
-    .map(id => FALLBACK_FREE_BENEFITS.find(b => b.benefit_id === id))
+    .map(id => FALLBACK_FREE_BENEFITS.find(b => b.benefit_id === id && b.status === 'active_listed'))
     .filter(Boolean);
 
   const getCategoryIcon = (category) => {
@@ -73,7 +74,7 @@ export const FreeBenefitsHomeSection = () => {
             <div className="flex items-center gap-2 sm:gap-4 mt-4 pt-4 border-t border-slate-200/70 flex-wrap text-xs font-mono font-bold">
               <span className="text-slate-400 uppercase tracking-wider">{t('freeBenefits.sovereignDirectAid', 'SOVEREIGN DIRECT AID:')}</span>
               <span className="inline-flex items-center gap-1 text-emerald-800 bg-emerald-100/80 px-2.5 py-1 rounded-lg border border-emerald-300">
-                {t('freeBenefits.statCount', '🎁 22 Verified Free Schemes')}
+                {`🎁 ${activeBenefitsCount} ${t('freeBenefits.activeProgramsLabel', 'Active Free Benefits')}`}
               </span>
               <span className="inline-flex items-center gap-1 text-slate-700 bg-white px-2.5 py-1 rounded-lg border border-slate-200">
                 {t('freeBenefits.cashlessAid', '⚡ 100% Free & Cashless Aid')}
@@ -87,7 +88,7 @@ export const FreeBenefitsHomeSection = () => {
               to="/free-benefits"
               className="inline-flex items-center justify-center gap-2.5 h-13 px-8 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-mono font-bold text-xs sm:text-sm uppercase tracking-wider shadow-card hover:shadow-editorial hover:-translate-y-0.5 transition-all duration-200 group"
             >
-              <span>{t('freeBenefits.viewAllButton', 'VIEW ALL 22 FREE BENEFITS →')}</span>
+              <span>{`VIEW ALL ${activeBenefitsCount} ACTIVE FREE BENEFITS →`}</span>
               <ArrowRight className="w-4 h-4 text-emerald-200 group-hover:translate-x-1 transition-transform" />
             </Link>
           </div>
@@ -198,7 +199,7 @@ export const FreeBenefitsHomeSection = () => {
                 {t('freeBenefits.stateSpecificTitle', 'Looking for State-specific Free Benefits & Allowances?')}
               </h4>
               <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-                {t('freeBenefits.stateSpecificSubtitle', 'Filter all 22 verified schemes across Delhi, Gujarat, Assam, Maharashtra, and Central Ministries.')}
+                {t('freeBenefits.stateSpecificSubtitle', `Explore ${activeBenefitsCount} active free welfare programs across Central Ministries, States & Union Territories.`)}
               </p>
             </div>
           </div>

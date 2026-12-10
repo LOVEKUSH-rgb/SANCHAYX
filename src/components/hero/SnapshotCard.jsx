@@ -15,7 +15,7 @@ export const SnapshotCard = () => {
             <h3 className="font-display font-extrabold text-base text-sanchay-navy-900 leading-tight">
               Sanchay Financial Snapshot
             </h3>
-            <p className="text-[11px] font-mono text-slate-400 font-medium mt-0.5">Real-Time Eligibility Engine</p>
+            <p className="text-[11px] font-mono text-slate-400 font-medium mt-0.5">Rule-Based Eligibility Preview</p>
           </div>
         </div>
 

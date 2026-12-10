@@ -4,6 +4,7 @@ import { Navbar } from '../components/layout/Navbar';
 import { SakhiFloatingButton } from '../components/assistant/SakhiFloatingButton';
 import { SakhiChatPanel } from '../components/assistant/SakhiChatPanel';
 import { LIFE_STAGE_PERSONAS } from '../data/mockSchemes';
+import { INDIAN_STATES, INDIAN_UNION_TERRITORIES } from '../data/indiaJurisdictions';
 import { useProfileConfig } from '../hooks/useProfileConfig';
 import { Users, ArrowRight, ArrowLeft, CheckCircle2, AlertCircle } from 'lucide-react';
 import { Footer } from '../components/layout/Footer';
@@ -63,19 +64,8 @@ export const ProfilePage = () => {
 
   const statesList = [
     'All India / Central',
-    'Andhra Pradesh',
-    'Bihar',
-    'Delhi',
-    'Gujarat',
-    'Karnataka',
-    'Kerala',
-    'Madhya Pradesh',
-    'Maharashtra',
-    'Punjab',
-    'Rajasthan',
-    'Tamil Nadu',
-    'Uttar Pradesh',
-    'West Bengal'
+    ...INDIAN_STATES.map((s) => s.name),
+    ...INDIAN_UNION_TERRITORIES.map((ut) => ut.name),
   ];
 
   const handleNext = (e) => {

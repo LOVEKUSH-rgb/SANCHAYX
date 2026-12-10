@@ -33,8 +33,16 @@ def test_get_all_schemes():
     assert res.status_code == 200
     schemes = res.json()
     assert len(schemes) >= 10
-    # Check that all schemes returned in default catalog are active & verified
-    assert all(s.get("verified", True) is True for s in schemes)
+    # Unconfirmed scholarships must appear honestly as review_required (verified=False) rather than falsely VERIFIED
+    review_items = [s for s in schemes if s.get("verification_status") == "review_required"]
+    assert all(s.get("verified") is False for s in review_items)
+
+    # Filtered verified catalog strictly returns VERIFIED schemes only
+    res_ver = client.get("/api/schemes?verified=true")
+    assert res_ver.status_code == 200
+    ver_schemes = res_ver.json()
+    assert len(ver_schemes) >= 10
+    assert all(s.get("verified") is True for s in ver_schemes)
 
 
 def test_category_filtering():

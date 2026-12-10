@@ -1,0 +1,228 @@
+{
+  "version": "1.0.0",
+  "scope": "Republic of India — Central, 28 States, and 8 Union Territories",
+  "central": {
+    "code": "IN",
+    "name": "All India",
+    "level": "central",
+    "aliases": ["All India", "All India / Central", "Central", "PAN India", "India", "Nationwide", "भारत", "अखिल भारतीय"]
+  },
+  "jurisdictions": [
+    {
+      "code": "IN-AP",
+      "name": "Andhra Pradesh",
+      "level": "state",
+      "aliases": ["andhra pradesh", "आंध्र प्रदेश", "ఆంధ్రప్రదేశ్", "অন্ধ্রপ্রদেশ", "amaravati", "अमरावती", "visakhapatnam", "vizag", "विशाखापट्टनम", "విశాఖపట్నం", "vijayawada", "विजयवाड़ा", "విజయవాడ", "guntur", "గుంటూరు", "tirupati", "तिरुपति", "తిరుపతి"]
+    },
+    {
+      "code": "IN-AR",
+      "name": "Arunachal Pradesh",
+      "level": "state",
+      "aliases": ["arunachal pradesh", "अरुणाचल प्रदेश", "অরুণাচল প্রদেশ", "itanagar", "ईटानगर", "naharlagun", "tawang"]
+    },
+    {
+      "code": "IN-AS",
+      "name": "Assam",
+      "level": "state",
+      "aliases": ["assam", "असम", "অসম", "guwahati", "गुवाहाटी", "dispur", "दिसपुर", "dibrugarh", "silchar", "jorhat"]
+    },
+    {
+      "code": "IN-BR",
+      "name": "Bihar",
+      "level": "state",
+      "aliases": ["bihar", "बिहार", "बिहारी", "బీహార్", "বিহার", "patna", "पटना", "gaya", "गया", "muzaffarpur", "मुजफ्फरपुर", "bhagalpur", "भागलपुर"]
+    },
+    {
+      "code": "IN-CG",
+      "name": "Chhattisgarh",
+      "level": "state",
+      "aliases": ["chhattisgarh", "छत्तीसगढ़", "ছত্তিশগড়", "raipur", "रायपुर", "bilaspur", "durg", "bhilai"]
+    },
+    {
+      "code": "IN-GA",
+      "name": "Goa",
+      "level": "state",
+      "aliases": ["goa", "गोवा", "গোवा", "panaji", "पणजी", "margao", "vasco da gama"]
+    },
+    {
+      "code": "IN-GJ",
+      "name": "Gujarat",
+      "level": "state",
+      "aliases": ["gujarat", "गुजरात", "गुजराती", "గుజరాత్", "গুজরাট", "ahmedabad", "अहमदाबाद", "surat", "सूरत", "vadodara", "वडोदरा", "rajkot", "राजकोट", "gandhinagar", "गांधीनगर"]
+    },
+    {
+      "code": "IN-HR",
+      "name": "Haryana",
+      "level": "state",
+      "aliases": ["haryana", "हरियाणा", "हरियाणवी", "హర్యానా", "gurgaon", "gurugram", "गुड़गांव", "गुरुग्राम", "faridabad", "फरीदाबाद", "panipat", "ambala", "rohtak", "hisar"]
+    },
+    {
+      "code": "IN-HP",
+      "name": "Himachal Pradesh",
+      "level": "state",
+      "aliases": ["himachal pradesh", "हिमाचल प्रदेश", "हिमाचल", "shimla", "शिमला", "dharamshala", "mandi", "solan"]
+    },
+    {
+      "code": "IN-JH",
+      "name": "Jharkhand",
+      "level": "state",
+      "aliases": ["jharkhand", "झारखंड", "झारखण्ड", "ঝাড়খণ্ড", "ranchi", "राँची", "रांची", "jamshedpur", "जमशेदपुर", "dhanbad", "bokaro"]
+    },
+    {
+      "code": "IN-KA",
+      "name": "Karnataka",
+      "level": "state",
+      "aliases": ["karnataka", "कर्नाटक", "కర్ణాటక", "কর্ণাটক", "bangalore", "bengaluru", "बैंगलोर", "बेंगलुरु", "బెంగళూరు", "mysore", "mysuru", "मैसूर", "hubli", "हुबली", "mangalore", "मंगलौर"]
+    },
+    {
+      "code": "IN-KL",
+      "name": "Kerala",
+      "level": "state",
+      "aliases": ["kerala", "केरल", "కేరళ", "কেরালা", "kochi", "कोच्चि", "thiruvananthapuram", "तिरुवनंतपुरम", "trivandrum", "kozhikode", "thrissur"]
+    },
+    {
+      "code": "IN-MP",
+      "name": "Madhya Pradesh",
+      "level": "state",
+      "aliases": ["madhya pradesh", "मध्य प्रदेश", "एमपी", "mp", "మధ్యప్రదేశ్", "মধ্যপ্রদেশ", "bhopal", "भोपाल", "indore", "इंदौर", "gwalior", "ग्वालियर", "jabalpur", "जबलपुर", "ujjain", "उज्जैन"]
+    },
+    {
+      "code": "IN-MH",
+      "name": "Maharashtra",
+      "level": "state",
+      "aliases": ["maharashtra", "महाराष्ट्र", "महाराष्ट्रीयन", "మహారాష్ట్ర", "মহারাষ্ট্র", "mumbai", "मुंबई", "बॉम्बे", "बंबई", "ముంబై", "মুম্বই", "pune", "पुणे", "nagpur", "नागपुर", "nashik", "नासिक", "thane", "ठाणे", "aurangabad", "औरंगाबाद", "chhatrapati sambhajinagar"]
+    },
+    {
+      "code": "IN-MN",
+      "name": "Manipur",
+      "level": "state",
+      "aliases": ["manipur", "मणिपुर", "মণিপুর", "imphal", "इंफाल"]
+    },
+    {
+      "code": "IN-ML",
+      "name": "Meghalaya",
+      "level": "state",
+      "aliases": ["meghalaya", "मेघालय", "মেঘালয়", "shillong", "शिलांग"]
+    },
+    {
+      "code": "IN-MZ",
+      "name": "Mizoram",
+      "level": "state",
+      "aliases": ["mizoram", "मिजोरम", "মিজোরাম", "aizawl", "आइजोल"]
+    },
+    {
+      "code": "IN-NL",
+      "name": "Nagaland",
+      "level": "state",
+      "aliases": ["nagaland", "नागालैंड", "নাগাল্যান্ড", "kohima", "कोहिमा", "dimapur", "दीमापुर"]
+    },
+    {
+      "code": "IN-OD",
+      "name": "Odisha",
+      "level": "state",
+      "aliases": ["odisha", "orissa", "ओडिशा", "उड़ीसा", "उड़ीसा", "ଓଡ଼ିଶା", "ওড়িশা", "bhubaneswar", "भुवनेश्वर", "cuttack", "कटक", "rourkela", "puri"]
+    },
+    {
+      "code": "IN-PB",
+      "name": "Punjab",
+      "level": "state",
+      "aliases": ["punjab", "पंजाब", "पंजाबी", "పంజాబ్", "পাঞ্জাব", "ludhiana", "लुधियाना", "amritsar", "अमृतसर", "jalandhar", "जालंधर", "patiala", "mohali"]
+    },
+    {
+      "code": "IN-RJ",
+      "name": "Rajasthan",
+      "level": "state",
+      "aliases": ["rajasthan", "राजस्थान", "राजस्थानी", "రాజస్థాన్", "রাজস্থান", "jaipur", "जयपुर", "జైపూర్", "জয়পুর", "jodhpur", "जोधपुर", "udaipur", "उदयपुर", "kota", "कोटा", "bikaner", "बीकानेर", "ajmer", "अजमेर"]
+    },
+    {
+      "code": "IN-SK",
+      "name": "Sikkim",
+      "level": "state",
+      "aliases": ["sikkim", "सिक्किम", "সিকিম", "gangtok", "गंगटोक"]
+    },
+    {
+      "code": "IN-TN",
+      "name": "Tamil Nadu",
+      "level": "state",
+      "aliases": ["tamil nadu", "तमिलनाडु", "तमिल नाडु", "తమిళనాడు", "তামিলনাড়ু", "chennai", "चेन्नई", "मद्रास", "madras", "చెన్నై", "coimbatore", "कोयंबटूर", "madurai", "मदुरै"]
+    },
+    {
+      "code": "IN-TS",
+      "name": "Telangana",
+      "level": "state",
+      "aliases": ["telangana", "तेलंगाना", "తెలంగాణ", "তেলেঙ্গানা", "hyderabad", "हैदराबाद", "హైదరాబాద్", "হায়দরাবাদ", "secunderabad", "सिकंदराबाद", "warangal", "वारंगल", "వరంగల్", "nizamabad", "निजामाबाद", "karimnagar", "करीमनगर"]
+    },
+    {
+      "code": "IN-TR",
+      "name": "Tripura",
+      "level": "state",
+      "aliases": ["tripura", "त्रिपुरा", "ত্রিপুরা", "agartala", "अगरतला"]
+    },
+    {
+      "code": "IN-UP",
+      "name": "Uttar Pradesh",
+      "level": "state",
+      "aliases": ["uttar pradesh", "उत्तर प्रदेश", "यूपी", "up", "ఉత్తరప్రదేశ్", "উত্তরপ্রদেশ", "lucknow", "लखनऊ", "kanpur", "कानपुर", "varanasi", "वाराणसी", "kashi", "काशी", "banaras", "बनारस", "prayagraj", "प्रयागराज", "allahabad", "इलाहाबाद", "noida", "नोएडा", "greater noida", "ghaziabad", "गाजियाबाद", "agra", "आगरा", "meerut", "मेरठ"]
+    },
+    {
+      "code": "IN-UK",
+      "name": "Uttarakhand",
+      "level": "state",
+      "aliases": ["uttarakhand", "uttaranchal", "उत्तराखंड", "उत्तरांचल", "dehradun", "देहरादून", "haridwar", "हरिद्वार", "haldwani", "nainital"]
+    },
+    {
+      "code": "IN-WB",
+      "name": "West Bengal",
+      "level": "state",
+      "aliases": ["west bengal", "पश्चिम बंगाल", "পশ্চিমবঙ্গ", "बंगाल", "పశ్చిమ బెంగాల్", "kolkata", "कोलकाता", "কলকাতা", "calcutta", "कलकत्ता", "howrah", "हावड़ा", "হাওড়া", "siliguri", "শিলিগুড়ি", "durgapur", "দুর্গাপুর"]
+    },
+    {
+      "code": "IN-AN",
+      "name": "Andaman and Nicobar Islands",
+      "level": "ut",
+      "aliases": ["andaman and nicobar islands", "andaman and nicobar", "andaman & nicobar islands", "andaman & nicobar", "andaman", "port blair", "अंडमान और निकोबार", "अंडमान और निकोबार द्वीप समूह", "पोर्ट ब्लेयर"]
+    },
+    {
+      "code": "IN-CH",
+      "name": "Chandigarh",
+      "level": "ut",
+      "aliases": ["chandigarh", "चंडीगढ़", "ਚੰਡੀਗੜ੍ਹ", "ચંડીગઢ", "చండీగఢ్", "চণ্ডীগড়"]
+    },
+    {
+      "code": "IN-DH",
+      "name": "Dadra and Nagar Haveli and Daman and Diu",
+      "level": "ut",
+      "aliases": ["dadra and nagar haveli and daman and diu", "dadra & nagar haveli and daman & diu", "dadra and nagar haveli", "daman and diu", "dnhdd", "silvassa", "daman", "diu", "दादरा और नगर हवेली और दमन और दीव"]
+    },
+    {
+      "code": "IN-DL",
+      "name": "Delhi",
+      "level": "ut",
+      "aliases": ["delhi", "nct of delhi", "new delhi", "दिल्ली", "नई दिल्ली", "দিল্লি", "ఢిల్లీ", "राष्ट्रीय राजधानी क्षेत्र दिल्ली"]
+    },
+    {
+      "code": "IN-JK",
+      "name": "Jammu and Kashmir",
+      "level": "ut",
+      "aliases": ["jammu and kashmir", "jammu & kashmir", "जम्मू और कश्मीर", "जम्मू कश्मीर", "জম্মু ও কাশ্মীর", "srinagar", "श्रीनगर", "jammu", "जम्मू"]
+    },
+    {
+      "code": "IN-LA",
+      "name": "Ladakh",
+      "level": "ut",
+      "aliases": ["ladakh", "लद्दाख", "লাদাখ", "leh", "लेह", "kargil", "कारगिल"]
+    },
+    {
+      "code": "IN-LD",
+      "name": "Lakshadweep",
+      "level": "ut",
+      "aliases": ["lakshadweep", "लक्षद्वीप", "লাক্ষাদ্বীপ", "kavaratti", "कवरत्ती"]
+    },
+    {
+      "code": "IN-PY",
+      "name": "Puducherry",
+      "level": "ut",
+      "aliases": ["puducherry", "pondicherry", "पुडुचेरी", "पांडिचेरी", "পুদুচেরি", "పుదుచ్చేరి", "karaikal", "yanam", "mahe"]
+    }
+  ]
+}

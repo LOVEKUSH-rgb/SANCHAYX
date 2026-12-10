@@ -55,7 +55,14 @@ export const ProductDetailsModal = ({ item, onClose, onCompare }) => {
     ? 'https://wcd.nic.in' 
     : (rawUrl.includes('pmkmy.gov.in/schemes') ? 'https://pmkmy.gov.in' : (rawUrl.startsWith('http') ? rawUrl : 'https://' + rawUrl));
   const authority = item.authority || item.officialAuthority || item.provider || 'Government of India';
-  const lastVerified = item.last_verified_date || item.lastVerifiedDate || '2026-08-28';
+  const lastVerified = item.last_verified_date || item.lastVerifiedDate || (item.verification_status === 'review_required' ? 'Verification Pending' : 'Not recorded');
+  const isLegacyScheme = Boolean(item.legacy || item.active === false || item.lifecycle_status === 'closed_to_new_applicants' || item.lifecycle_status === 'superseded');
+  const isReviewRequired = String(item.verification_status || '').toLowerCase() === 'review_required';
+  const lifecycleBannerText = item.transition_note || item.verification_note || (
+    isLegacyScheme
+      ? `Historical scheme (${String(item.lifecycle_status || 'legacy').replace(/_/g, ' ')})${item.superseded_by ? ` — superseded by ${item.superseded_by}` : ''}.`
+      : (isReviewRequired ? 'Details for the current cycle are marked Review Required pending official notification confirmation.' : null)
+  );
   const fin = item.financial || {};
   const benefits = item.benefits || {};
 
@@ -140,7 +147,7 @@ export const ProductDetailsModal = ({ item, onClose, onCompare }) => {
 
             <span className="px-2.5 py-0.5 rounded-full bg-[#176B50] text-white font-semibold text-[9px] uppercase tracking-wider flex items-center gap-1 shadow-2xs">
               <Check className="w-3 h-3 stroke-[3]" />
-              <span>{getLocalizedCommonText('verified_source', currentLang)}</span>
+              <span>{isReviewRequired ? 'Review Required' : (isLegacyScheme ? 'Historical Record' : getLocalizedCommonText('verified_source', currentLang))}</span>
             </span>
           </div>
 
@@ -158,6 +165,14 @@ export const ProductDetailsModal = ({ item, onClose, onCompare }) => {
 
         {/* Modal Scrollable Body */}
         <div className="flex-1 p-4 sm:p-6 overflow-y-auto bg-[#F8FAF8]">
+          {lifecycleBannerText && (
+            <div className="mb-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed">
+              <strong className="font-bold block mb-0.5">
+                {isLegacyScheme ? 'Lifecycle Notice (Historical Scheme)' : 'Verification Review Notice'}
+              </strong>
+              <span>{lifecycleBannerText}</span>
+            </div>
+          )}
           
           <Accordion title="Overview" defaultOpen={true}>
             <p className="text-xs sm:text-sm text-[#66736C] leading-relaxed">

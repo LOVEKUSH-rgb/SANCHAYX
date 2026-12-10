@@ -30,7 +30,15 @@ def evaluate_eligibility(
     rec_enabled = status_obj.get("recommendation_enabled", scheme.get("recommendation", {}).get("recommendable", True))
 
     if not (is_active and not is_legacy):
-        failed_criteria.append("Scheme is inactive or legacy/discontinued.")
+        lifecycle = status_obj.get("lifecycle_status") or ("legacy" if is_legacy else "inactive")
+        superseded_by = status_obj.get("superseded_by")
+        transition_note = status_obj.get("transition_note")
+        detail = f"Scheme is {str(lifecycle).replace('_', ' ')} and not open for new recommendations."
+        if superseded_by:
+            detail += f" Superseded by scheme ID '{superseded_by}'."
+        if transition_note:
+            detail += f" {transition_note}"
+        failed_criteria.append(detail)
         return EligibilityEvaluationResult(
             status="INELIGIBLE",
             eligible=False,
@@ -56,21 +64,24 @@ def evaluate_eligibility(
         elig = elig.model_dump() if hasattr(elig, "model_dump") else {}
 
     # 2. State Check (State-specific schemes vs Central)
+    from app.services.jurisdictions import normalize_jurisdiction
     ownership = scheme.get("ownership", {})
     scheme_state = ownership.get("state")
     scheme_level = str(ownership.get("level", "central")).lower()
-    user_state = profile.state.strip() if profile.state else None
+    raw_user_state = profile.state.strip() if profile.state else None
+    user_state = normalize_jurisdiction(raw_user_state) or raw_user_state
+    norm_scheme_state = normalize_jurisdiction(scheme_state) or (scheme_state.strip() if scheme_state else None)
 
-    if scheme_state and scheme_state.strip():
-        if not user_state:
+    if norm_scheme_state and norm_scheme_state.strip():
+        if not user_state or user_state.lower() in ("all india", "central"):
             review_required_fields.append("state")
-            failed_criteria.append(f"State residency required: Scheme is specific to '{scheme_state}'.")
-        elif user_state.lower() != scheme_state.strip().lower():
+            failed_criteria.append(f"State residency required: Scheme is specific to '{norm_scheme_state}'.")
+        elif user_state.lower() != norm_scheme_state.strip().lower():
             failed_criteria.append(
-                f"State mismatch: Scheme is reserved for '{scheme_state}', applicant is in '{user_state}'."
+                f"State mismatch: Scheme is reserved for '{norm_scheme_state}', applicant is in '{user_state}'."
             )
         else:
-            reasons.append(f"State residency in {scheme_state} verified.")
+            reasons.append(f"State residency in {norm_scheme_state} verified.")
     else:
         reasons.append("National / Central scheme applicable across Indian states.")
 
@@ -473,7 +484,7 @@ def evaluate_scheme_fit(
     verified_source = {
         "source_authority": ver.get("source_authority") or ownership.get("ministry") or "Government of India",
         "official_url": ver.get("official_url") or "https://india.gov.in",
-        "last_verified": ver.get("last_verified") or "2026-08-28",
+        "last_verified": ver.get("last_verified"),
         "status": ver.get("status", "VERIFIED")
     }
 

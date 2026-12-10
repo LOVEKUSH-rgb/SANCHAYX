@@ -8,6 +8,7 @@ from app.schemas import (
     UserProfile, UserGoal, UserPreferences, ScoredScheme
 )
 from app.engine import evaluate_scheme_fit
+from app.services.jurisdictions import normalize_jurisdiction
 
 router = APIRouter(prefix="/recommendations", tags=["Recommendations & Fit-Score"])
 
@@ -21,7 +22,7 @@ def generate_recommendations(req: RecommendationRequest):
         profile = UserProfile(
             age=req.age,
             gender=req.gender or "all",
-            state=req.state,
+            state=normalize_jurisdiction(req.state) or req.state,
             residency=req.residency or "Resident Indian",
             residency_status=req.residency or "resident",
             income=req.income,
@@ -49,9 +50,14 @@ def generate_recommendations(req: RecommendationRequest):
             tax_preference=req.tax_preference if req.tax_preference is not None else True
         )
 
-    # 1. Fetch all active schemes from the master MongoDB collection
+    # 1. Fetch all active non-legacy schemes from the master collection
     col = get_schemes_collection()
-    raw_schemes = list(col.find({"$or": [{"status.active": True}, {"active": True}]}))
+    raw_schemes = list(col.find({
+        "$and": [
+            {"$or": [{"status.active": True}, {"active": True}]},
+            {"status.legacy": {"$ne": True}}
+        ]
+    }))
 
     if not raw_schemes:
         raise HTTPException(
@@ -126,7 +132,7 @@ def generate_recommendations(req: RecommendationRequest):
             "full_description": ben.get("summary"),
             "authority": ver.get("source_authority") or em.ownership.get("ministry") or "Government of India",
             "official_url": ver.get("official_url") or "https://india.gov.in",
-            "last_verified_date": ver.get("last_verified") or "2026-08-28",
+            "last_verified_date": ver.get("last_verified"),
             "benefits": {
                 "interest_rate": fin.get("interest_rate") or ben.get("amount") or "Statutory Defined Benefit",
                 "summary": ben.get("summary")
