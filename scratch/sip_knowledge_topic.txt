@@ -1,0 +1,27 @@
+{
+        "id": "sip_and_investing",
+        "category": "SIP_INVESTMENT",
+        "keywords": [
+            "sip", "systematic investment", "sip calculation", "mutual fund", "calculate sip",
+            "rupee cost averaging", "एसआयपी", "एसआईपी", "म्यूचुअल फंड", "বিনিয়োগ", "ఎస్ఐపీ"
+        ],
+        "verified_facts": [
+            "Rupee-Cost Averaging: Fixed monthly investments buy more units when market prices dip and fewer when prices rise, smoothing entry costs.",
+            "Power of Time: The time horizon in the market matters far more than market timing. Staying invested for 5-10+ years reduces downside volatility.",
+            "Ordinary Annuity Math: Standard SIP calculations assume end-of-month contribution with monthly compounding."
+        ],
+        "practical_recommendations": [
+            "Align horizon with asset class: For horizons < 3 years use Post Office RD or liquid debt; for 5+ years consider diversified index/equity mutual funds.",
+            "Automate via bank auto-debit on salary day to enforce disciplined monthly investing.",
+            "Step-Up SIP: Increase monthly contribution by 5-10% annually with salary increments to accelerate corpus growth."
+        ],
+        "risks_and_limitations": [
+            "Market-linked returns are illustrative and fluctuate with economic cycles; past returns do not guarantee future performance.",
+            "Avoid stopping SIPs during market downturns, as downturns offer the lowest unit purchase costs."
+        ],
+        "suggested_follow_up": "What is your target investment time horizon (e.g., 3 years, 5 years, or 10+ years)?",
+        "localized_summary": {
+            "en": "SIP leverages rupee-cost averaging and compounding. 5+ year horizons smooth equity volatility, while short horizons require safe debt.",
+            "hi": "एसआईपी (SIP) में रुपया-लागत औसत और चक्रवृद्धि ब्याज का लाभ मिलता है। 5 वर्ष या अधिक की अवधि के लिए अनुशासित मासिक निवेश आदर्श है।"
+        }
+    },

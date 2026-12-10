@@ -1,0 +1,50 @@
+[
+  {
+    "turn": 1,
+    "input": "mein 30k kaise bacha sakta hu",
+    "expected": "Hinglish, Roman script",
+    "script_ok": true,
+    "response_length": 1805,
+    "preview": "Aapne bohot achha sawaal poocha hai! Mahine ke \u20b930,000 bachana ek shandar goal hai, aur thodi si planning ke sath yeh bilkul possible hai.  Isko aasan banane ke liye hum ek smart strategy apnate hain."
+  },
+  {
+    "turn": 2,
+    "input": "\u092e\u0941\u091d\u0947 \u20b930,000 \u0915\u0948\u0938\u0947 \u092c\u091a\u093e\u0928\u0947 \u091a\u093e\u0939\u093f\u090f?",
+    "expected": "Hindi, Devanagari script",
+    "script_ok": true,
+    "response_length": 1741,
+    "preview": "\u20b930,000 \u092a\u094d\u0930\u0924\u093f \u092e\u093e\u0939 \u092c\u091a\u093e\u0928\u093e \u090f\u0915 \u092c\u0939\u0941\u0924 \u0939\u0940 \u092c\u0947\u0939\u0924\u0930\u0940\u0928 \u0914\u0930 \u0938\u0930\u093e\u0939\u0928\u0940\u092f \u0932\u0915\u094d\u0937\u094d\u092f \u0939\u0948! \u0907\u0938 \u0932\u0915\u094d\u0937\u094d\u092f \u0915\u094b \u0939\u093e\u0938\u093f\u0932 \u0915\u0930\u0928\u0947 \u0915\u0947 \u0932\u093f\u090f \u090f\u0915 \u092a\u0915\u094d\u0915\u0940 \u0930\u0923\u0928\u0940\u0924\u093f (strategy) \u0915\u0940 \u091c\u0930\u0942\u0930\u0924 \u0939\u094b\u0924\u0940 \u0939\u0948\u0964 \u0906\u0907\u090f \u0907\u0938\u0947 \u0906\u0938\u093e\u0928 \u0914\u0930 \u092a\u094d\u0930\u092d\u093e\u0935\u0940 \u092c\u0928\u093e\u0924\u0947 \u0939\u0948\u0902:  1. '\u092a\u0939\u0932\u0947 \u0916\u0941\u0926 \u0915\u094b \u092d\u0941\u0917\u0924\u093e\u0928 "
+  },
+  {
+    "turn": 3,
+    "input": "How can I save \u20b930,000?",
+    "expected": "English",
+    "script_ok": true,
+    "response_length": 2331,
+    "preview": "Saving \u20b930,000 every month is a fantastic financial milestone! To make this achievable and sustainable, you need a structured approach rather than just relying on willpower.  Here is how you can syste"
+  },
+  {
+    "turn": 4,
+    "input": "Mujhe SIP samjhao",
+    "expected": "Hinglish, Roman script",
+    "script_ok": true,
+    "response_length": 1847,
+    "preview": "SIP yaani Systematic Investment Plan mutual funds mein invest karne ka sabse asaan aur smart tareeka hai. Isko aap ek tarah ki \"investment ki recurring deposit (RD)\" samajh sakte hain.  Aaiye ise bilk"
+  },
+  {
+    "turn": 5,
+    "input": "\u0905\u092c \u092e\u0941\u091d\u0947 \u092c\u093e\u0907\u0915 \u0915\u0947 \u0932\u093f\u090f \u092a\u0948\u0938\u0947 \u092c\u091a\u093e\u0928\u0947 \u0939\u0948\u0902",
+    "expected": "Hindi, Devanagari script",
+    "script_ok": true,
+    "response_length": 1763,
+    "preview": "Bilkul! Agar aapko ek nayi bike kharid\u0928\u0947 \u0915\u0947 \u0932\u093f\u090f \u092a\u0948\u0938\u0947 \u092c\u091a\u093e\u0928\u0947 \u0939\u0948\u0902, \u0924\u094b \u092f\u0939 \u090f\u0915 \u092c\u0939\u0941\u0924 \u0939\u0940 \u092c\u095d\u093f\u092f\u093e \u0914\u0930 \u0938\u094d\u092a\u0937\u094d\u091f \u0932\u0915\u094d\u0937\u094d\u092f (Goal) \u0939\u0948\u0964  \u0906\u092e\u0924\u094c\u0930 \u092a\u0930 \u090f\u0915 \u0905\u091a\u094d\u091b\u0940 \u0915\u092e\u094d\u092f\u0942\u091f\u0930 \u092c\u093e\u0907\u0915 \u0915\u0940 \u0915\u0940\u092e\u0924 \u0932\u0917\u092d\u0917 \u20b970,000 \u092e\u093e\u0928\u0940 \u091c\u093e\u0924\u0940 \u0939\u0948\u0964 \u0905\u0917\u0930 \u0906\u092a \u0907\u0938 \u0932\u0915\u094d\u0937\u094d\u092f \u0915"
+  },
+  {
+    "turn": 6,
+    "input": "Now explain it in English.",
+    "expected": "English",
+    "script_ok": true,
+    "response_length": 1847,
+    "preview": "Of course! Let's switch back to English.  Since you are now planning to save up for a bike, let's break down the math and strategy to make it happen smoothly.  Let's assume a decent commuter bike cost"
+  }
+]

@@ -1,0 +1,101 @@
+{
+  "all_passed": true,
+  "results": [
+    {
+      "index": 1,
+      "query": "I want to go to the USA. What's the budget?",
+      "language": "en",
+      "expected_intents": [
+        "FINANCIAL_COACH"
+      ],
+      "intent": "FINANCIAL_COACH",
+      "guardrail": null,
+      "answer_preview": "A standard 10-to-14-day trip to the USA from India typically costs between **\u20b92,20,000 and \u20b93,50,000 per person**, depending on your flight bookings, ",
+      "passed": true
+    },
+    {
+      "index": 2,
+      "query": "I earn \u20b930,000. How should I manage my money?",
+      "language": "en",
+      "expected_intents": [
+        "FINANCIAL_COACH"
+      ],
+      "intent": "FINANCIAL_COACH",
+      "guardrail": null,
+      "answer_preview": "Managing a monthly income of \u20b930,000 effectively comes down to following a structured budgeting framework like the **50/30/20 rule**, which helps you ",
+      "passed": true
+    },
+    {
+      "index": 3,
+      "query": "What is compound interest?",
+      "language": "en",
+      "expected_intents": [
+        "FINANCIAL_COACH"
+      ],
+      "intent": "FINANCIAL_COACH",
+      "guardrail": null,
+      "answer_preview": "Compound interest is the concept of earning returns not just on your initial money, but also on the accumulated interest from previous periods. \n\n### ",
+      "passed": true
+    },
+    {
+      "index": 4,
+      "query": "Can I buy a bike worth \u20b91 lakh next year?",
+      "language": "en",
+      "expected_intents": [
+        "FINANCIAL_COACH"
+      ],
+      "intent": "FINANCIAL_COACH",
+      "guardrail": null,
+      "answer_preview": "Yes, you can buy a bike worth \u20b91 lakh next year by setting aside **\u20b98,069 per month** in a safe debt instrument yielding around 7% p.a.\n\n### Simple Ex",
+      "passed": true
+    },
+    {
+      "index": 5,
+      "query": "Explain artificial intelligence.",
+      "language": "en",
+      "expected_intents": [
+        "GENERAL_CONVERSATION"
+      ],
+      "intent": "GENERAL_CONVERSATION",
+      "guardrail": null,
+      "answer_preview": "Hello there! I'd love to explain Artificial Intelligence (AI) for you. \n\nAt its core, **Artificial Intelligence** refers to the development of compute",
+      "passed": true
+    },
+    {
+      "index": 6,
+      "query": "Who is the Prime Minister of France?",
+      "language": "en",
+      "expected_intents": [
+        "GENERAL_CONVERSATION"
+      ],
+      "intent": "GENERAL_CONVERSATION",
+      "guardrail": null,
+      "answer_preview": "The Prime Minister of France is Gabriel Attal. \n\nIs there anything else I can help you with today\u2014whether it's about French politics, technology, or e",
+      "passed": true
+    },
+    {
+      "index": 7,
+      "query": "Mujhe paise bachane hain, kaise shuru karu?",
+      "language": "hi",
+      "expected_intents": [
+        "FINANCIAL_COACH"
+      ],
+      "intent": "FINANCIAL_COACH",
+      "guardrail": null,
+      "answer_preview": "\u0928\u092e\u0938\u094d\u0924\u0947! \u092a\u0948\u0938\u0947 \u092c\u091a\u093e\u0928\u0947 \u0915\u0940 \u0936\u0941\u0930\u0941\u0906\u0924 \u0915\u0930\u0928\u0947 \u0915\u0947 \u0932\u093f\u090f \u0938\u092c\u0938\u0947 \u0905\u091a\u094d\u091b\u093e \u0924\u0930\u0940\u0915\u093e \u092f\u0939 \u0939\u0948 \u0915\u093f \u0906\u092a \u0905\u092a\u0928\u0940 \u0938\u094b\u091a \u0915\u094b \u092c\u0926\u0932\u0947\u0902\u2014**\"\u0916\u0930\u094d\u091a \u0915\u0930\u0928\u0947 \u0915\u0947 \u092c\u093e\u0926 \u091c\u094b \u092c\u091a\u0947, \u0909\u0938\u0947 \u092c\u091a\u093e\u0928\u093e\"** \u092c\u0902\u0926 \u0915\u0930\u0947\u0902, \u0914\u0930 **\"\u0915\u092e\u093e\u0908 ",
+      "passed": true
+    },
+    {
+      "index": 8,
+      "query": "What if I change my bike goal to two years?",
+      "language": "en",
+      "expected_intents": [
+        "FINANCIAL_COACH"
+      ],
+      "intent": "FINANCIAL_COACH",
+      "guardrail": null,
+      "answer_preview": "Extending your bike goal timeframe to two years dramatically reduces your monthly savings commitment by over 50%, making it significantly easier to ac",
+      "passed": true
+    }
+  ]
+}

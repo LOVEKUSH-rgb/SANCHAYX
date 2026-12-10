@@ -1,0 +1,273 @@
+======================================================================
+SIP TYPE: Regular SIP
+INTENT: FINANCIAL_COACH
+QUERY: What is a regular SIP, and what if I invest ₹5,000 monthly for 10 years at 12%?
+----------------------------------------------------------------------
+ANSWER:
+### 📈 SIP & Compound Growth Projection (₹5,000/month for 10 years)
+
+**Direct Answer:**
+Investing **₹5,000 per month** for **10 years** results in a total principal investment of **₹6,00,000**, growing to an estimated **₹10,24,225** at a balanced 10% benchmark (estimated returns: **₹4,24,225**).
+
+**Sanchay Deterministic Calculation (Comparative Benchmarks):**
+• **Total Principal Invested:** **₹6,00,000** (120 monthly contributions)
+• **Conservative (7.0% p.a. sovereign/debt style):** **₹8,65,424** (Wealth Gain: ₹2,65,424)
+• **Moderate (10.0% p.a. balanced benchmark):** **₹10,24,225** (Wealth Gain: ₹4,24,225)
+• **Growth (12.0% p.a. disciplined equity):** **₹11,50,193** (Wealth Gain: ₹5,50,193)
+
+**Practical Recommendations:**
+1. **Automate via Standing Mandate:** Schedule your monthly SIP transfer on salary credit day so investing becomes automatic.
+2. **Step-Up Regularly:** Increasing your monthly contribution by 5% to 10% annually with salary hikes can increase your terminal corpus by 30-40%.
+
+**Risks & Assumptions:**
+• Uses standard ordinary annuity compounding (end-of-month contribution).
+• Market-linked equity returns are non-linear and fluctuate with market volatility; past returns do not guarantee future gains.
+
+💬 *What specific milestone goal are you planning to fund with this ₹5,000/month SIP?*
+
+======================================================================
+SIP TYPE: Step-up SIP
+INTENT: GENERAL_CONVERSATION
+QUERY: Explain Step-up SIP. What will be my corpus if I start with ₹5,000 monthly, increasing by 10% each year for 10 years at 12%?
+----------------------------------------------------------------------
+ANSWER:
+I am **Sakhi** — Sanchay's intelligent, friendly AI conversational assistant! 🌟
+
+I am delighted to assist you with general knowledge, everyday questions, technology concepts, career guidance, and conversational topics. In addition, I specialize in personal finance, disciplined budgeting (such as the 50/30/20 rule), and Government of India sovereign savings schemes.
+
+👉 *Feel free to ask me any question—whether about everyday topics, general knowledge, or planning your future savings!*
+
+======================================================================
+SIP TYPE: Top-up SIP
+INTENT: GENERAL_CONVERSATION
+QUERY: What is a Top-up SIP, and how is it different from a Step-up SIP? Calculate if I add a top-up of ₹1,000 every year.
+----------------------------------------------------------------------
+ANSWER:
+I am **Sakhi** — Sanchay's intelligent, friendly AI conversational assistant! 🌟
+
+I am delighted to assist you with general knowledge, everyday questions, technology concepts, career guidance, and conversational topics. In addition, I specialize in personal finance, disciplined budgeting (such as the 50/30/20 rule), and Government of India sovereign savings schemes.
+
+👉 *Feel free to ask me any question—whether about everyday topics, general knowledge, or planning your future savings!*
+
+======================================================================
+SIP TYPE: Flexible SIP
+INTENT: RECOMMENDATION_EXPLANATION
+QUERY: What is a Flexible SIP (Flexi SIP)? Can I change my monthly SIP amount according to my cashflow, and how does it calculate returns?
+----------------------------------------------------------------------
+ANSWER:
+### YOUR PROFILE & GOAL
+• **Occupation:** General Citizen
+• **Goal:** Long-Term Savings & Wealth
+
+### 📋 Statutory Eligibility Verification (Missing Information Required)
+To confirm your exact legal eligibility without guessing, please clarify the following required details:
+• **Gender:** (Male / Female / Other)
+• **Educational Qualification:** (10th / 12th / ITI / Graduate / Diploma)
+• **Social Category:** (General / EWS / OBC / SC / ST)
+• **Area:** (Rural / Urban)
+
+### BEST MATCHING OPTIONS (Top 3 Ranked by Fit Score)
+
+### 1. Post Office Monthly Income Scheme (POMIS)
+**Fit Score:** 98%
+**Official Source:** [Department of Posts](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)
+
+**Why it fits:**
+• Directly satisfies your 'wealth' financial goal.
+• Statutory eligibility verified: National / Central scheme applicable across Indian states..
+• Your monthly contribution capacity (₹2,000/mo) meets statutory thresholds.
+
+### 2. National Savings Recurring Deposit Account (Post Office 5-Year RD) (Post Office RD)
+**Fit Score:** 98%
+**Official Source:** [Department of Economic Affairs / India Post](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)
+
+**Why it fits:**
+• Directly satisfies your 'wealth' financial goal.
+• Statutory eligibility verified: National / Central scheme applicable across Indian states..
+• Your monthly contribution capacity (₹2,000/mo) meets statutory thresholds.
+
+### 3. National Savings Certificate (NSC)
+**Fit Score:** 95%
+**Official Source:** [India Post / Department of Economic Affairs](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)
+
+**Why it fits:**
+• Directly satisfies your 'wealth' financial goal.
+• Statutory eligibility verified: National / Central scheme applicable across Indian states..
+• Your monthly contribution capacity (₹2,000/mo) meets statutory thresholds.
+
+### STATUTORY NOTES
+• Recommendations are evaluated based on declared criteria. Exact statutory eligibility will be confirmed once missing verified details are provided.
+
+======================================================================
+SIP TYPE: Daily SIP
+INTENT: GENERAL_CONVERSATION
+QUERY: What is a Daily SIP? Calculate if I invest ₹200 daily for 5 years at 12%.
+----------------------------------------------------------------------
+ANSWER:
+I am **Sakhi** — Sanchay's intelligent, friendly AI conversational assistant! 🌟
+
+I am delighted to assist you with general knowledge, everyday questions, technology concepts, career guidance, and conversational topics. In addition, I specialize in personal finance, disciplined budgeting (such as the 50/30/20 rule), and Government of India sovereign savings schemes.
+
+👉 *Feel free to ask me any question—whether about everyday topics, general knowledge, or planning your future savings!*
+
+======================================================================
+SIP TYPE: Weekly SIP
+INTENT: CHECK_ELIGIBILITY
+QUERY: Can I do a Weekly SIP? Calculate ₹1,000 weekly for 3 years at 10%.
+----------------------------------------------------------------------
+ANSWER:
+### ⚠️ Eligibility Verification: Information Required (ADDITIONAL_INFORMATION_REQUIRED)
+
+To check your eligibility without guessing, please share your age and annual family income.
+
+If you have a specific scheme in mind, please also mention its name.
+
+======================================================================
+SIP TYPE: Quarterly SIP
+INTENT: FINANCIAL_COACH
+QUERY: What is a Quarterly SIP? What if I invest ₹15,000 every quarter for 5 years at 10%?
+----------------------------------------------------------------------
+ANSWER:
+### 📈 SIP & Compound Growth Projection (₹15,000/month for 5 years)
+
+**Direct Answer:**
+Investing **₹15,000 per month** for **5 years** results in a total principal investment of **₹9,00,000**, growing to an estimated **₹11,61,556** at a balanced 10% benchmark (estimated returns: **₹2,61,556**).
+
+**Sanchay Deterministic Calculation (Comparative Benchmarks):**
+• **Total Principal Invested:** **₹9,00,000** (60 monthly contributions)
+• **Conservative (7.0% p.a. sovereign/debt style):** **₹10,73,894** (Wealth Gain: ₹1,73,894)
+• **Moderate (10.0% p.a. balanced benchmark):** **₹11,61,556** (Wealth Gain: ₹2,61,556)
+• **Growth (12.0% p.a. disciplined equity):** **₹12,25,045** (Wealth Gain: ₹3,25,045)
+
+**Practical Recommendations:**
+1. **Automate via Standing Mandate:** Schedule your monthly SIP transfer on salary credit day so investing becomes automatic.
+2. **Step-Up Regularly:** Increasing your monthly contribution by 5% to 10% annually with salary hikes can increase your terminal corpus by 30-40%.
+
+**Risks & Assumptions:**
+• Uses standard ordinary annuity compounding (end-of-month contribution).
+• Market-linked equity returns are non-linear and fluctuate with market volatility; past returns do not guarantee future gains.
+
+💬 *What specific milestone goal are you planning to fund with this ₹15,000/month SIP?*
+
+======================================================================
+SIP TYPE: Perpetual SIP
+INTENT: GENERAL_CONVERSATION
+QUERY: What is a Perpetual SIP? How long does it run, and what happens if I do not set an end date?
+----------------------------------------------------------------------
+ANSWER:
+I am **Sakhi** — Sanchay's intelligent, friendly AI conversational assistant! 🌟
+
+I am delighted to assist you with general knowledge, everyday questions, technology concepts, career guidance, and conversational topics. In addition, I specialize in personal finance, disciplined budgeting (such as the 50/30/20 rule), and Government of India sovereign savings schemes.
+
+👉 *Feel free to ask me any question—whether about everyday topics, general knowledge, or planning your future savings!*
+
+======================================================================
+SIP TYPE: Trigger-based SIP
+INTENT: GENERAL_CONVERSATION
+QUERY: What is a Trigger-based SIP? How do NAV or index triggers work in mutual funds?
+----------------------------------------------------------------------
+ANSWER:
+I am **Sakhi** — Sanchay's intelligent, friendly AI conversational assistant! 🌟
+
+I am delighted to assist you with general knowledge, everyday questions, technology concepts, career guidance, and conversational topics. In addition, I specialize in personal finance, disciplined budgeting (such as the 50/30/20 rule), and Government of India sovereign savings schemes.
+
+👉 *Feel free to ask me any question—whether about everyday topics, general knowledge, or planning your future savings!*
+
+======================================================================
+SIP TYPE: Equity, Debt, Hybrid SIP
+INTENT: RECOMMENDATION_EXPLANATION
+QUERY: Compare Equity MF SIP, Debt MF SIP, and Hybrid MF SIP in terms of expected returns, risks, and recommended horizons.
+----------------------------------------------------------------------
+ANSWER:
+### YOUR PROFILE & GOAL
+• **Occupation:** General Citizen
+• **Goal:** Long-Term Savings & Wealth
+
+### 📋 Statutory Eligibility Verification (Missing Information Required)
+To confirm your exact legal eligibility without guessing, please clarify the following required details:
+• **Gender:** (Male / Female / Other)
+• **Educational Qualification:** (10th / 12th / ITI / Graduate / Diploma)
+• **Social Category:** (General / EWS / OBC / SC / ST)
+• **Area:** (Rural / Urban)
+
+### BEST MATCHING OPTIONS (Top 3 Ranked by Fit Score)
+
+### 1. Post Office Monthly Income Scheme (POMIS)
+**Fit Score:** 98%
+**Official Source:** [Department of Posts](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)
+
+**Why it fits:**
+• Directly satisfies your 'wealth' financial goal.
+• Statutory eligibility verified: National / Central scheme applicable across Indian states..
+• Your monthly contribution capacity (₹2,000/mo) meets statutory thresholds.
+
+### 2. National Savings Recurring Deposit Account (Post Office 5-Year RD) (Post Office RD)
+**Fit Score:** 98%
+**Official Source:** [Department of Economic Affairs / India Post](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)
+
+**Why it fits:**
+• Directly satisfies your 'wealth' financial goal.
+• Statutory eligibility verified: National / Central scheme applicable across Indian states..
+• Your monthly contribution capacity (₹2,000/mo) meets statutory thresholds.
+
+### 3. National Savings Certificate (NSC)
+**Fit Score:** 95%
+**Official Source:** [India Post / Department of Economic Affairs](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)
+
+**Why it fits:**
+• Directly satisfies your 'wealth' financial goal.
+• Statutory eligibility verified: National / Central scheme applicable across Indian states..
+• Your monthly contribution capacity (₹2,000/mo) meets statutory thresholds.
+
+### STATUTORY NOTES
+• Recommendations are evaluated based on declared criteria. Exact statutory eligibility will be confirmed once missing verified details are provided.
+
+======================================================================
+SIP TYPE: ELSS SIP
+INTENT: RECOMMENDATION_EXPLANATION
+QUERY: What is an ELSS SIP? How does the 3-year lock-in work for each monthly installment, and what are the Section 80C tax rules?
+----------------------------------------------------------------------
+ANSWER:
+### YOUR PROFILE & GOAL
+• **Occupation:** General Citizen
+• **Goal:** Employment & Skill Development
+
+### 📋 Statutory Eligibility Verification (Missing Information Required)
+To confirm your exact legal eligibility without guessing, please clarify the following required details:
+• **Gender:** (Male / Female / Other)
+• **Educational Qualification:** (10th / 12th / ITI / Graduate / Diploma)
+• **Social Category:** (General / EWS / OBC / SC / ST)
+• **Area:** (Rural / Urban)
+
+### BEST MATCHING OPTIONS (Top 3 Ranked by Fit Score)
+
+### 1. Pradhan Mantri Kaushal Vikas Yojana (PMKVY)
+**Fit Score:** 94%
+**Official Source:** [National Skill Development Corporation](https://www.pmkvyofficial.org/)
+
+**Why it fits:**
+• Directly satisfies your 'employment' financial goal.
+• Statutory eligibility verified: National / Central scheme applicable across Indian states..
+• Lock-in structure aligns with your 10-year planning horizon.
+
+### 2. National Career Service (NCS Portal) (NCS)
+**Fit Score:** 94%
+**Official Source:** [Ministry of Labour and Employment](https://www.ncs.gov.in/)
+
+**Why it fits:**
+• Directly satisfies your 'employment' financial goal.
+• Statutory eligibility verified: National / Central scheme applicable across Indian states..
+• Lock-in structure aligns with your 10-year planning horizon.
+
+### 3. Scheme for Higher Education Youth in Apprenticeship and Skills (SHREYAS) (SHREYAS)
+**Fit Score:** 94%
+**Official Source:** [Ministry of Education](https://www.education.gov.in/)
+
+**Why it fits:**
+• Directly satisfies your 'employment' financial goal.
+• Statutory eligibility verified: National / Central scheme applicable across Indian states..
+• Lock-in structure aligns with your 10-year planning horizon.
+
+### STATUTORY NOTES
+• Recommendations are evaluated based on declared criteria. Exact statutory eligibility will be confirmed once missing verified details are provided.
+

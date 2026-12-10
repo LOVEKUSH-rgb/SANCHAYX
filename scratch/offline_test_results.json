@@ -1,0 +1,47 @@
+[
+  {
+    "title": "Offline: Bike without price (English)",
+    "query": "Can I buy a bike next year?",
+    "intent": "FINANCIAL_COACH",
+    "language": "en",
+    "answer": "### 🎯 Bike Savings Plan (1 year(s))\n\nPlanning to buy a bike in 1 year(s) is a great goal! To calculate your exact required monthly savings, what is your estimated budget or target price for the bike?",
+    "contains_70k": false,
+    "contains_120k": false
+  },
+  {
+    "title": "Offline: Bike without price (Hinglish)",
+    "query": "mein agle saal bike lena chahta hu",
+    "intent": "GENERAL_CONVERSATION",
+    "language": "hinglish",
+    "answer": "I am **Sakhi** — Sanchay's intelligent, friendly AI conversational assistant! 🌟\n\nI am delighted to assist you with general knowledge, everyday questions, technology concepts, career guidance, and conversational topics. In addition, I specialize in personal finance, disciplined budgeting (such as the 50/30/20 rule), and Government of India sovereign savings schemes.\n\n👉 *Feel free to ask me any question—whether about everyday topics, general knowledge, or planning your future savings!*",
+    "contains_70k": false,
+    "contains_120k": false
+  },
+  {
+    "title": "Offline: Bike without price (Hindi Devanagari)",
+    "query": "अब मुझे अगले साल बाइक खरीदनी है",
+    "intent": "FINANCIAL_COACH",
+    "language": "hi",
+    "answer": "### 🎯 Bike बचत योजना (1 वर्ष)\n\n1 वर्ष में bike खरीदने का लक्ष्य बहुत ही बढ़िया है! सटीक मासिक बचत की गणना करने के लिए, आप किस बजट या अनुमानित कीमत की bike खरीदना चाहते हैं (आपका टारगेट अमाउंट कितना है)?",
+    "contains_70k": false,
+    "contains_120k": false
+  },
+  {
+    "title": "Offline: Bike without price or timeframe",
+    "query": "I want to save for a bike",
+    "intent": "FINANCIAL_COACH",
+    "language": "en",
+    "answer": "### 🎯 Bike Savings Plan\n\nSaving for a bike is a fantastic goal! To calculate your exact monthly savings contribution, what is your estimated budget or target price for the bike, and in what timeframe (months or years) do you plan to buy it?",
+    "contains_70k": false,
+    "contains_120k": false
+  },
+  {
+    "title": "Offline: Explicit amount Rs 1,20,000 in 2 years",
+    "query": "Can I buy a ₹1,20,000 bike in 2 years?",
+    "intent": "FINANCIAL_COACH",
+    "language": "en",
+    "answer": "### 🎯 Bike Goal Feasibility Analysis\n\n**Direct Answer:**\nTo purchase your **Bike** costing **₹1,20,000** in **2 year(s)**, you need a required monthly savings contribution of **₹4,673 per month** (down from ~₹8,069/mo for 1 year—reducing your monthly cash commitment by ~52%).\n\n**Sanchay Feasibility Breakdown:**\n• **Target Corpus:** ₹1,20,000 in 2 year(s)\n• **Required Monthly Savings:** **₹4,673/month** (at 7.0% p.a. safe debt/liquid yield)\n• **Total Principal Contributed:** ₹1,12,145\n• **Estimated Compound Interest Earned:** ₹7,855\n• **Assessment:** To achieve ₹120,000 in 2 year(s), you need to save ₹4,673/month (at 7.0% assumed annual yield). Enter your income/expenses in Budget Planner to check personal affordability.\n\n**Practical Recommendations:**\n1. **Automate via Dedicated RD:** Open a 1-to-2 year Recurring Deposit with auto-debit on salary day so funds remain untouched until the milestone.\n2. **Avoid High-Interest Two-Wheeler Loans:** Personal/vehicle loans at 14%–18% interest add significant financing costs; pre-saving in safe debt yields interest instead of paying it.\n\n**Risks & Assumptions:**\n• Vehicle on-road price includes RTO registration, insurance, and road taxes which typically add 10%–15% over the base price.\n• Assumes an illustrative 7.0% safe debt yield throughout the horizon.\n\n💬 *Does saving ₹4,673/month fit comfortably within your current monthly cashflow?*",
+    "contains_70k": false,
+    "contains_120k": true
+  }
+]

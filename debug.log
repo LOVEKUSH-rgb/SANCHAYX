@@ -1,0 +1,62 @@
+[1210/001452.548:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1210/001559.201:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1210/001559.639:ERROR:ui\gl\angle_platform_impl.cc:47] vulkan_icd.cpp:158 (angle::vk::ScopedVkLoaderEnvironment::ScopedVkLoaderEnvironment): Error setting CWD for Vulkan layers init.
+[1210/001559.962:WARNING:ui\gl\angle_platform_impl.cc:52] vulkan_icd.cpp:388 (angle::vk::ChoosePhysicalDevice): Preferred device ICD not found. Using default physicalDevice instead.
+[1210/001604.222:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1210/001614.230:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1210/001751.479:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1210/001751.528:ERROR:ui\gl\angle_platform_impl.cc:47] vulkan_icd.cpp:158 (angle::vk::ScopedVkLoaderEnvironment::ScopedVkLoaderEnvironment): Error setting CWD for Vulkan layers init.
+[1210/001751.601:WARNING:ui\gl\angle_platform_impl.cc:52] vulkan_icd.cpp:388 (angle::vk::ChoosePhysicalDevice): Preferred device ICD not found. Using default physicalDevice instead.
+[1210/001756.533:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1210/001806.601:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1210/001914.854:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1210/001914.892:ERROR:ui\gl\angle_platform_impl.cc:47] vulkan_icd.cpp:158 (angle::vk::ScopedVkLoaderEnvironment::ScopedVkLoaderEnvironment): Error setting CWD for Vulkan layers init.
+[1210/001914.936:WARNING:ui\gl\angle_platform_impl.cc:52] vulkan_icd.cpp:388 (angle::vk::ChoosePhysicalDevice): Preferred device ICD not found. Using default physicalDevice instead.
+[1210/001919.879:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1210/001929.949:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1210/001942.432:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:253] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+[1210/001942.432:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:253] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+[1210/001942.434:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:253] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+[1210/001942.434:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:253] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+[1210/001942.435:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:253] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+[1210/001942.437:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:253] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+[1210/001942.438:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:253] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+[1210/001942.439:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:253] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+[1210/001942.441:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:253] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+[1210/001942.443:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:253] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+[1210/001942.443:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:253] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+[1210/001949.964:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1210/002010.658:ERROR:ui\gl\angle_platform_impl.cc:47] vulkan_icd.cpp:158 (angle::vk::ScopedVkLoaderEnvironment::ScopedVkLoaderEnvironment): Error setting CWD for Vulkan layers init.
+[1210/002010.663:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1210/002010.663:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1210/002010.665:ERROR:ui\gl\angle_platform_impl.cc:47] vulkan_icd.cpp:158 (angle::vk::ScopedVkLoaderEnvironment::ScopedVkLoaderEnvironment): Error setting CWD for Vulkan layers init.
+[1210/002010.720:WARNING:ui\gl\angle_platform_impl.cc:52] vulkan_icd.cpp:388 (angle::vk::ChoosePhysicalDevice): Preferred device ICD not found. Using default physicalDevice instead.
+[1210/002010.727:WARNING:ui\gl\angle_platform_impl.cc:52] vulkan_icd.cpp:388 (angle::vk::ChoosePhysicalDevice): Preferred device ICD not found. Using default physicalDevice instead.
+[1210/002015.784:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1210/002015.796:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1210/002025.962:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1210/002025.988:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1210/002046.425:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1210/002047.789:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1210/002137.378:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1210/002137.421:ERROR:ui\gl\angle_platform_impl.cc:47] vulkan_icd.cpp:158 (angle::vk::ScopedVkLoaderEnvironment::ScopedVkLoaderEnvironment): Error setting CWD for Vulkan layers init.
+[1210/002137.467:WARNING:ui\gl\angle_platform_impl.cc:52] vulkan_icd.cpp:388 (angle::vk::ChoosePhysicalDevice): Preferred device ICD not found. Using default physicalDevice instead.
+[1210/002142.389:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1210/002146.810:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:253] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+[1210/002146.810:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:253] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+[1210/002146.811:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:253] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+[1210/002146.811:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:253] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+[1210/002146.811:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:253] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+[1210/002146.811:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:253] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+[1210/002146.811:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:253] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+[1210/002146.811:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:253] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+[1210/002146.811:ERROR:gpu\command_buffer\service\shared_image\shared_image_manager.cc:253] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+[1210/002152.434:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1210/002200.924:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1210/002200.938:ERROR:ui\gl\angle_platform_impl.cc:47] vulkan_icd.cpp:158 (angle::vk::ScopedVkLoaderEnvironment::ScopedVkLoaderEnvironment): Error setting CWD for Vulkan layers init.
+[1210/002200.973:WARNING:ui\gl\angle_platform_impl.cc:52] vulkan_icd.cpp:388 (angle::vk::ChoosePhysicalDevice): Preferred device ICD not found. Using default physicalDevice instead.
+[1210/002205.996:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1210/002235.805:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1210/002235.878:ERROR:ui\gl\angle_platform_impl.cc:47] vulkan_icd.cpp:158 (angle::vk::ScopedVkLoaderEnvironment::ScopedVkLoaderEnvironment): Error setting CWD for Vulkan layers init.
+[1210/002235.930:WARNING:ui\gl\angle_platform_impl.cc:52] vulkan_icd.cpp:388 (angle::vk::ChoosePhysicalDevice): Preferred device ICD not found. Using default physicalDevice instead.
+[1210/002240.845:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.

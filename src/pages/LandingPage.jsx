@@ -68,18 +68,16 @@ export const LandingPage = () => {
         <LatestFreeBenefitsSection />
 
         {/* 2. HERO SECTION (Showcasing Schemes, LIC Plans, and Free Benefits + 3D Orbital Medallion) */}
-        <section className="relative overflow-hidden pt-8 pb-16 sm:pt-14 sm:pb-24 bg-[#F8FAF8]">
+        <section className="relative isolate overflow-hidden bg-[#F8FAF8] py-7 sm:py-10 lg:py-12">
           {/* Subtle Civic Grid & Ambient Illumination */}
-          <div className="absolute inset-0 civic-grid-pattern opacity-60 pointer-events-none" />
-          <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[450px] bg-[#E7F1EB]/70 rounded-full blur-[120px] pointer-events-none -z-10" />
-          <div className="absolute top-10 right-10 w-96 h-96 bg-[#FEF3C7]/40 rounded-full blur-[100px] pointer-events-none -z-10" />
+          <div aria-hidden="true" className="absolute inset-0 civic-grid-pattern opacity-30 pointer-events-none" />
 
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
-              <div className="lg:col-span-7">
+            <div className="grid grid-cols-1 items-center gap-6 sm:gap-8 md:grid-cols-12 lg:gap-8">
+              <div className="min-w-0 md:col-span-7">
                 <HeroHeadline />
               </div>
-              <div className="lg:col-span-5 relative flex items-center justify-center w-full">
+              <div className="relative flex w-full min-w-0 items-center justify-center md:col-span-5">
                 <FloatingCardComposition />
               </div>
             </div>

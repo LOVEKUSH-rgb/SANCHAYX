@@ -1,0 +1,363 @@
+[
+  {
+    "step": 1,
+    "question": "I earn ₹30,000 per month. Help me manage my money.",
+    "intent": "RECOMMENDATION_EXPLANATION",
+    "language": "en",
+    "action_buttons": [
+      "Compare Recommendations",
+      "Find My Schemes"
+    ],
+    "guardrail_applied": null,
+    "answer": "### YOUR PROFILE & GOAL\n• **Annual Family Income:** ₹30,000\n• **Occupation:** General Citizen\n• **Goal:** Long-Term Savings & Wealth\n• **Monthly Budget:** ₹30,000/month\n\n### 📋 Statutory Eligibility Verification (Missing Information Required)\nTo confirm your exact legal eligibility without guessing, please clarify the following required details:\n• **Gender:** (Male / Female / Other)\n• **Educational Qualification:** (10th / 12th / ITI / Graduate / Diploma)\n• **Social Category:** (General / EWS / OBC / SC / ST)\n• **Area:** (Rural / Urban)\n\n### BEST MATCHING OPTIONS (Top 3 Ranked by Fit Score)\n\n### 1. Post Office Monthly Income Scheme (POMIS)\n**Fit Score:** 98%\n**Official Source:** [Department of Posts](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)\n\n**Why it fits:**\n• Directly satisfies your 'wealth' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Your monthly contribution capacity (₹30,000/mo) meets statutory thresholds.\n\n### 2. National Savings Recurring Deposit Account (Post Office 5-Year RD) (Post Office RD)\n**Fit Score:** 98%\n**Official Source:** [Department of Economic Affairs / India Post](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)\n\n**Why it fits:**\n• Directly satisfies your 'wealth' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Your monthly contribution capacity (₹30,000/mo) meets statutory thresholds.\n\n### 3. National Savings Certificate (NSC)\n**Fit Score:** 95%\n**Official Source:** [India Post / Department of Economic Affairs](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)\n\n**Why it fits:**\n• Directly satisfies your 'wealth' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Your monthly contribution capacity (₹30,000/mo) meets statutory thresholds.\n\n### STATUTORY NOTES\n• Recommendations are evaluated based on declared criteria. Exact statutory eligibility will be confirmed once missing verified details are provided.",
+    "request_context": {
+      "page": "Landing",
+      "history": [
+        {
+          "sender": "sakhi",
+          "text": "Hello! I am **Sakhi** — Sanchay's Verified Scheme Assistant.\n\nI provide grounded explanations strictly based on official Government of India gazettes for schemes like **PPF, SSY, SCSS, APY, and NPS**.\n\nHow can I help you understand verified government savings rules today?"
+        }
+      ]
+    }
+  },
+  {
+    "step": 2,
+    "question": "How much should I save every month?",
+    "intent": "FINANCIAL_COACH",
+    "language": "en",
+    "action_buttons": [
+      "Smart Budget",
+      "Goal Simulator",
+      "Explore Schemes"
+    ],
+    "guardrail_applied": "UNVERIFIED_NUMERIC_STRIPPED",
+    "answer": "### 📊 Sanchay Personal Finance Guidance\n\nDisciplined financial planning starts with understanding your cashflow:\n• **50/30/20 Rule:** 50% for essential needs, 30% for lifestyle wants, and [Verified in official gazette] for savings & investments.\n• **Emergency Cushion:** Always maintain 3–6 months of essential living expenses in liquid savings before long-term investments.\n• **Sovereign Safety:** For guaranteed returns and tax benefits, explore Government of India small savings schemes like **PPF, SSY, and SCSS**.\n\n👉 Use the **Smart Budget Planner** or **Goal Feasibility Simulator** to customize your personal plan!",
+    "request_context": {
+      "page": "Landing",
+      "history": [
+        {
+          "sender": "sakhi",
+          "text": "Hello! I am **Sakhi** — Sanchay's Verified Scheme Assistant.\n\nI provide grounded explanations strictly based on official Government of India gazettes for schemes like **PPF, SSY, SCSS, APY, and NPS**.\n\nHow can I help you understand verified government savings rules today?"
+        },
+        {
+          "sender": "user",
+          "text": "I earn ₹30,000 per month. Help me manage my money."
+        },
+        {
+          "sender": "sakhi",
+          "text": "### YOUR PROFILE & GOAL\n• **Annual Family Income:** ₹30,000\n• **Occupation:** General Citizen\n• **Goal:** Long-Term Savings & Wealth\n• **Monthly Budget:** ₹30,000/month\n\n### 📋 Statutory Eligibility Verification (Missing Information Required)\nTo confirm your exact legal eligibility without guessing, please clarify the following required details:\n• **Gender:** (Male / Female / Other)\n• **Educational Qualification:** (10th / 12th / ITI / Graduate / Diploma)\n• **Social Category:** (General / EWS / OBC / SC / ST)\n• **Area:** (Rural / Urban)\n\n### BEST MATCHING OPTIONS (Top 3 Ranked by Fit Score)\n\n### 1. Post Office Monthly Income Scheme (POMIS)\n**Fit Score:** 98%\n**Official Source:** [Department of Posts](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)\n\n**Why it fits:**\n• Directly satisfies your 'wealth' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Your monthly contribution capacity (₹30,000/mo) meets statutory thresholds.\n\n### 2. National Savings Recurring Deposit Account (Post Office 5-Year RD) (Post Office RD)\n**Fit Score:** 98%\n**Official Source:** [Department of Economic Affairs / India Post](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)\n\n**Why it fits:**\n• Directly satisfies your 'wealth' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Your monthly contribution capacity (₹30,000/mo) meets statutory thresholds.\n\n### 3. National Savings Certificate (NSC)\n**Fit Score:** 95%\n**Official Source:** [India Post / Department of Economic Affairs](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)\n\n**Why it fits:**\n• Directly satisfies your 'wealth' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Your monthly contribution capacity (₹30,000/mo) meets statutory thresholds.\n\n### STATUTORY NOTES\n• Recommendations are evaluated based on declared criteria. Exact statutory eligibility will be confirmed once missing verified details are provided."
+        }
+      ]
+    }
+  },
+  {
+    "step": 3,
+    "question": "What if I invest ₹3,000 monthly for 5 years at 10%?",
+    "intent": "FINANCIAL_COACH",
+    "language": "en",
+    "action_buttons": [
+      "Smart Budget",
+      "Goal Simulator",
+      "Explore Schemes"
+    ],
+    "guardrail_applied": null,
+    "answer": "### 📈 SIP & Compound Growth Projection (₹3,000/month for 5 years)\n\n**Sanchay Deterministic Calculation (Ordinary Annuity):**\n• **Monthly Investment:** ₹3,000/month\n• **Time Horizon:** 5 years (60 monthly contributions)\n• **Total Principal Invested:** **₹1,80,000**\n• **Projected Future Value (at 10% balanced benchmark):** **₹2,32,311**\n• **Estimated Compound Returns:** **₹52,311**\n\n**Comparative Benchmark Scenarios:**\n• **Conservative (7% p.a. sovereign style, e.g. PPF/Debt):** **₹2,14,779** (Gain: ₹34,779)\n• **Moderate (10% p.a. balanced):** **₹2,32,311** (Gain: ₹52,311)\n• **Growth (12% p.a. disciplined equity):** **₹2,45,009** (Gain: ₹65,009)\n\n*Note: Calculations use standard ordinary annuity compounding (end-of-month timing). Market-linked returns are illustrative and fluctuate with market cycles.*",
+    "request_context": {
+      "page": "Landing",
+      "history": [
+        {
+          "sender": "sakhi",
+          "text": "Hello! I am **Sakhi** — Sanchay's Verified Scheme Assistant.\n\nI provide grounded explanations strictly based on official Government of India gazettes for schemes like **PPF, SSY, SCSS, APY, and NPS**.\n\nHow can I help you understand verified government savings rules today?"
+        },
+        {
+          "sender": "user",
+          "text": "I earn ₹30,000 per month. Help me manage my money."
+        },
+        {
+          "sender": "sakhi",
+          "text": "### YOUR PROFILE & GOAL\n• **Annual Family Income:** ₹30,000\n• **Occupation:** General Citizen\n• **Goal:** Long-Term Savings & Wealth\n• **Monthly Budget:** ₹30,000/month\n\n### 📋 Statutory Eligibility Verification (Missing Information Required)\nTo confirm your exact legal eligibility without guessing, please clarify the following required details:\n• **Gender:** (Male / Female / Other)\n• **Educational Qualification:** (10th / 12th / ITI / Graduate / Diploma)\n• **Social Category:** (General / EWS / OBC / SC / ST)\n• **Area:** (Rural / Urban)\n\n### BEST MATCHING OPTIONS (Top 3 Ranked by Fit Score)\n\n### 1. Post Office Monthly Income Scheme (POMIS)\n**Fit Score:** 98%\n**Official Source:** [Department of Posts](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)\n\n**Why it fits:**\n• Directly satisfies your 'wealth' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Your monthly contribution capacity (₹30,000/mo) meets statutory thresholds.\n\n### 2. National Savings Recurring Deposit Account (Post Office 5-Year RD) (Post Office RD)\n**Fit Score:** 98%\n**Official Source:** [Department of Economic Affairs / India Post](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)\n\n**Why it fits:**\n• Directly satisfies your 'wealth' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Your monthly contribution capacity (₹30,000/mo) meets statutory thresholds.\n\n### 3. National Savings Certificate (NSC)\n**Fit Score:** 95%\n**Official Source:** [India Post / Department of Economic Affairs](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)\n\n**Why it fits:**\n• Directly satisfies your 'wealth' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Your monthly contribution capacity (₹30,000/mo) meets statutory thresholds.\n\n### STATUTORY NOTES\n• Recommendations are evaluated based on declared criteria. Exact statutory eligibility will be confirmed once missing verified details are provided."
+        },
+        {
+          "sender": "user",
+          "text": "How much should I save every month?"
+        },
+        {
+          "sender": "sakhi",
+          "text": "### 📊 Sanchay Personal Finance Guidance\n\nDisciplined financial planning starts with understanding your cashflow:\n• **50/30/20 Rule:** 50% for essential needs, 30% for lifestyle wants, and [Verified in official gazette] for savings & investments.\n• **Emergency Cushion:** Always maintain 3–6 months of essential living expenses in liquid savings before long-term investments.\n• **Sovereign Safety:** For guaranteed returns and tax benefits, explore Government of India small savings schemes like **PPF, SSY, and SCSS**.\n\n👉 Use the **Smart Budget Planner** or **Goal Feasibility Simulator** to customize your personal plan!"
+        }
+      ]
+    }
+  },
+  {
+    "step": 4,
+    "question": "Can I buy a bike worth ₹1,00,000 next year?",
+    "intent": "FINANCIAL_COACH",
+    "language": "en",
+    "action_buttons": [
+      "Smart Budget",
+      "Goal Simulator",
+      "Explore Schemes"
+    ],
+    "guardrail_applied": null,
+    "answer": "### 🎯 Bike Goal Feasibility Analysis\n\n**Verdict:** ✅ Goal is Achievable!\n• **Target Corpus:** ₹70,000 in 1 year(s)\n• **Required Monthly Savings:** **₹5,649/month** (at illustrative 7.0% p.a. sovereign/debt yield)\n• **Budget Assessment:** To achieve ₹70,000 in 1 year(s), you need to save ₹5,649/month (at 7.0% assumed annual yield). Enter your income/expenses in Budget Planner to check personal affordability.\n• **Prudent Financial Guidance:** Maintain this disciplined monthly contribution in a secure yield option (like Post Office RD or liquid buffer) to fund your milestone without expensive personal loans!",
+    "request_context": {
+      "page": "Landing",
+      "history": [
+        {
+          "sender": "sakhi",
+          "text": "Hello! I am **Sakhi** — Sanchay's Verified Scheme Assistant.\n\nI provide grounded explanations strictly based on official Government of India gazettes for schemes like **PPF, SSY, SCSS, APY, and NPS**.\n\nHow can I help you understand verified government savings rules today?"
+        },
+        {
+          "sender": "user",
+          "text": "I earn ₹30,000 per month. Help me manage my money."
+        },
+        {
+          "sender": "sakhi",
+          "text": "### YOUR PROFILE & GOAL\n• **Annual Family Income:** ₹30,000\n• **Occupation:** General Citizen\n• **Goal:** Long-Term Savings & Wealth\n• **Monthly Budget:** ₹30,000/month\n\n### 📋 Statutory Eligibility Verification (Missing Information Required)\nTo confirm your exact legal eligibility without guessing, please clarify the following required details:\n• **Gender:** (Male / Female / Other)\n• **Educational Qualification:** (10th / 12th / ITI / Graduate / Diploma)\n• **Social Category:** (General / EWS / OBC / SC / ST)\n• **Area:** (Rural / Urban)\n\n### BEST MATCHING OPTIONS (Top 3 Ranked by Fit Score)\n\n### 1. Post Office Monthly Income Scheme (POMIS)\n**Fit Score:** 98%\n**Official Source:** [Department of Posts](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)\n\n**Why it fits:**\n• Directly satisfies your 'wealth' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Your monthly contribution capacity (₹30,000/mo) meets statutory thresholds.\n\n### 2. National Savings Recurring Deposit Account (Post Office 5-Year RD) (Post Office RD)\n**Fit Score:** 98%\n**Official Source:** [Department of Economic Affairs / India Post](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)\n\n**Why it fits:**\n• Directly satisfies your 'wealth' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Your monthly contribution capacity (₹30,000/mo) meets statutory thresholds.\n\n### 3. National Savings Certificate (NSC)\n**Fit Score:** 95%\n**Official Source:** [India Post / Department of Economic Affairs](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)\n\n**Why it fits:**\n• Directly satisfies your 'wealth' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Your monthly contribution capacity (₹30,000/mo) meets statutory thresholds.\n\n### STATUTORY NOTES\n• Recommendations are evaluated based on declared criteria. Exact statutory eligibility will be confirmed once missing verified details are provided."
+        },
+        {
+          "sender": "user",
+          "text": "How much should I save every month?"
+        },
+        {
+          "sender": "sakhi",
+          "text": "### 📊 Sanchay Personal Finance Guidance\n\nDisciplined financial planning starts with understanding your cashflow:\n• **50/30/20 Rule:** 50% for essential needs, 30% for lifestyle wants, and [Verified in official gazette] for savings & investments.\n• **Emergency Cushion:** Always maintain 3–6 months of essential living expenses in liquid savings before long-term investments.\n• **Sovereign Safety:** For guaranteed returns and tax benefits, explore Government of India small savings schemes like **PPF, SSY, and SCSS**.\n\n👉 Use the **Smart Budget Planner** or **Goal Feasibility Simulator** to customize your personal plan!"
+        },
+        {
+          "sender": "user",
+          "text": "What if I invest ₹3,000 monthly for 5 years at 10%?"
+        },
+        {
+          "sender": "sakhi",
+          "text": "### 📈 SIP & Compound Growth Projection (₹3,000/month for 5 years)\n\n**Sanchay Deterministic Calculation (Ordinary Annuity):**\n• **Monthly Investment:** ₹3,000/month\n• **Time Horizon:** 5 years (60 monthly contributions)\n• **Total Principal Invested:** **₹1,80,000**\n• **Projected Future Value (at 10% balanced benchmark):** **₹2,32,311**\n• **Estimated Compound Returns:** **₹52,311**\n\n**Comparative Benchmark Scenarios:**\n• **Conservative (7% p.a. sovereign style, e.g. PPF/Debt):** **₹2,14,779** (Gain: ₹34,779)\n• **Moderate (10% p.a. balanced):** **₹2,32,311** (Gain: ₹52,311)\n• **Growth (12% p.a. disciplined equity):** **₹2,45,009** (Gain: ₹65,009)\n\n*Note: Calculations use standard ordinary annuity compounding (end-of-month timing). Market-linked returns are illustrative and fluctuate with market cycles.*"
+        }
+      ]
+    }
+  },
+  {
+    "step": 5,
+    "question": "What is compound interest?",
+    "intent": "FINANCIAL_COACH",
+    "language": "en",
+    "action_buttons": [
+      "Smart Budget",
+      "Goal Simulator",
+      "Explore Schemes"
+    ],
+    "guardrail_applied": null,
+    "answer": "### 📈 SIP & Compound Growth Projection (₹3,000/month for 5 years)\n\n**Sanchay Deterministic Calculation (Ordinary Annuity):**\n• **Monthly Investment:** ₹3,000/month\n• **Time Horizon:** 5 years (60 monthly contributions)\n• **Total Principal Invested:** **₹1,80,000**\n• **Projected Future Value (at 10% balanced benchmark):** **₹2,32,311**\n• **Estimated Compound Returns:** **₹52,311**\n\n**Comparative Benchmark Scenarios:**\n• **Conservative (7% p.a. sovereign style, e.g. PPF/Debt):** **₹2,14,779** (Gain: ₹34,779)\n• **Moderate (10% p.a. balanced):** **₹2,32,311** (Gain: ₹52,311)\n• **Growth (12% p.a. disciplined equity):** **₹2,45,009** (Gain: ₹65,009)\n\n*Note: Calculations use standard ordinary annuity compounding (end-of-month timing). Market-linked returns are illustrative and fluctuate with market cycles.*",
+    "request_context": {
+      "page": "Landing",
+      "history": [
+        {
+          "sender": "sakhi",
+          "text": "Hello! I am **Sakhi** — Sanchay's Verified Scheme Assistant.\n\nI provide grounded explanations strictly based on official Government of India gazettes for schemes like **PPF, SSY, SCSS, APY, and NPS**.\n\nHow can I help you understand verified government savings rules today?"
+        },
+        {
+          "sender": "user",
+          "text": "I earn ₹30,000 per month. Help me manage my money."
+        },
+        {
+          "sender": "sakhi",
+          "text": "### YOUR PROFILE & GOAL\n• **Annual Family Income:** ₹30,000\n• **Occupation:** General Citizen\n• **Goal:** Long-Term Savings & Wealth\n• **Monthly Budget:** ₹30,000/month\n\n### 📋 Statutory Eligibility Verification (Missing Information Required)\nTo confirm your exact legal eligibility without guessing, please clarify the following required details:\n• **Gender:** (Male / Female / Other)\n• **Educational Qualification:** (10th / 12th / ITI / Graduate / Diploma)\n• **Social Category:** (General / EWS / OBC / SC / ST)\n• **Area:** (Rural / Urban)\n\n### BEST MATCHING OPTIONS (Top 3 Ranked by Fit Score)\n\n### 1. Post Office Monthly Income Scheme (POMIS)\n**Fit Score:** 98%\n**Official Source:** [Department of Posts](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)\n\n**Why it fits:**\n• Directly satisfies your 'wealth' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Your monthly contribution capacity (₹30,000/mo) meets statutory thresholds.\n\n### 2. National Savings Recurring Deposit Account (Post Office 5-Year RD) (Post Office RD)\n**Fit Score:** 98%\n**Official Source:** [Department of Economic Affairs / India Post](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)\n\n**Why it fits:**\n• Directly satisfies your 'wealth' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Your monthly contribution capacity (₹30,000/mo) meets statutory thresholds.\n\n### 3. National Savings Certificate (NSC)\n**Fit Score:** 95%\n**Official Source:** [India Post / Department of Economic Affairs](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)\n\n**Why it fits:**\n• Directly satisfies your 'wealth' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Your monthly contribution capacity (₹30,000/mo) meets statutory thresholds.\n\n### STATUTORY NOTES\n• Recommendations are evaluated based on declared criteria. Exact statutory eligibility will be confirmed once missing verified details are provided."
+        },
+        {
+          "sender": "user",
+          "text": "How much should I save every month?"
+        },
+        {
+          "sender": "sakhi",
+          "text": "### 📊 Sanchay Personal Finance Guidance\n\nDisciplined financial planning starts with understanding your cashflow:\n• **50/30/20 Rule:** 50% for essential needs, 30% for lifestyle wants, and [Verified in official gazette] for savings & investments.\n• **Emergency Cushion:** Always maintain 3–6 months of essential living expenses in liquid savings before long-term investments.\n• **Sovereign Safety:** For guaranteed returns and tax benefits, explore Government of India small savings schemes like **PPF, SSY, and SCSS**.\n\n👉 Use the **Smart Budget Planner** or **Goal Feasibility Simulator** to customize your personal plan!"
+        },
+        {
+          "sender": "user",
+          "text": "What if I invest ₹3,000 monthly for 5 years at 10%?"
+        },
+        {
+          "sender": "sakhi",
+          "text": "### 📈 SIP & Compound Growth Projection (₹3,000/month for 5 years)\n\n**Sanchay Deterministic Calculation (Ordinary Annuity):**\n• **Monthly Investment:** ₹3,000/month\n• **Time Horizon:** 5 years (60 monthly contributions)\n• **Total Principal Invested:** **₹1,80,000**\n• **Projected Future Value (at 10% balanced benchmark):** **₹2,32,311**\n• **Estimated Compound Returns:** **₹52,311**\n\n**Comparative Benchmark Scenarios:**\n• **Conservative (7% p.a. sovereign style, e.g. PPF/Debt):** **₹2,14,779** (Gain: ₹34,779)\n• **Moderate (10% p.a. balanced):** **₹2,32,311** (Gain: ₹52,311)\n• **Growth (12% p.a. disciplined equity):** **₹2,45,009** (Gain: ₹65,009)\n\n*Note: Calculations use standard ordinary annuity compounding (end-of-month timing). Market-linked returns are illustrative and fluctuate with market cycles.*"
+        },
+        {
+          "sender": "user",
+          "text": "Can I buy a bike worth ₹1,00,000 next year?"
+        },
+        {
+          "sender": "sakhi",
+          "text": "### 🎯 Bike Goal Feasibility Analysis\n\n**Verdict:** ✅ Goal is Achievable!\n• **Target Corpus:** ₹70,000 in 1 year(s)\n• **Required Monthly Savings:** **₹5,649/month** (at illustrative 7.0% p.a. sovereign/debt yield)\n• **Budget Assessment:** To achieve ₹70,000 in 1 year(s), you need to save ₹5,649/month (at 7.0% assumed annual yield). Enter your income/expenses in Budget Planner to check personal affordability.\n• **Prudent Financial Guidance:** Maintain this disciplined monthly contribution in a secure yield option (like Post Office RD or liquid buffer) to fund your milestone without expensive personal loans!"
+        }
+      ]
+    }
+  },
+  {
+    "step": 6,
+    "question": "Explain that in simple Hindi.",
+    "intent": "GENERAL_SCHEME_SEARCH",
+    "language": "en",
+    "action_buttons": [
+      "Find My Schemes",
+      "Explore Catalog"
+    ],
+    "guardrail_applied": "OUT_OF_SCOPE_REFUSAL",
+    "answer": "### ⚠️ Sakhi Scope: Verified Government Schemes Only\n\nI am **Sakhi** — Sanchay's Verified Government Scheme Assistant.\n\n**My Strict Boundaries & Role:**\n• I provide grounded explanations strictly for 184 officially notified Government of India savings, pensions, social security, and welfare programs (e.g. PPF, SSY, SCSS, APY, NPS).\n• I do not answer casual non-government banter, entertainment, or speculative market queries.\n\n**What you can ask me:**\n• Scheme interest rates and rules (e.g. *What is PPF?*, *Tell me about Sukanya Samriddhi*)\n• Personalized recommendations (e.g. *I am 28 years old, can save ₹3,000 monthly*)\n• Compare two schemes (e.g. *Compare APY vs NPS*)\n\n👉 *Select a suggested prompt below or click **Find My Schemes** to explore verified programs:*",
+    "request_context": {
+      "page": "Landing",
+      "history": [
+        {
+          "sender": "user",
+          "text": "I earn ₹30,000 per month. Help me manage my money."
+        },
+        {
+          "sender": "sakhi",
+          "text": "### YOUR PROFILE & GOAL\n• **Annual Family Income:** ₹30,000\n• **Occupation:** General Citizen\n• **Goal:** Long-Term Savings & Wealth\n• **Monthly Budget:** ₹30,000/month\n\n### 📋 Statutory Eligibility Verification (Missing Information Required)\nTo confirm your exact legal eligibility without guessing, please clarify the following required details:\n• **Gender:** (Male / Female / Other)\n• **Educational Qualification:** (10th / 12th / ITI / Graduate / Diploma)\n• **Social Category:** (General / EWS / OBC / SC / ST)\n• **Area:** (Rural / Urban)\n\n### BEST MATCHING OPTIONS (Top 3 Ranked by Fit Score)\n\n### 1. Post Office Monthly Income Scheme (POMIS)\n**Fit Score:** 98%\n**Official Source:** [Department of Posts](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)\n\n**Why it fits:**\n• Directly satisfies your 'wealth' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Your monthly contribution capacity (₹30,000/mo) meets statutory thresholds.\n\n### 2. National Savings Recurring Deposit Account (Post Office 5-Year RD) (Post Office RD)\n**Fit Score:** 98%\n**Official Source:** [Department of Economic Affairs / India Post](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)\n\n**Why it fits:**\n• Directly satisfies your 'wealth' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Your monthly contribution capacity (₹30,000/mo) meets statutory thresholds.\n\n### 3. National Savings Certificate (NSC)\n**Fit Score:** 95%\n**Official Source:** [India Post / Department of Economic Affairs](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)\n\n**Why it fits:**\n• Directly satisfies your 'wealth' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Your monthly contribution capacity (₹30,000/mo) meets statutory thresholds.\n\n### STATUTORY NOTES\n• Recommendations are evaluated based on declared criteria. Exact statutory eligibility will be confirmed once missing verified details are provided."
+        },
+        {
+          "sender": "user",
+          "text": "How much should I save every month?"
+        },
+        {
+          "sender": "sakhi",
+          "text": "### 📊 Sanchay Personal Finance Guidance\n\nDisciplined financial planning starts with understanding your cashflow:\n• **50/30/20 Rule:** 50% for essential needs, 30% for lifestyle wants, and [Verified in official gazette] for savings & investments.\n• **Emergency Cushion:** Always maintain 3–6 months of essential living expenses in liquid savings before long-term investments.\n• **Sovereign Safety:** For guaranteed returns and tax benefits, explore Government of India small savings schemes like **PPF, SSY, and SCSS**.\n\n👉 Use the **Smart Budget Planner** or **Goal Feasibility Simulator** to customize your personal plan!"
+        },
+        {
+          "sender": "user",
+          "text": "What if I invest ₹3,000 monthly for 5 years at 10%?"
+        },
+        {
+          "sender": "sakhi",
+          "text": "### 📈 SIP & Compound Growth Projection (₹3,000/month for 5 years)\n\n**Sanchay Deterministic Calculation (Ordinary Annuity):**\n• **Monthly Investment:** ₹3,000/month\n• **Time Horizon:** 5 years (60 monthly contributions)\n• **Total Principal Invested:** **₹1,80,000**\n• **Projected Future Value (at 10% balanced benchmark):** **₹2,32,311**\n• **Estimated Compound Returns:** **₹52,311**\n\n**Comparative Benchmark Scenarios:**\n• **Conservative (7% p.a. sovereign style, e.g. PPF/Debt):** **₹2,14,779** (Gain: ₹34,779)\n• **Moderate (10% p.a. balanced):** **₹2,32,311** (Gain: ₹52,311)\n• **Growth (12% p.a. disciplined equity):** **₹2,45,009** (Gain: ₹65,009)\n\n*Note: Calculations use standard ordinary annuity compounding (end-of-month timing). Market-linked returns are illustrative and fluctuate with market cycles.*"
+        },
+        {
+          "sender": "user",
+          "text": "Can I buy a bike worth ₹1,00,000 next year?"
+        },
+        {
+          "sender": "sakhi",
+          "text": "### 🎯 Bike Goal Feasibility Analysis\n\n**Verdict:** ✅ Goal is Achievable!\n• **Target Corpus:** ₹70,000 in 1 year(s)\n• **Required Monthly Savings:** **₹5,649/month** (at illustrative 7.0% p.a. sovereign/debt yield)\n• **Budget Assessment:** To achieve ₹70,000 in 1 year(s), you need to save ₹5,649/month (at 7.0% assumed annual yield). Enter your income/expenses in Budget Planner to check personal affordability.\n• **Prudent Financial Guidance:** Maintain this disciplined monthly contribution in a secure yield option (like Post Office RD or liquid buffer) to fund your milestone without expensive personal loans!"
+        },
+        {
+          "sender": "user",
+          "text": "What is compound interest?"
+        },
+        {
+          "sender": "sakhi",
+          "text": "### 📈 SIP & Compound Growth Projection (₹3,000/month for 5 years)\n\n**Sanchay Deterministic Calculation (Ordinary Annuity):**\n• **Monthly Investment:** ₹3,000/month\n• **Time Horizon:** 5 years (60 monthly contributions)\n• **Total Principal Invested:** **₹1,80,000**\n• **Projected Future Value (at 10% balanced benchmark):** **₹2,32,311**\n• **Estimated Compound Returns:** **₹52,311**\n\n**Comparative Benchmark Scenarios:**\n• **Conservative (7% p.a. sovereign style, e.g. PPF/Debt):** **₹2,14,779** (Gain: ₹34,779)\n• **Moderate (10% p.a. balanced):** **₹2,32,311** (Gain: ₹52,311)\n• **Growth (12% p.a. disciplined equity):** **₹2,45,009** (Gain: ₹65,009)\n\n*Note: Calculations use standard ordinary annuity compounding (end-of-month timing). Market-linked returns are illustrative and fluctuate with market cycles.*"
+        }
+      ]
+    }
+  },
+  {
+    "step": 7,
+    "question": "What is the difference between PPF and SSY?",
+    "intent": "COMPARE_SCHEMES",
+    "language": "en",
+    "action_buttons": [
+      "Compare in Detail",
+      "Find My Schemes"
+    ],
+    "guardrail_applied": null,
+    "answer": "### ⚖️ Side-by-Side Scheme Comparison: PPF, SSY\n\n| Parameter | PPF | SSY |\n| --- | --- | --- |\n| **Interest / Yield** | 7.1% p.a. (Jul-Sep 2026 quarter) | 8.2% p.a. (Jul-Sep 2026 quarter) |\n| **Lock-in / Tenure** | 15 years | 21 years from account opening or marriage after 18 |\n| **Min Contribution** | ₹500 | ₹250 |\n| **Tax Benefit** | EEE - Section 80C, interest and maturity tax-free | EEE - Section 80C, interest and maturity tax-free |\n| **Authority** | Department of Economic Affairs, Ministry of Finance | Department of Economic Affairs, Ministry of Finance |\n\n**Summary:** All 2 schemes are 100% verified against official Government of India gazettes. Click below to inspect in-depth parameters or evaluate your eligibility.",
+    "request_context": {
+      "page": "Landing",
+      "history": [
+        {
+          "sender": "user",
+          "text": "How much should I save every month?"
+        },
+        {
+          "sender": "sakhi",
+          "text": "### 📊 Sanchay Personal Finance Guidance\n\nDisciplined financial planning starts with understanding your cashflow:\n• **50/30/20 Rule:** 50% for essential needs, 30% for lifestyle wants, and [Verified in official gazette] for savings & investments.\n• **Emergency Cushion:** Always maintain 3–6 months of essential living expenses in liquid savings before long-term investments.\n• **Sovereign Safety:** For guaranteed returns and tax benefits, explore Government of India small savings schemes like **PPF, SSY, and SCSS**.\n\n👉 Use the **Smart Budget Planner** or **Goal Feasibility Simulator** to customize your personal plan!"
+        },
+        {
+          "sender": "user",
+          "text": "What if I invest ₹3,000 monthly for 5 years at 10%?"
+        },
+        {
+          "sender": "sakhi",
+          "text": "### 📈 SIP & Compound Growth Projection (₹3,000/month for 5 years)\n\n**Sanchay Deterministic Calculation (Ordinary Annuity):**\n• **Monthly Investment:** ₹3,000/month\n• **Time Horizon:** 5 years (60 monthly contributions)\n• **Total Principal Invested:** **₹1,80,000**\n• **Projected Future Value (at 10% balanced benchmark):** **₹2,32,311**\n• **Estimated Compound Returns:** **₹52,311**\n\n**Comparative Benchmark Scenarios:**\n• **Conservative (7% p.a. sovereign style, e.g. PPF/Debt):** **₹2,14,779** (Gain: ₹34,779)\n• **Moderate (10% p.a. balanced):** **₹2,32,311** (Gain: ₹52,311)\n• **Growth (12% p.a. disciplined equity):** **₹2,45,009** (Gain: ₹65,009)\n\n*Note: Calculations use standard ordinary annuity compounding (end-of-month timing). Market-linked returns are illustrative and fluctuate with market cycles.*"
+        },
+        {
+          "sender": "user",
+          "text": "Can I buy a bike worth ₹1,00,000 next year?"
+        },
+        {
+          "sender": "sakhi",
+          "text": "### 🎯 Bike Goal Feasibility Analysis\n\n**Verdict:** ✅ Goal is Achievable!\n• **Target Corpus:** ₹70,000 in 1 year(s)\n• **Required Monthly Savings:** **₹5,649/month** (at illustrative 7.0% p.a. sovereign/debt yield)\n• **Budget Assessment:** To achieve ₹70,000 in 1 year(s), you need to save ₹5,649/month (at 7.0% assumed annual yield). Enter your income/expenses in Budget Planner to check personal affordability.\n• **Prudent Financial Guidance:** Maintain this disciplined monthly contribution in a secure yield option (like Post Office RD or liquid buffer) to fund your milestone without expensive personal loans!"
+        },
+        {
+          "sender": "user",
+          "text": "What is compound interest?"
+        },
+        {
+          "sender": "sakhi",
+          "text": "### 📈 SIP & Compound Growth Projection (₹3,000/month for 5 years)\n\n**Sanchay Deterministic Calculation (Ordinary Annuity):**\n• **Monthly Investment:** ₹3,000/month\n• **Time Horizon:** 5 years (60 monthly contributions)\n• **Total Principal Invested:** **₹1,80,000**\n• **Projected Future Value (at 10% balanced benchmark):** **₹2,32,311**\n• **Estimated Compound Returns:** **₹52,311**\n\n**Comparative Benchmark Scenarios:**\n• **Conservative (7% p.a. sovereign style, e.g. PPF/Debt):** **₹2,14,779** (Gain: ₹34,779)\n• **Moderate (10% p.a. balanced):** **₹2,32,311** (Gain: ₹52,311)\n• **Growth (12% p.a. disciplined equity):** **₹2,45,009** (Gain: ₹65,009)\n\n*Note: Calculations use standard ordinary annuity compounding (end-of-month timing). Market-linked returns are illustrative and fluctuate with market cycles.*"
+        },
+        {
+          "sender": "user",
+          "text": "Explain that in simple Hindi."
+        },
+        {
+          "sender": "sakhi",
+          "text": "### ⚠️ Sakhi Scope: Verified Government Schemes Only\n\nI am **Sakhi** — Sanchay's Verified Government Scheme Assistant.\n\n**My Strict Boundaries & Role:**\n• I provide grounded explanations strictly for 184 officially notified Government of India savings, pensions, social security, and welfare programs (e.g. PPF, SSY, SCSS, APY, NPS).\n• I do not answer casual non-government banter, entertainment, or speculative market queries.\n\n**What you can ask me:**\n• Scheme interest rates and rules (e.g. *What is PPF?*, *Tell me about Sukanya Samriddhi*)\n• Personalized recommendations (e.g. *I am 28 years old, can save ₹3,000 monthly*)\n• Compare two schemes (e.g. *Compare APY vs NPS*)\n\n👉 *Select a suggested prompt below or click **Find My Schemes** to explore verified programs:*"
+        }
+      ]
+    }
+  },
+  {
+    "step": 8,
+    "question": "What if I take 2 years instead?",
+    "intent": "FINANCIAL_COACH",
+    "language": "en",
+    "action_buttons": [
+      "Smart Budget",
+      "Goal Simulator",
+      "Explore Schemes"
+    ],
+    "guardrail_applied": null,
+    "answer": "### 🎯 Bike Goal Feasibility Analysis\n\n**Verdict:** ✅ Goal is Achievable!\n• **Target Corpus:** ₹70,000 in 2 year(s)\n• **Required Monthly Savings:** **₹2,726/month** (at illustrative 7.0% p.a. sovereign/debt yield)\n• **Budget Assessment:** To achieve ₹70,000 in 2 year(s), you need to save ₹2,726/month (at 7.0% assumed annual yield). Enter your income/expenses in Budget Planner to check personal affordability.\n• **Prudent Financial Guidance:** Maintain this disciplined monthly contribution in a secure yield option (like Post Office RD or liquid buffer) to fund your milestone without expensive personal loans!",
+    "request_context": {
+      "page": "Landing",
+      "history": [
+        {
+          "sender": "user",
+          "text": "What if I invest ₹3,000 monthly for 5 years at 10%?"
+        },
+        {
+          "sender": "sakhi",
+          "text": "### 📈 SIP & Compound Growth Projection (₹3,000/month for 5 years)\n\n**Sanchay Deterministic Calculation (Ordinary Annuity):**\n• **Monthly Investment:** ₹3,000/month\n• **Time Horizon:** 5 years (60 monthly contributions)\n• **Total Principal Invested:** **₹1,80,000**\n• **Projected Future Value (at 10% balanced benchmark):** **₹2,32,311**\n• **Estimated Compound Returns:** **₹52,311**\n\n**Comparative Benchmark Scenarios:**\n• **Conservative (7% p.a. sovereign style, e.g. PPF/Debt):** **₹2,14,779** (Gain: ₹34,779)\n• **Moderate (10% p.a. balanced):** **₹2,32,311** (Gain: ₹52,311)\n• **Growth (12% p.a. disciplined equity):** **₹2,45,009** (Gain: ₹65,009)\n\n*Note: Calculations use standard ordinary annuity compounding (end-of-month timing). Market-linked returns are illustrative and fluctuate with market cycles.*"
+        },
+        {
+          "sender": "user",
+          "text": "Can I buy a bike worth ₹1,00,000 next year?"
+        },
+        {
+          "sender": "sakhi",
+          "text": "### 🎯 Bike Goal Feasibility Analysis\n\n**Verdict:** ✅ Goal is Achievable!\n• **Target Corpus:** ₹70,000 in 1 year(s)\n• **Required Monthly Savings:** **₹5,649/month** (at illustrative 7.0% p.a. sovereign/debt yield)\n• **Budget Assessment:** To achieve ₹70,000 in 1 year(s), you need to save ₹5,649/month (at 7.0% assumed annual yield). Enter your income/expenses in Budget Planner to check personal affordability.\n• **Prudent Financial Guidance:** Maintain this disciplined monthly contribution in a secure yield option (like Post Office RD or liquid buffer) to fund your milestone without expensive personal loans!"
+        },
+        {
+          "sender": "user",
+          "text": "What is compound interest?"
+        },
+        {
+          "sender": "sakhi",
+          "text": "### 📈 SIP & Compound Growth Projection (₹3,000/month for 5 years)\n\n**Sanchay Deterministic Calculation (Ordinary Annuity):**\n• **Monthly Investment:** ₹3,000/month\n• **Time Horizon:** 5 years (60 monthly contributions)\n• **Total Principal Invested:** **₹1,80,000**\n• **Projected Future Value (at 10% balanced benchmark):** **₹2,32,311**\n• **Estimated Compound Returns:** **₹52,311**\n\n**Comparative Benchmark Scenarios:**\n• **Conservative (7% p.a. sovereign style, e.g. PPF/Debt):** **₹2,14,779** (Gain: ₹34,779)\n• **Moderate (10% p.a. balanced):** **₹2,32,311** (Gain: ₹52,311)\n• **Growth (12% p.a. disciplined equity):** **₹2,45,009** (Gain: ₹65,009)\n\n*Note: Calculations use standard ordinary annuity compounding (end-of-month timing). Market-linked returns are illustrative and fluctuate with market cycles.*"
+        },
+        {
+          "sender": "user",
+          "text": "Explain that in simple Hindi."
+        },
+        {
+          "sender": "sakhi",
+          "text": "### ⚠️ Sakhi Scope: Verified Government Schemes Only\n\nI am **Sakhi** — Sanchay's Verified Government Scheme Assistant.\n\n**My Strict Boundaries & Role:**\n• I provide grounded explanations strictly for 184 officially notified Government of India savings, pensions, social security, and welfare programs (e.g. PPF, SSY, SCSS, APY, NPS).\n• I do not answer casual non-government banter, entertainment, or speculative market queries.\n\n**What you can ask me:**\n• Scheme interest rates and rules (e.g. *What is PPF?*, *Tell me about Sukanya Samriddhi*)\n• Personalized recommendations (e.g. *I am 28 years old, can save ₹3,000 monthly*)\n• Compare two schemes (e.g. *Compare APY vs NPS*)\n\n👉 *Select a suggested prompt below or click **Find My Schemes** to explore verified programs:*"
+        },
+        {
+          "sender": "user",
+          "text": "What is the difference between PPF and SSY?"
+        },
+        {
+          "sender": "sakhi",
+          "text": "### ⚖️ Side-by-Side Scheme Comparison: PPF, SSY\n\n| Parameter | PPF | SSY |\n| --- | --- | --- |\n| **Interest / Yield** | 7.1% p.a. (Jul-Sep 2026 quarter) | 8.2% p.a. (Jul-Sep 2026 quarter) |\n| **Lock-in / Tenure** | 15 years | 21 years from account opening or marriage after 18 |\n| **Min Contribution** | ₹500 | ₹250 |\n| **Tax Benefit** | EEE - Section 80C, interest and maturity tax-free | EEE - Section 80C, interest and maturity tax-free |\n| **Authority** | Department of Economic Affairs, Ministry of Finance | Department of Economic Affairs, Ministry of Finance |\n\n**Summary:** All 2 schemes are 100% verified against official Government of India gazettes. Click below to inspect in-depth parameters or evaluate your eligibility."
+        }
+      ]
+    }
+  }
+]

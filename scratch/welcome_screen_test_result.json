@@ -1,0 +1,21 @@
+{
+  "header_badge_visible": true,
+  "subtitle_visible": true,
+  "first_message": "Hello! I'm Sakhi \ud83d\udc4b\n\nI can help you manage your money, plan your goals, understand government schemes, explore savings and investments, and answer everyday questions.\n\nYou can ask me naturally in English, Hindi or Hinglish. No special format is needed.\n\nWhat would you like help with today?",
+  "has_sakhi_intro": true,
+  "has_flexible_text": true,
+  "has_natural_lang_text": true,
+  "questions_visible": {
+    "How should I manage my \u20b930,000 salary?": true,
+    "How much money do I need for a USA trip?": true,
+    "Can I buy a bike next year?": true,
+    "Explain compound interest in simple words.": true,
+    "Which government savings schemes are available?": true
+  },
+  "govt_schemes_btn": true,
+  "lic_plans_btn": true,
+  "free_plans_btn": true,
+  "old_default_sources_absent": true,
+  "concise_disclaimer_visible": true,
+  "usa_query_answered": true
+}

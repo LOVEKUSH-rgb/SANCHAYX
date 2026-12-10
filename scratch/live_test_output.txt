@@ -1,0 +1,42 @@
+{
+  "answer": "To plan a standard 10 to 14-day holiday trip to the USA from India, a realistic budget typically ranges between **\u20b92,20,000 to \u20b93,50,000 per person**, depending on your flight bookings, accommodation choices, and cities visited. \n\nAccording to our verified travel and milestone guidelines, here is how that budget breaks down:\n\n### \ud83d\udca1 Estimated Cost Breakdown (Per Person)\n* **International Airfare:** \u20b975,000 \u2013 \u20b91,20,000 (booking well in advance helps secure the lower end).\n* **Accommodation:** \u20b960,000 \u2013 \u20b91,00,000 (mid-range hotels or shared stays for 10-12 nights).\n* **Visa & Travel Insurance:** \u20b920,000 \u2013 \u20b925,000 (US B1/B2 visa fee is mandatory upfront, plus comprehensive overseas medical insurance).\n* **Local Transit & Internal Travel:** \u20b925,000 \u2013 \u20b945,000 (domestic flights, Amtrak trains, or rental cars and public transit).\n* **Food, Leisure & Sightseeing:** \u20b940,000 \u2013 \u20b960,000 (dining out, attractions, and entry tickets).\n\n---\n\n### \ud83d\udcc8 Planning Your Savings\nIf you want to save up for this dream trip, let's say over a **2-year timeframe** (assuming an estimated target of \u20b93,00,000):\n* Setting aside funds in a conservative debt instrument or liquid fund yielding ~7% p.a. requires a monthly investment of roughly **\u20b911,100 to \u20b911,500**.\n* Extending your timeline or saving consistently in a dedicated recurring deposit (RD) helps you avoid expensive personal loans or credit card debt, which can carry heavy interest rates of 16% to 42%.\n\n### \u26a0\ufe0f Risks, Assumptions & Limitations\n* **Currency Fluctuations:** The USD-to-INR exchange rate fluctuates daily, which can impact your shopping and on-ground spending budget. Keep a 10% buffer for currency volatility.\n* **Visa Approval Risk:** US tourist visa fees (approx. $185 USD) are non-refundable regardless of the interview outcome.\n* **Inflation:** Travel costs (airfares and hotel tariffs) tend to inflate by 5% to 8% annually.\n\nWould you like to calculate a specific monthly savings plan for a target travel budget and timeframe?",
+  "intent": "FINANCIAL_COACH",
+  "sources": [
+    {
+      "scheme_id": null,
+      "scheme_name": "Sanchay Financial Intelligence & National Small Savings Gazettes",
+      "authority": "Government of India",
+      "source_authority": "Ministry of Finance & PFRDA (Government of India)",
+      "official_url": "https://dea.gov.in",
+      "last_verified": "2026-10-30",
+      "last_verified_date": "2026-08-28",
+      "verification_status": "VERIFIED"
+    }
+  ],
+  "eligibility_result": null,
+  "guardrail_applied": null,
+  "language": "en",
+  "suggested_prompts": [
+    "What if I take 2 years for USA?",
+    "Can I buy a bike next year?",
+    "How much emergency fund do I need?",
+    "What is PPF interest rate?"
+  ],
+  "action_buttons": [
+    {
+      "label": "\ud83c\udfaf Goal Simulator",
+      "action": "navigate",
+      "payload": {
+        "path": "/goals"
+      }
+    },
+    {
+      "label": "\ud83d\udcca Smart Budget",
+      "action": "navigate",
+      "payload": {
+        "path": "/budget"
+      }
+    }
+  ],
+  "disclaimer": "All scheme data is verified directly against official Government of India gazettes."
+}

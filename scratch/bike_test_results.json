@@ -1,0 +1,57 @@
+[
+  {
+    "title": "Bike without price (English)",
+    "query": "Can I buy a bike next year?",
+    "status": 200,
+    "intent": "FINANCIAL_COACH",
+    "language": "en",
+    "answer_preview": "Whether you can buy a bike next year depends on the model's price and your monthly savings plan. \n\nBecause you mentioned wanting to buy a bike next year (a **1-year timeframe**), but haven't specified the budget or target amount yet, we can easily figure it out together! \n\nCould you please let me kn",
+    "full_answer": "Whether you can buy a bike next year depends on the model's price and your monthly savings plan. \n\nBecause you mentioned wanting to buy a bike next year (a **1-year timeframe**), but haven't specified the budget or target amount yet, we can easily figure it out together! \n\nCould you please let me know your estimated budget or the target price of the bike you have in mind? Once you share that, I can calculate the exact monthly savings you'll need and check your feasibility!",
+    "contains_70000_assumed": false,
+    "contains_120000_exact": false
+  },
+  {
+    "title": "Bike without price (Hinglish)",
+    "query": "mein agle saal bike lena chahta hu",
+    "status": 200,
+    "intent": "GENERAL_CONVERSATION",
+    "language": "hinglish",
+    "answer_preview": "Wah, yeh toh bahut acchi baat hai! Nayi bike lene ka excitement hi alag hota hai. Aap kaunsi bike lene ka soch rahe hain, ya fir abhi sirf budget plan kar rahe hain?\n\nAgar aapko iske liye financial planning karni hai—jaise ki savings start karna, down payment ke liye paise jodna, ya fir loan ke opti",
+    "full_answer": "Wah, yeh toh bahut acchi baat hai! Nayi bike lene ka excitement hi alag hota hai. Aap kaunsi bike lene ka soch rahe hain, ya fir abhi sirf budget plan kar rahe hain?\n\nAgar aapko iske liye financial planning karni hai—jaise ki savings start karna, down payment ke liye paise jodna, ya fir loan ke options dekhna—toh bataiye, main aapki poori madad karungi. \n\nSanchay mein hum hamesha yeh suggest karte hain ki koi bhi bada kharcha karne se pehle ek chhota sa plan bana liya jaye taaki pocket par zyada load na pade. Bataiye, kis tarah se help karu aapki?",
+    "contains_70000_assumed": false,
+    "contains_120000_exact": false
+  },
+  {
+    "title": "Bike without price (Hindi Devanagari)",
+    "query": "अब मुझे अगले साल बाइक खरीदनी है",
+    "status": 200,
+    "intent": "FINANCIAL_COACH",
+    "language": "hi",
+    "answer_preview": "अगले साल बाइक खरीदने के अपने लक्ष्य को पूरा करने के लिए, क्या आप कृपया मुझे बता सकते हैं कि आपकी **बाइक का अनुमानित बजट (टारगेट अमाउंट)** कितना है और आपके पास इसे जमा करने के लिए **कितने महीने** बाकी हैं? \n\nजब आप मुझे यह राशि और समय बता देंगे, तो मैं आपके लिए तुरंत गणना करके बता सकूंगा कि इसके लिए आ",
+    "full_answer": "अगले साल बाइक खरीदने के अपने लक्ष्य को पूरा करने के लिए, क्या आप कृपया मुझे बता सकते हैं कि आपकी **बाइक का अनुमानित बजट (टारगेट अमाउंट)** कितना है और आपके पास इसे जमा करने के लिए **कितने महीने** बाकी हैं? \n\nजब आप मुझे यह राशि और समय बता देंगे, तो मैं आपके लिए तुरंत गणना करके बता सकूंगा कि इसके लिए आपको हर महीने कितने रुपये की बचत करनी चाहिए। \n\nक्या आप अपनी बाइक के लिए कोई अनुमानित कीमत साझा करना चाहेंगे?",
+    "contains_70000_assumed": false,
+    "contains_120000_exact": false
+  },
+  {
+    "title": "Bike without price or timeframe",
+    "query": "I want to save for a bike",
+    "status": 200,
+    "intent": "FINANCIAL_COACH",
+    "language": "en",
+    "answer_preview": "To help you plan and save for your bike effectively, could you please tell me your target budget or the estimated price of the bike you want to buy, and how long you have (in months or years) to reach this goal? \n\nOnce you share these details, I can calculate the exact monthly savings you'll need an",
+    "full_answer": "To help you plan and save for your bike effectively, could you please tell me your target budget or the estimated price of the bike you want to buy, and how long you have (in months or years) to reach this goal? \n\nOnce you share these details, I can calculate the exact monthly savings you'll need and show you how to build your fund safely!",
+    "contains_70000_assumed": false,
+    "contains_120000_exact": false
+  },
+  {
+    "title": "Explicit amount Rs 1,20,000 in 2 years",
+    "query": "Can I buy a ₹1,20,000 bike in 2 years?",
+    "status": 200,
+    "intent": "FINANCIAL_COACH",
+    "language": "en",
+    "answer_preview": "Yes, you can comfortably buy a ₹1,20,000 bike in 2 years by setting aside a modest monthly savings amount. \n\n### Financial Calculation & Feasibility\nTo accumulate **₹1,20,000** in **2 years** (24 months) assuming a conservative debt/sovereign return benchmark of **7.0% p.a.** (such as a recurring de",
+    "full_answer": "Yes, you can comfortably buy a ₹1,20,000 bike in 2 years by setting aside a modest monthly savings amount. \n\n### Financial Calculation & Feasibility\nTo accumulate **₹1,20,000** in **2 years** (24 months) assuming a conservative debt/sovereign return benchmark of **7.0% p.a.** (such as a recurring deposit or liquid fund), your required savings breakdown is:\n* **Required Monthly Savings:** **₹4,673 per month**\n* **Total Principal Invested:** ~₹1,12,145\n* **Estimated Interest Earned:** ~₹7,855\n\n### Practical Recommendations\n1. **Automate Your Savings:** Set up an automatic Standing Instruction or Recurring Deposit (RD) on the 1st of every month for ₹4,673 so the money is set aside before you start spending.\n2. **Account for On-Road Costs:** Remember that the ex-showroom price of a bike doesn't include RTO registration, road tax, and insurance. It is wise to factor in an additional 10–15% overhead (~₹12,000 to ₹18,000) for on-road charges and essential riding gear (helmet, jacket).\n3. **Avoid Consumer Loans:** Financing a two-wheeler via personal loans or dealer EMI at 16–20% interest can add thousands in unnecessary interest charges. Pre-saving lets you earn interest instead of paying it!\n\n### Risks, Assumptions & Limitations\n* **Price Inflation:** Automobile prices tend to see annual hikes of 3–5%, so the actual price in 2 years might be slightly higher.\n* **Yield Assumption:** The calculation assumes a steady 7.0% p.a. return in safe debt instruments. Returns on traditional bank RDs are subject to applicable income tax slabs.\n\nWould you like to compare the monthly savings requirement if you extended your timeline to 3 years, or would you like to check this against your monthly budget surplus?",
+    "contains_70000_assumed": false,
+    "contains_120000_exact": true
+  }
+]

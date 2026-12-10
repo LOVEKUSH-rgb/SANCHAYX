@@ -1,0 +1,50 @@
+[
+  {
+    "name": "Turn 1: Hinglish 30k savings",
+    "message": "mein 30k kaise bacha sakta hu",
+    "returned_lang": "hinglish",
+    "expected_lang": "hinglish",
+    "script_matches": true,
+    "first_150_chars": "Arre bilkul! Mahine ke 30,000 rupaye bachana ek bohot hi accha aur solid financial goal hai. Iske liye aapko ek smart plan banana padega jo aapki inco"
+  },
+  {
+    "name": "Turn 2: Hindi Devanagari 30k savings",
+    "message": "\u092e\u0941\u091d\u0947 \u20b930,000 \u0915\u0948\u0938\u0947 \u092c\u091a\u093e\u0928\u0947 \u091a\u093e\u0939\u093f\u090f?",
+    "returned_lang": "hi",
+    "expected_lang": "hi",
+    "script_matches": true,
+    "first_150_chars": "\u0928\u092e\u0938\u094d\u0924\u0947! \u0939\u0930 \u092e\u0939\u0940\u0928\u0947 \u20b930,000 \u092c\u091a\u093e\u0928\u093e \u090f\u0915 \u092c\u0939\u0941\u0924 \u0939\u0940 \u0936\u093e\u0928\u0926\u093e\u0930 \u0936\u0941\u0930\u0941\u0906\u0924 \u0939\u0948\u0964 \u0907\u0924\u0928\u0940 \u0930\u0915\u092e \u0938\u0947 \u0906\u092a \u0928 \u0915\u0947\u0935\u0932 \u0905\u092a\u0928\u093e \u092d\u0935\u093f\u0937\u094d\u092f \u0938\u0941\u0930\u0915\u094d\u0937\u093f\u0924 \u0915\u0930 \u0938\u0915\u0924\u0947 \u0939\u0948\u0902, \u092c\u0932\u094d\u0915\u093f \u0924\u0947\u091c\u0940 \u0938\u0947 \u0905\u092a\u0928\u0947 \u0935\u093f\u0924\u094d\u0924\u0940\u092f \u0932\u0915\u094d\u0937\u094d\u092f\u094b"
+  },
+  {
+    "name": "Turn 3: English 30k savings",
+    "message": "How can I save \u20b930,000?",
+    "returned_lang": "en",
+    "expected_lang": "en",
+    "script_matches": true,
+    "first_150_chars": "Saving \u20b930,000 depends on your timeframe, monthly income, and whether you want to build this amount through monthly savings or by setting aside a lump"
+  },
+  {
+    "name": "Turn 4: Hinglish SIP explanation",
+    "message": "Mujhe SIP samjhao",
+    "returned_lang": "hinglish",
+    "expected_lang": "hinglish",
+    "script_matches": true,
+    "first_150_chars": "Arre bilkul! SIP yaani **Systematic Investment Plan**, mutual funds mein invest karne ka sabse asaan aur smart tarika hai.   Isko aap ek tarah se **re"
+  },
+  {
+    "name": "Turn 5: Hindi Devanagari Bike goal",
+    "message": "\u0905\u092c \u092e\u0941\u091d\u0947 \u092c\u093e\u0907\u0915 \u0915\u0947 \u0932\u093f\u090f \u092a\u0948\u0938\u0947 \u092c\u091a\u093e\u0928\u0947 \u0939\u0948\u0902",
+    "returned_lang": "hi",
+    "expected_lang": "hi",
+    "script_matches": true,
+    "first_150_chars": "\u090f\u0915 \u0928\u0908 \u092c\u093e\u0907\u0915 \u0916\u0930\u0940\u0926\u0928\u0947 \u0915\u093e \u0932\u0915\u094d\u0937\u094d\u092f \u092c\u0928\u093e\u0928\u093e \u092c\u0939\u0941\u0924 \u0939\u0940 \u092c\u095d\u093f\u092f\u093e \u0914\u0930 \u0935\u094d\u092f\u093e\u0935\u0939\u093e\u0930\u093f\u0915 \u0928\u093f\u0930\u094d\u0923\u092f \u0939\u0948! \u092f\u0926\u093f \u0939\u092e \u090f\u0915 \u092e\u093e\u0928\u0915 \u0915\u092e\u094d\u092f\u0942\u091f\u0930 \u092c\u093e\u0907\u0915 (\u0932\u0917\u092d\u0917 \u20b970,000 \u0915\u0940 \u0915\u0940\u092e\u0924) \u0915\u094b \u0905\u0917\u0932\u0947 1 \u0938\u093e\u0932 (12 \u092e\u0939\u0940\u0928\u0947) \u092e"
+  },
+  {
+    "name": "Turn 6: English Language Switch",
+    "message": "Now explain it in English.",
+    "returned_lang": "en",
+    "expected_lang": "en",
+    "script_matches": true,
+    "first_150_chars": "That is a fantastic goal! Saving up for a bike is exciting, and having a clear plan makes reaching that dream so much easier.   To help you get starte"
+  }
+]

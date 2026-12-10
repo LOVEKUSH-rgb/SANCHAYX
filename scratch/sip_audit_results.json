@@ -1,0 +1,185 @@
+[
+  {
+    "type": "Regular SIP",
+    "query": "What is a regular SIP, and what if I invest ₹5,000 monthly for 10 years at 12%?",
+    "intent": "FINANCIAL_COACH",
+    "answer": "### 📈 SIP & Compound Growth Projection (₹5,000/month for 10 years)\n\n**Direct Answer:**\nInvesting **₹5,000 per month** for **10 years** results in a total principal investment of **₹6,00,000**, growing to an estimated **₹10,24,225** at a balanced 10% benchmark (estimated returns: **₹4,24,225**).\n\n**Sanchay Deterministic Calculation (Comparative Benchmarks):**\n• **Total Principal Invested:** **₹6,00,000** (120 monthly contributions)\n• **Conservative (7.0% p.a. sovereign/debt style):** **₹8,65,424** (Wealth Gain: ₹2,65,424)\n• **Moderate (10.0% p.a. balanced benchmark):** **₹10,24,225** (Wealth Gain: ₹4,24,225)\n• **Growth (12.0% p.a. disciplined equity):** **₹11,50,193** (Wealth Gain: ₹5,50,193)\n\n**Practical Recommendations:**\n1. **Automate via Standing Mandate:** Schedule your monthly SIP transfer on salary credit day so investing becomes automatic.\n2. **Step-Up Regularly:** Increasing your monthly contribution by 5% to 10% annually with salary hikes can increase your terminal corpus by 30-40%.\n\n**Risks & Assumptions:**\n• Uses standard ordinary annuity compounding (end-of-month contribution).\n• Market-linked equity returns are non-linear and fluctuate with market volatility; past returns do not guarantee future gains.\n\n💬 *What specific milestone goal are you planning to fund with this ₹5,000/month SIP?*",
+    "sources": [
+      {
+        "scheme_id": null,
+        "scheme_name": "Sanchay Financial Intelligence & National Small Savings Gazettes",
+        "authority": "Government of India",
+        "source_authority": "Ministry of Finance & PFRDA (Government of India)",
+        "official_url": "https://dea.gov.in",
+        "last_verified": "2026-10-30",
+        "last_verified_date": "2026-08-28",
+        "verification_status": "VERIFIED"
+      }
+    ]
+  },
+  {
+    "type": "Step-up SIP",
+    "query": "Explain Step-up SIP. What will be my corpus if I start with ₹5,000 monthly, increasing by 10% each year for 10 years at 12%?",
+    "intent": "GENERAL_CONVERSATION",
+    "answer": "I am **Sakhi** — Sanchay's intelligent, friendly AI conversational assistant! 🌟\n\nI am delighted to assist you with general knowledge, everyday questions, technology concepts, career guidance, and conversational topics. In addition, I specialize in personal finance, disciplined budgeting (such as the 50/30/20 rule), and Government of India sovereign savings schemes.\n\n👉 *Feel free to ask me any question—whether about everyday topics, general knowledge, or planning your future savings!*",
+    "sources": []
+  },
+  {
+    "type": "Top-up SIP",
+    "query": "What is a Top-up SIP, and how is it different from a Step-up SIP? Calculate if I add a top-up of ₹1,000 every year.",
+    "intent": "GENERAL_CONVERSATION",
+    "answer": "I am **Sakhi** — Sanchay's intelligent, friendly AI conversational assistant! 🌟\n\nI am delighted to assist you with general knowledge, everyday questions, technology concepts, career guidance, and conversational topics. In addition, I specialize in personal finance, disciplined budgeting (such as the 50/30/20 rule), and Government of India sovereign savings schemes.\n\n👉 *Feel free to ask me any question—whether about everyday topics, general knowledge, or planning your future savings!*",
+    "sources": []
+  },
+  {
+    "type": "Flexible SIP",
+    "query": "What is a Flexible SIP (Flexi SIP)? Can I change my monthly SIP amount according to my cashflow, and how does it calculate returns?",
+    "intent": "RECOMMENDATION_EXPLANATION",
+    "answer": "### YOUR PROFILE & GOAL\n• **Occupation:** General Citizen\n• **Goal:** Long-Term Savings & Wealth\n\n### 📋 Statutory Eligibility Verification (Missing Information Required)\nTo confirm your exact legal eligibility without guessing, please clarify the following required details:\n• **Gender:** (Male / Female / Other)\n• **Educational Qualification:** (10th / 12th / ITI / Graduate / Diploma)\n• **Social Category:** (General / EWS / OBC / SC / ST)\n• **Area:** (Rural / Urban)\n\n### BEST MATCHING OPTIONS (Top 3 Ranked by Fit Score)\n\n### 1. Post Office Monthly Income Scheme (POMIS)\n**Fit Score:** 98%\n**Official Source:** [Department of Posts](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)\n\n**Why it fits:**\n• Directly satisfies your 'wealth' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Your monthly contribution capacity (₹2,000/mo) meets statutory thresholds.\n\n### 2. National Savings Recurring Deposit Account (Post Office 5-Year RD) (Post Office RD)\n**Fit Score:** 98%\n**Official Source:** [Department of Economic Affairs / India Post](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)\n\n**Why it fits:**\n• Directly satisfies your 'wealth' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Your monthly contribution capacity (₹2,000/mo) meets statutory thresholds.\n\n### 3. National Savings Certificate (NSC)\n**Fit Score:** 95%\n**Official Source:** [India Post / Department of Economic Affairs](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)\n\n**Why it fits:**\n• Directly satisfies your 'wealth' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Your monthly contribution capacity (₹2,000/mo) meets statutory thresholds.\n\n### STATUTORY NOTES\n• Recommendations are evaluated based on declared criteria. Exact statutory eligibility will be confirmed once missing verified details are provided.",
+    "sources": [
+      {
+        "scheme_id": "pomis_001",
+        "scheme_name": "Post Office Monthly Income Scheme",
+        "authority": "Department of Posts",
+        "source_authority": "Department of Posts",
+        "official_url": "https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx",
+        "last_verified": "2026-08-28",
+        "last_verified_date": "2026-08-28"
+      },
+      {
+        "scheme_id": "fin_po_rd_001",
+        "scheme_name": "National Savings Recurring Deposit Account (Post Office 5-Year RD)",
+        "authority": "Department of Economic Affairs / India Post",
+        "source_authority": "Department of Economic Affairs / India Post",
+        "official_url": "https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx",
+        "last_verified": "2026-08-28",
+        "last_verified_date": "2026-08-28"
+      },
+      {
+        "scheme_id": "nsc_001",
+        "scheme_name": "National Savings Certificate",
+        "authority": "India Post / Department of Economic Affairs",
+        "source_authority": "India Post / Department of Economic Affairs",
+        "official_url": "https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx",
+        "last_verified": "2026-08-28",
+        "last_verified_date": "2026-08-28"
+      }
+    ]
+  },
+  {
+    "type": "Daily SIP",
+    "query": "What is a Daily SIP? Calculate if I invest ₹200 daily for 5 years at 12%.",
+    "intent": "GENERAL_CONVERSATION",
+    "answer": "I am **Sakhi** — Sanchay's intelligent, friendly AI conversational assistant! 🌟\n\nI am delighted to assist you with general knowledge, everyday questions, technology concepts, career guidance, and conversational topics. In addition, I specialize in personal finance, disciplined budgeting (such as the 50/30/20 rule), and Government of India sovereign savings schemes.\n\n👉 *Feel free to ask me any question—whether about everyday topics, general knowledge, or planning your future savings!*",
+    "sources": []
+  },
+  {
+    "type": "Weekly SIP",
+    "query": "Can I do a Weekly SIP? Calculate ₹1,000 weekly for 3 years at 10%.",
+    "intent": "CHECK_ELIGIBILITY",
+    "answer": "### ⚠️ Eligibility Verification: Information Required (ADDITIONAL_INFORMATION_REQUIRED)\n\nTo check your eligibility without guessing, please share your age and annual family income.\n\nIf you have a specific scheme in mind, please also mention its name.",
+    "sources": []
+  },
+  {
+    "type": "Quarterly SIP",
+    "query": "What is a Quarterly SIP? What if I invest ₹15,000 every quarter for 5 years at 10%?",
+    "intent": "FINANCIAL_COACH",
+    "answer": "### 📈 SIP & Compound Growth Projection (₹15,000/month for 5 years)\n\n**Direct Answer:**\nInvesting **₹15,000 per month** for **5 years** results in a total principal investment of **₹9,00,000**, growing to an estimated **₹11,61,556** at a balanced 10% benchmark (estimated returns: **₹2,61,556**).\n\n**Sanchay Deterministic Calculation (Comparative Benchmarks):**\n• **Total Principal Invested:** **₹9,00,000** (60 monthly contributions)\n• **Conservative (7.0% p.a. sovereign/debt style):** **₹10,73,894** (Wealth Gain: ₹1,73,894)\n• **Moderate (10.0% p.a. balanced benchmark):** **₹11,61,556** (Wealth Gain: ₹2,61,556)\n• **Growth (12.0% p.a. disciplined equity):** **₹12,25,045** (Wealth Gain: ₹3,25,045)\n\n**Practical Recommendations:**\n1. **Automate via Standing Mandate:** Schedule your monthly SIP transfer on salary credit day so investing becomes automatic.\n2. **Step-Up Regularly:** Increasing your monthly contribution by 5% to 10% annually with salary hikes can increase your terminal corpus by 30-40%.\n\n**Risks & Assumptions:**\n• Uses standard ordinary annuity compounding (end-of-month contribution).\n• Market-linked equity returns are non-linear and fluctuate with market volatility; past returns do not guarantee future gains.\n\n💬 *What specific milestone goal are you planning to fund with this ₹15,000/month SIP?*",
+    "sources": [
+      {
+        "scheme_id": null,
+        "scheme_name": "Sanchay Financial Intelligence & National Small Savings Gazettes",
+        "authority": "Government of India",
+        "source_authority": "Ministry of Finance & PFRDA (Government of India)",
+        "official_url": "https://dea.gov.in",
+        "last_verified": "2026-10-30",
+        "last_verified_date": "2026-08-28",
+        "verification_status": "VERIFIED"
+      }
+    ]
+  },
+  {
+    "type": "Perpetual SIP",
+    "query": "What is a Perpetual SIP? How long does it run, and what happens if I do not set an end date?",
+    "intent": "GENERAL_CONVERSATION",
+    "answer": "I am **Sakhi** — Sanchay's intelligent, friendly AI conversational assistant! 🌟\n\nI am delighted to assist you with general knowledge, everyday questions, technology concepts, career guidance, and conversational topics. In addition, I specialize in personal finance, disciplined budgeting (such as the 50/30/20 rule), and Government of India sovereign savings schemes.\n\n👉 *Feel free to ask me any question—whether about everyday topics, general knowledge, or planning your future savings!*",
+    "sources": []
+  },
+  {
+    "type": "Trigger-based SIP",
+    "query": "What is a Trigger-based SIP? How do NAV or index triggers work in mutual funds?",
+    "intent": "GENERAL_CONVERSATION",
+    "answer": "I am **Sakhi** — Sanchay's intelligent, friendly AI conversational assistant! 🌟\n\nI am delighted to assist you with general knowledge, everyday questions, technology concepts, career guidance, and conversational topics. In addition, I specialize in personal finance, disciplined budgeting (such as the 50/30/20 rule), and Government of India sovereign savings schemes.\n\n👉 *Feel free to ask me any question—whether about everyday topics, general knowledge, or planning your future savings!*",
+    "sources": []
+  },
+  {
+    "type": "Equity, Debt, Hybrid SIP",
+    "query": "Compare Equity MF SIP, Debt MF SIP, and Hybrid MF SIP in terms of expected returns, risks, and recommended horizons.",
+    "intent": "RECOMMENDATION_EXPLANATION",
+    "answer": "### YOUR PROFILE & GOAL\n• **Occupation:** General Citizen\n• **Goal:** Long-Term Savings & Wealth\n\n### 📋 Statutory Eligibility Verification (Missing Information Required)\nTo confirm your exact legal eligibility without guessing, please clarify the following required details:\n• **Gender:** (Male / Female / Other)\n• **Educational Qualification:** (10th / 12th / ITI / Graduate / Diploma)\n• **Social Category:** (General / EWS / OBC / SC / ST)\n• **Area:** (Rural / Urban)\n\n### BEST MATCHING OPTIONS (Top 3 Ranked by Fit Score)\n\n### 1. Post Office Monthly Income Scheme (POMIS)\n**Fit Score:** 98%\n**Official Source:** [Department of Posts](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)\n\n**Why it fits:**\n• Directly satisfies your 'wealth' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Your monthly contribution capacity (₹2,000/mo) meets statutory thresholds.\n\n### 2. National Savings Recurring Deposit Account (Post Office 5-Year RD) (Post Office RD)\n**Fit Score:** 98%\n**Official Source:** [Department of Economic Affairs / India Post](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)\n\n**Why it fits:**\n• Directly satisfies your 'wealth' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Your monthly contribution capacity (₹2,000/mo) meets statutory thresholds.\n\n### 3. National Savings Certificate (NSC)\n**Fit Score:** 95%\n**Official Source:** [India Post / Department of Economic Affairs](https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx)\n\n**Why it fits:**\n• Directly satisfies your 'wealth' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Your monthly contribution capacity (₹2,000/mo) meets statutory thresholds.\n\n### STATUTORY NOTES\n• Recommendations are evaluated based on declared criteria. Exact statutory eligibility will be confirmed once missing verified details are provided.",
+    "sources": [
+      {
+        "scheme_id": "pomis_001",
+        "scheme_name": "Post Office Monthly Income Scheme",
+        "authority": "Department of Posts",
+        "source_authority": "Department of Posts",
+        "official_url": "https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx",
+        "last_verified": "2026-08-28",
+        "last_verified_date": "2026-08-28"
+      },
+      {
+        "scheme_id": "fin_po_rd_001",
+        "scheme_name": "National Savings Recurring Deposit Account (Post Office 5-Year RD)",
+        "authority": "Department of Economic Affairs / India Post",
+        "source_authority": "Department of Economic Affairs / India Post",
+        "official_url": "https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx",
+        "last_verified": "2026-08-28",
+        "last_verified_date": "2026-08-28"
+      },
+      {
+        "scheme_id": "nsc_001",
+        "scheme_name": "National Savings Certificate",
+        "authority": "India Post / Department of Economic Affairs",
+        "source_authority": "India Post / Department of Economic Affairs",
+        "official_url": "https://www.indiapost.gov.in/Financial/pages/content/post-office-saving-schemes.aspx",
+        "last_verified": "2026-08-28",
+        "last_verified_date": "2026-08-28"
+      }
+    ]
+  },
+  {
+    "type": "ELSS SIP",
+    "query": "What is an ELSS SIP? How does the 3-year lock-in work for each monthly installment, and what are the Section 80C tax rules?",
+    "intent": "RECOMMENDATION_EXPLANATION",
+    "answer": "### YOUR PROFILE & GOAL\n• **Occupation:** General Citizen\n• **Goal:** Employment & Skill Development\n\n### 📋 Statutory Eligibility Verification (Missing Information Required)\nTo confirm your exact legal eligibility without guessing, please clarify the following required details:\n• **Gender:** (Male / Female / Other)\n• **Educational Qualification:** (10th / 12th / ITI / Graduate / Diploma)\n• **Social Category:** (General / EWS / OBC / SC / ST)\n• **Area:** (Rural / Urban)\n\n### BEST MATCHING OPTIONS (Top 3 Ranked by Fit Score)\n\n### 1. Pradhan Mantri Kaushal Vikas Yojana (PMKVY)\n**Fit Score:** 94%\n**Official Source:** [National Skill Development Corporation](https://www.pmkvyofficial.org/)\n\n**Why it fits:**\n• Directly satisfies your 'employment' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Lock-in structure aligns with your 10-year planning horizon.\n\n### 2. National Career Service (NCS Portal) (NCS)\n**Fit Score:** 94%\n**Official Source:** [Ministry of Labour and Employment](https://www.ncs.gov.in/)\n\n**Why it fits:**\n• Directly satisfies your 'employment' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Lock-in structure aligns with your 10-year planning horizon.\n\n### 3. Scheme for Higher Education Youth in Apprenticeship and Skills (SHREYAS) (SHREYAS)\n**Fit Score:** 94%\n**Official Source:** [Ministry of Education](https://www.education.gov.in/)\n\n**Why it fits:**\n• Directly satisfies your 'employment' financial goal.\n• Statutory eligibility verified: National / Central scheme applicable across Indian states..\n• Lock-in structure aligns with your 10-year planning horizon.\n\n### STATUTORY NOTES\n• Recommendations are evaluated based on declared criteria. Exact statutory eligibility will be confirmed once missing verified details are provided.",
+    "sources": [
+      {
+        "scheme_id": "pmkvy_001",
+        "scheme_name": "Pradhan Mantri Kaushal Vikas Yojana",
+        "authority": "National Skill Development Corporation",
+        "source_authority": "National Skill Development Corporation",
+        "official_url": "https://www.pmkvyofficial.org/",
+        "last_verified": "2026-08-28",
+        "last_verified_date": "2026-08-28"
+      },
+      {
+        "scheme_id": "emp_ncs_001",
+        "scheme_name": "National Career Service (NCS Portal)",
+        "authority": "Ministry of Labour and Employment",
+        "source_authority": "Ministry of Labour and Employment",
+        "official_url": "https://www.ncs.gov.in/",
+        "last_verified": "2026-08-28",
+        "last_verified_date": "2026-08-28"
+      },
+      {
+        "scheme_id": "emp_shreyas_001",
+        "scheme_name": "Scheme for Higher Education Youth in Apprenticeship and Skills (SHREYAS)",
+        "authority": "Ministry of Education",
+        "source_authority": "Ministry of Education",
+        "official_url": "https://www.education.gov.in/",
+        "last_verified": "2026-08-28",
+        "last_verified_date": "2026-08-28"
+      }
+    ]
+  }
+]
