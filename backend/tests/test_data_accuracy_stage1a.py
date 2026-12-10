@@ -253,6 +253,7 @@ def test_api_lifecycle_endpoints_and_engine_guards():
 
 def test_remediation_mssc_how_to_apply_returns_closure_notice(monkeypatch):
     monkeypatch.setattr(sakhi_adapter, "client", None)
+    monkeypatch.setattr(sakhi_adapter, "get_client", lambda: None)
     res = sakhi_adapter.chat("How to apply for Mahila Samman Savings Certificate?", language="en")
     lower = res.answer.lower()
     assert res.intent == "HOW_TO_APPLY"
@@ -265,6 +266,7 @@ def test_remediation_mssc_how_to_apply_returns_closure_notice(monkeypatch):
 
 def test_remediation_mssc_eligibility_returns_lifecycle_ineligible(monkeypatch):
     monkeypatch.setattr(sakhi_adapter, "client", None)
+    monkeypatch.setattr(sakhi_adapter, "get_client", lambda: None)
     res = sakhi_adapter.chat(
         "Am I eligible for Mahila Samman Savings Certificate?",
         language="en",
@@ -280,6 +282,7 @@ def test_remediation_mssc_eligibility_returns_lifecycle_ineligible(monkeypatch):
 
 def test_remediation_ap_and_ts_rythu_bharosa_disambiguation(monkeypatch):
     monkeypatch.setattr(sakhi_adapter, "client", None)
+    monkeypatch.setattr(sakhi_adapter, "get_client", lambda: None)
     ap_ids = sakhi_adapter._extract_scheme_names("Tell me about YSR Rythu Bharosa")
     assert "agri_ap_rythu_bharosa_001" in ap_ids
     assert "agri_ts_rythu_bharosa_001" not in ap_ids
@@ -298,6 +301,7 @@ def test_remediation_ap_and_ts_rythu_bharosa_disambiguation(monkeypatch):
 
 def test_remediation_pmvvy_bsky_and_rythu_bandhu_discoverable(monkeypatch):
     monkeypatch.setattr(sakhi_adapter, "client", None)
+    monkeypatch.setattr(sakhi_adapter, "get_client", lambda: None)
 
     assert "pmvvy_001" in sakhi_adapter._extract_scheme_names("Tell me about PMVVY")
     pmvvy_res = sakhi_adapter.chat("Tell me about PMVVY", language="en")
@@ -321,6 +325,7 @@ def test_remediation_pmvvy_bsky_and_rythu_bandhu_discoverable(monkeypatch):
 
 def test_remediation_naya_savera_discovered_as_discontinued(monkeypatch):
     monkeypatch.setattr(sakhi_adapter, "client", None)
+    monkeypatch.setattr(sakhi_adapter, "get_client", lambda: None)
     res = sakhi_adapter.chat("Tell me about Naya Savera", language="en")
     lower = res.answer.lower()
     assert res.intent == "free_benefits_info"

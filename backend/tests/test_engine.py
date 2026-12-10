@@ -167,8 +167,10 @@ def test_search_master_catalog():
 # =========================================================================
 # TEST 10: Sakhi Grounded Explanation & Out-of-Scope Guardrail
 # =========================================================================
-def test_sakhi_guardrail_and_grounded_explanation():
-    sakhi = GeminiSakhiAdapter()
+def test_sakhi_guardrail_and_grounded_explanation(monkeypatch):
+    monkeypatch.setattr(GeminiSakhiAdapter, "_init_client", lambda self: None)
+    monkeypatch.setattr(GeminiSakhiAdapter, "get_client", lambda self: None)
+    sakhi = GeminiSakhiAdapter(api_key=None)
 
     # Out of scope stock query
     stock_resp = sakhi.generate_grounded_response("Which stock or cryptocurrency should I buy?")
