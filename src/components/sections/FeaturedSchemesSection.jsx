@@ -458,7 +458,7 @@ export const FeaturedSchemesSection = ({ schemes = [], onSelectScheme, initialLi
                 const isInsurance = scheme.isInsurance || scheme.isDemoData || (scheme.category || '').toLowerCase().includes('protection');
                 const officialUrl = scheme.officialUrl || scheme.official_url || scheme.officialSourceUrl;
                 const authority = scheme.authority || scheme.officialAuthority || 'Government of India';
-                const lastVerified = scheme.lastVerifiedDate || scheme.last_verified_date || '2026-08-28';
+                const lastVerified = scheme.lastVerifiedDate || scheme.last_verified_date || (scheme.verification_status === 'review_required' ? 'Review Pending' : 'Not recorded');
                 const cardDesc = locScheme.displayDescription || scheme.descriptionSimple || scheme.short_description || scheme.full_description || scheme.benefitsOverview;
 
                 const rawInterest = scheme.currentInterestRate || scheme.financial?.interest_rate || scheme.benefits?.amount || scheme.benefits?.pension_amount || scheme.returnType || scheme.financial?.return_type || 'Statutory Benefit';
@@ -546,7 +546,9 @@ export const FeaturedSchemesSection = ({ schemes = [], onSelectScheme, initialLi
                           </div>
                           <div className="text-right">
                             <span className="text-[9px] font-bold text-[#66736C] uppercase block">{t('featuredSchemes.verifiedDate', 'Verified Date')}</span>
-                            <span className="font-semibold text-[11px] text-[#176B50]">{lastVerified}</span>
+                            <span className={`font-semibold text-[11px] ${scheme.verification_status === 'review_required' ? 'text-amber-700' : 'text-[#176B50]'}`}>
+                              {lastVerified}
+                            </span>
                           </div>
                         </div>
                       </div>

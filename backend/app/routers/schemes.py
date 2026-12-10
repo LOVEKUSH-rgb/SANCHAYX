@@ -31,6 +31,8 @@ def get_all_schemes(
     goal: Optional[str] = Query(None, description="Filter by goal"),
     state: Optional[str] = Query(None, description="Filter by state"),
     verified: Optional[bool] = Query(None, description="Filter by verification status"),
+    active_only: bool = Query(True, description="Filter for currently active applicable schemes"),
+    include_legacy: bool = Query(False, description="Include historical closed/superseded schemes with lifecycle notices"),
     page: int = Query(1, ge=1),
     limit: int = Query(300, ge=1, le=1000)
 ):
@@ -40,7 +42,8 @@ def get_all_schemes(
         goal=goal,
         state=state,
         verified=verified,
-        active_only=True,
+        active_only=active_only,
+        include_legacy=include_legacy,
         page=page,
         page_size=limit
     )
@@ -70,7 +73,10 @@ def get_all_schemes(
         else:
             official_url_val = raw_url
 
-        last_verified_val = s.get("last_verified_date") or ver.get("last_verified") or "2026-08-29"
+        last_verified_val = s.get("last_verified_date") or ver.get("last_verified")
+        status_obj = s.get("status", {}) if isinstance(s.get("status"), dict) else {}
+        ver_status_raw = str(s.get("verification_status") or ver.get("status") or "verified").lower()
+        is_verified_bool = ver_status_raw == "verified"
         image_val = s.get("image")
 
         interest_display = fin.get("interest_rate") or ben.get("amount") or ben.get("interest_rate") or (f"₹{ben.get('monthly_pension_after_60'):,}/mo Pension" if ben.get("monthly_pension_after_60") else None) or "Statutory Defined Benefit"
@@ -96,12 +102,22 @@ def get_all_schemes(
             "authority": authority_val,
             "ministry": ownership.get("ministry") or authority_val,
             "department": ownership.get("department"),
+            "state": ownership.get("state"),
+            "level": ownership.get("level"),
             "official_url": official_url_val,
             "officialSourceUrl": official_url_val,
-            "verified": s.get("verified", True),
-            "verification_status": str(s.get("verification_status") or ver.get("status") or "verified").lower(),
+            "verified": is_verified_bool,
+            "verification_status": ver_status_raw,
+            "verification_note": ver.get("verification_note"),
             "last_verified_date": last_verified_val,
             "lastVerifiedDate": last_verified_val,
+            "active": status_obj.get("active", True),
+            "legacy": status_obj.get("legacy", False),
+            "recommendation_enabled": status_obj.get("recommendation_enabled", True),
+            "lifecycle_status": status_obj.get("lifecycle_status", "legacy" if status_obj.get("legacy") else "active"),
+            "superseded_by": status_obj.get("superseded_by"),
+            "closed_date": status_obj.get("closed_date"),
+            "transition_note": status_obj.get("transition_note"),
             "image": image_val,
             "benefits": {
                 "type": ben.get("type", "Statutory Benefit"),
@@ -143,13 +159,21 @@ def get_categories():
 
     for cat in MASTER_CATEGORIES:
         if cat["id"] == "ALL":
-            count = col.count_documents({"$or": [{"status.active": True}, {"active": True}]})
+            count = col.count_documents({
+                "$and": [
+                    {"$or": [{"status.active": True}, {"active": True}]},
+                    {"status.legacy": {"$ne": True}}
+                ]
+            })
         else:
             matching_cats = CATEGORY_ALIASES.get(cat["id"], [cat["id"]])
             cat_clauses = [{"category": {"$regex": f"^{re.escape(c)}$", "$options": "i"}} for c in matching_cats]
             count = col.count_documents({
-                "$or": [{"status.active": True}, {"active": True}],
-                "$and": [{"$or": cat_clauses}]
+                "$and": [
+                    {"$or": [{"status.active": True}, {"active": True}]},
+                    {"status.legacy": {"$ne": True}},
+                    {"$or": cat_clauses}
+                ]
             })
         categories_with_counts.append({
             **cat,
@@ -162,51 +186,77 @@ def get_categories():
 @router.get("/count")
 def get_schemes_count():
     """
-    Returns actual dynamic number of records in the database.
+    Returns separated catalog metrics: total, active applicable, historical/legacy,
+    recommendation-eligible, verified, and review-required counts.
     """
     col = get_schemes_collection()
-    total = col.count_documents({})
-    active = col.count_documents({"$or": [{"status.active": True}, {"active": True}]})
-    verified = col.count_documents({
-        "$or": [{"verification.status": "VERIFIED"}, {"verified": True}, {"verification_status": "verified"}]
-    })
+    all_docs = list(col.find({}))
+    total = len(all_docs)
+    active = sum(1 for d in all_docs if (d.get("status", {}).get("active", d.get("active", True)) and not d.get("status", {}).get("legacy", False)))
+    legacy = sum(1 for d in all_docs if d.get("status", {}).get("legacy", False))
+    verified = sum(1 for d in all_docs if str((d.get("verification") or {}).get("status") or d.get("verification_status") or "").upper() == "VERIFIED")
+    review_required = sum(1 for d in all_docs if str((d.get("verification") or {}).get("status") or d.get("verification_status") or "").upper() == "REVIEW_REQUIRED")
+    rec_eligible = sum(
+        1 for d in all_docs
+        if (d.get("status", {}).get("active", d.get("active", True))
+            and not d.get("status", {}).get("legacy", False)
+            and d.get("status", {}).get("recommendation_enabled", True)
+            and str((d.get("verification") or {}).get("status") or d.get("verification_status") or "").upper() == "VERIFIED")
+    )
     return {
-        "count": total,
+        "count": active,
         "total": total,
         "total_schemes": total,
         "active": active,
         "active_schemes": active,
+        "legacy_schemes": legacy,
+        "recommendation_eligible_schemes": rec_eligible,
         "verified": verified,
-        "verified_schemes": verified
+        "verified_schemes": verified,
+        "review_required_schemes": review_required,
     }
 
 
 @router.get("/stats")
 def get_schemes_stats():
     """
-    Returns master database catalog statistics with dynamic counts.
+    Returns master database catalog statistics with dynamic lifecycle breakdown.
     """
     col = get_schemes_collection()
-    total = col.count_documents({})
-    active = col.count_documents({"$or": [{"status.active": True}, {"active": True}]})
-    verified = col.count_documents({
-        "$or": [{"verification.status": "VERIFIED"}, {"verified": True}, {"verification_status": "verified"}]
-    })
+    all_docs = list(col.find({}))
+    total = len(all_docs)
+    active = sum(1 for d in all_docs if (d.get("status", {}).get("active", d.get("active", True)) and not d.get("status", {}).get("legacy", False)))
+    legacy = sum(1 for d in all_docs if d.get("status", {}).get("legacy", False))
+    verified = sum(1 for d in all_docs if str((d.get("verification") or {}).get("status") or d.get("verification_status") or "").upper() == "VERIFIED")
+    review_required = sum(1 for d in all_docs if str((d.get("verification") or {}).get("status") or d.get("verification_status") or "").upper() == "REVIEW_REQUIRED")
+    rec_eligible = sum(
+        1 for d in all_docs
+        if (d.get("status", {}).get("active", d.get("active", True))
+            and not d.get("status", {}).get("legacy", False)
+            and d.get("status", {}).get("recommendation_enabled", True)
+            and str((d.get("verification") or {}).get("status") or d.get("verification_status") or "").upper() == "VERIFIED")
+    )
     try:
         categories = col.distinct("category")
     except Exception:
         categories = [c["id"] for c in MASTER_CATEGORIES if c["id"] != "ALL"]
 
+    dates = [str((d.get("verification") or {}).get("last_verified") or "") for d in all_docs if (d.get("verification") or {}).get("last_verified")]
+    latest_audit = max(dates) if dates else None
+
     return {
         "total_schemes": total,
         "active_schemes": active,
         "total_active_schemes": active,
+        "legacy_schemes": legacy,
+        "recommendation_eligible_schemes": rec_eligible,
         "verified_schemes": verified,
         "total_verified_schemes": verified,
+        "review_required_schemes": review_required,
         "categories_count": len(categories),
         "categories": categories,
         "master_categories": MASTER_CATEGORIES,
-        "last_updated": "2026-08-29"
+        "last_updated": latest_audit
     }
 
 
@@ -230,7 +280,10 @@ def get_scheme_by_id(scheme_id: str):
     desc = s.get("description") or ben.get("summary") or s.get("short_description") or f"Government of India verified {s.get('category')} scheme."
     authority_val = s.get("authority") or ver.get("source_authority") or ownership.get("ministry") or "Government of India"
     official_url_val = s.get("official_url") or ver.get("official_url") or "https://india.gov.in"
-    last_verified_val = s.get("last_verified_date") or ver.get("last_verified") or "2026-08-29"
+    last_verified_val = s.get("last_verified_date") or ver.get("last_verified")
+    status_obj = s.get("status", {}) if isinstance(s.get("status"), dict) else {}
+    ver_status_raw = str(s.get("verification_status") or ver.get("status") or "verified").lower()
+    is_verified_bool = ver_status_raw == "verified"
     image_val = s.get("image")
 
     interest_display = fin.get("interest_rate") or ben.get("amount") or ben.get("interest_rate") or (f"₹{ben.get('monthly_pension_after_60'):,}/mo Pension" if ben.get("monthly_pension_after_60") else None) or "Statutory Defined Benefit"
@@ -257,12 +310,21 @@ def get_scheme_by_id(scheme_id: str):
         "ministry": ownership.get("ministry") or authority_val,
         "department": ownership.get("department"),
         "state": ownership.get("state"),
+        "level": ownership.get("level"),
         "official_url": official_url_val,
         "officialSourceUrl": official_url_val,
-        "verified": s.get("verified", True),
-        "verification_status": str(s.get("verification_status") or ver.get("status") or "verified").lower(),
+        "verified": is_verified_bool,
+        "verification_status": ver_status_raw,
+        "verification_note": ver.get("verification_note"),
         "last_verified_date": last_verified_val,
         "lastVerifiedDate": last_verified_val,
+        "active": status_obj.get("active", True),
+        "legacy": status_obj.get("legacy", False),
+        "recommendation_enabled": status_obj.get("recommendation_enabled", True),
+        "lifecycle_status": status_obj.get("lifecycle_status", "legacy" if status_obj.get("legacy") else "active"),
+        "superseded_by": status_obj.get("superseded_by"),
+        "closed_date": status_obj.get("closed_date"),
+        "transition_note": status_obj.get("transition_note"),
         "image": image_val,
         "benefits": {
             "type": ben.get("type", "Statutory Benefit"),

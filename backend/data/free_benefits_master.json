@@ -11,8 +11,15 @@
     "eligibility_text": "Eligible NFSA ration-card holders under AAY or PHH.",
     "structured_eligibility": {
       "requires_ration_card": true,
-      "allowed_card_types": ["AAY", "PHH", "NFSA", "BPL"],
-      "allowed_states": ["All India"]
+      "allowed_card_types": [
+        "AAY",
+        "PHH",
+        "NFSA",
+        "BPL"
+      ],
+      "allowed_states": [
+        "All India"
+      ]
     },
     "application_mode": "no_separate_application",
     "application_steps": "No separate application required. Eligible beneficiaries can collect grain from nearest Fair Price Shop (FPS) using their existing NFSA/AAY/PHH ration card.",
@@ -38,9 +45,18 @@
     "structured_eligibility": {
       "min_age": 18,
       "max_age": 45,
-      "allowed_categories": ["SC", "OBC", "EWS", "DNT", "Safai Karamchari", "Waste Picker"],
+      "allowed_categories": [
+        "SC",
+        "OBC",
+        "EWS",
+        "DNT",
+        "Safai Karamchari",
+        "Waste Picker"
+      ],
       "max_annual_income": 300000,
-      "allowed_states": ["All India"]
+      "allowed_states": [
+        "All India"
+      ]
     },
     "application_mode": "online",
     "application_steps": "Register online via Skill India Digital portal or PM-DAKSH mobile app with Aadhaar and caste/income certificate, select target training course, and enroll in nearest accredited training center.",
@@ -69,8 +85,13 @@
       "min_age": 18,
       "max_age": 45,
       "requires_transgender_certificate": true,
-      "allowed_genders": ["Transgender", "Other"],
-      "allowed_states": ["All India"]
+      "allowed_genders": [
+        "Transgender",
+        "Other"
+      ],
+      "allowed_states": [
+        "All India"
+      ]
     },
     "application_mode": "online_portal",
     "application_steps": "1. Visit the National Portal for Transgender Persons.\n2. Obtain/provide Transgender Certificate / Identity Card issued under the Transgender Persons Act.\n3. Apply for SMILE Skill Development & Training component online.",
@@ -95,10 +116,15 @@
     "benefit": "10 kg free rice through fair-price shops during natural calamities and two important festive occasions each year.",
     "eligibility_text": "Indian citizen; native/continuous Puducherry resident for at least 5 years; BPL; fishermen excluded.",
     "structured_eligibility": {
-      "allowed_states": ["Puducherry"],
+      "allowed_states": [
+        "Puducherry"
+      ],
       "min_residency_years": 5,
       "requires_bpl": true,
-      "excluded_occupations": ["Fisherman", "Fisheries"]
+      "excluded_occupations": [
+        "Fisherman",
+        "Fisheries"
+      ]
     },
     "application_mode": "offline_no_separate_application",
     "application_steps": "Benefit is disbursed automatically through Fair Price Shops (FPS) to registered Puducherry BPL ration cardholders.",
@@ -115,7 +141,7 @@
   {
     "benefit_id": "DELHI-DHTESS",
     "name": "Delhi Higher & Technical Education Support Scheme",
-    "level": "state",
+    "level": "ut",
     "state": "Delhi",
     "category": "education",
     "benefit_type": "tuition_fee_assistance",
@@ -123,7 +149,10 @@
     "benefit": "Tuition-fee assistance/reimbursement for eligible undergraduate students in Delhi institutions.",
     "eligibility_text": "Meritorious students from economically weaker sections meeting detailed scheme conditions.",
     "structured_eligibility": {
-      "allowed_states": ["Delhi", "NCT of Delhi"],
+      "allowed_states": [
+        "Delhi",
+        "NCT of Delhi"
+      ],
       "student_only": true,
       "max_annual_income": 250000,
       "requires_merit": true
@@ -139,7 +168,7 @@
     "application_url": null,
     "official_source": "https://www.myscheme.gov.in/schemes/dhtess",
     "last_date": null,
-    "last_verified": "2026-09-10"
+    "last_verified": "2026-12-10"
   },
   {
     "benefit_id": "HARYANA-HSMIS",
@@ -152,7 +181,9 @@
     "benefit": "₹5,000/year first position, ₹3,000 second, ₹2,000 third in applicable university examinations.",
     "eligibility_text": "Meritorious students in government colleges meeting scheme conditions.",
     "structured_eligibility": {
-      "allowed_states": ["Haryana"],
+      "allowed_states": [
+        "Haryana"
+      ],
       "student_only": true,
       "requires_merit_rank": true
     },
@@ -179,8 +210,19 @@
     "benefit": "Tuition fees, examination fees and maintenance allowance under applicable conditions.",
     "eligibility_text": "VJNT students resident in Maharashtra meeting course and other conditions.",
     "structured_eligibility": {
-      "allowed_states": ["Maharashtra"],
-      "allowed_categories": ["VJNT", "NT", "DT-VJ", "VJ", "NT-A", "NT-B", "NT-C", "NT-D"],
+      "allowed_states": [
+        "Maharashtra"
+      ],
+      "allowed_categories": [
+        "VJNT",
+        "NT",
+        "DT-VJ",
+        "VJ",
+        "NT-A",
+        "NT-B",
+        "NT-C",
+        "NT-D"
+      ],
       "student_only": true,
       "max_annual_income": 150000
     },
@@ -208,8 +250,13 @@
     "benefit": "Annual scholarship for eligible SEBC boys and girls in Standards 1–10.",
     "eligibility_text": "SEBC students meeting applicable scheme conditions.",
     "structured_eligibility": {
-      "allowed_states": ["Gujarat"],
-      "allowed_categories": ["SEBC", "OBC"],
+      "allowed_states": [
+        "Gujarat"
+      ],
+      "allowed_categories": [
+        "SEBC",
+        "OBC"
+      ],
       "student_only": true,
       "school_standard_max": 10,
       "max_annual_income": 600000
@@ -238,8 +285,13 @@
     "benefit": "Financial assistance for eligible diploma/degree/postgraduate engineering or forestry students.",
     "eligibility_text": "Nagaland resident, ST, parental annual income up to ₹6 lakh, eligible course/institution.",
     "structured_eligibility": {
-      "allowed_states": ["Nagaland"],
-      "allowed_categories": ["ST", "Scheduled Tribe"],
+      "allowed_states": [
+        "Nagaland"
+      ],
+      "allowed_categories": [
+        "ST",
+        "Scheduled Tribe"
+      ],
       "student_only": true,
       "max_annual_income": 600000,
       "technical_courses_only": true
@@ -268,8 +320,13 @@
     "benefit": "Free coaching for economically disadvantaged SC and OBC candidates for competitive examinations and employment opportunities.",
     "eligibility_text": "Economically disadvantaged SC/OBC candidates meeting detailed scheme conditions.",
     "structured_eligibility": {
-      "allowed_states": ["All India"],
-      "allowed_categories": ["SC", "OBC"],
+      "allowed_states": [
+        "All India"
+      ],
+      "allowed_categories": [
+        "SC",
+        "OBC"
+      ],
       "max_annual_income": 800000
     },
     "application_mode": "as_per_official_scheme",
@@ -298,7 +355,9 @@
     "structured_eligibility": {
       "requires_disability": true,
       "student_only": true,
-      "allowed_states": ["All India"]
+      "allowed_states": [
+        "All India"
+      ]
     },
     "application_mode": "as_per_official_portal",
     "application_steps": "Apply through the National Scholarship Portal (NSP) under Department of Empowerment of Persons with Disabilities with valid UDID card or disability certificate.",
@@ -325,7 +384,9 @@
     "eligibility_text": "Target groups and course-specific conditions apply.",
     "structured_eligibility": {
       "min_age": 14,
-      "allowed_states": ["All India"]
+      "allowed_states": [
+        "All India"
+      ]
     },
     "application_mode": "as_per_official_training_provider",
     "application_steps": "Enroll directly through registered Vocational Training Providers (VTPs) or state skill development nodal centers.",
@@ -346,13 +407,23 @@
     "state": "All India",
     "category": "education",
     "benefit_type": "free_coaching",
-    "status": "active_listed",
+    "status": "discontinued",
     "benefit": "Free coaching support for eligible minority-community candidates for competitive examinations and admission to reputed institutions.",
     "eligibility_text": "Eligible candidates from notified minority communities meeting scheme conditions.",
     "structured_eligibility": {
-      "allowed_categories": ["Minority", "Muslim", "Christian", "Sikh", "Buddhist", "Jain", "Parsi"],
+      "allowed_categories": [
+        "Minority",
+        "Muslim",
+        "Christian",
+        "Sikh",
+        "Buddhist",
+        "Jain",
+        "Parsi"
+      ],
       "max_annual_income": 600000,
-      "allowed_states": ["All India"]
+      "allowed_states": [
+        "All India"
+      ]
     },
     "application_mode": "online_or_selected_institutions",
     "application_steps": "Apply online through the Ministry of Minority Affairs portal or through empaneled coaching institutes during announced batches.",
@@ -365,12 +436,15 @@
     "application_url": null,
     "official_source": "https://services.india.gov.in/service/detail/coaching-and-allied-scheme-by-naya-savera",
     "last_date": null,
-    "last_verified": "2026-09-10"
+    "last_verified": "2026-12-10",
+    "closed_date": "FY 2022-23",
+    "recommendation_enabled": false,
+    "lifecycle_warning": "Officially discontinued starting FY 2022-23 by the Ministry of Minority Affairs (confirmed via PIB Parliamentary replies). Preserved for historical reference only."
   },
   {
     "benefit_id": "DELHI-JBMPVY",
     "name": "Jai Bhim Mukhyamantri Pratibha Vikas Yojana",
-    "level": "state",
+    "level": "ut",
     "state": "Delhi",
     "category": "education",
     "benefit_type": "free_coaching",
@@ -378,8 +452,13 @@
     "benefit": "Free coaching for eligible SC students for specified competitive examinations.",
     "eligibility_text": "SC students residing in Delhi who passed 10th/12th from Delhi schools or are studying class XII, family income up to ₹6 lakh/year, plus prescribed marks conditions.",
     "structured_eligibility": {
-      "allowed_states": ["Delhi", "NCT of Delhi"],
-      "allowed_categories": ["SC"],
+      "allowed_states": [
+        "Delhi",
+        "NCT of Delhi"
+      ],
+      "allowed_categories": [
+        "SC"
+      ],
       "student_only": true,
       "max_annual_income": 600000
     },
@@ -394,7 +473,7 @@
     "application_url": null,
     "official_source": "https://www.myscheme.gov.in/schemes/jbmpvy",
     "last_date": null,
-    "last_verified": "2026-09-10"
+    "last_verified": "2026-12-10"
   },
   {
     "benefit_id": "RAJASTHAN-FREE-HOSTEL",
@@ -407,8 +486,16 @@
     "benefit": "Free hostel facilities including accommodation, meals, clothing, study materials, sports, training and special coaching for eligible students.",
     "eligibility_text": "SC/ST/OBC/Special Backward Class/EBC students in Classes 6-12 meeting applicable Rajasthan conditions.",
     "structured_eligibility": {
-      "allowed_states": ["Rajasthan"],
-      "allowed_categories": ["SC", "ST", "OBC", "SBC", "EBC"],
+      "allowed_states": [
+        "Rajasthan"
+      ],
+      "allowed_categories": [
+        "SC",
+        "ST",
+        "OBC",
+        "SBC",
+        "EBC"
+      ],
       "student_only": true,
       "school_standard_min": 6,
       "school_standard_max": 12
@@ -437,8 +524,12 @@
     "benefit": "Financial aid covering non-refundable academic fees and maintenance allowance for eligible SC students.",
     "eligibility_text": "SC students pursuing post-matric education and meeting Rajasthan scheme conditions.",
     "structured_eligibility": {
-      "allowed_states": ["Rajasthan"],
-      "allowed_categories": ["SC"],
+      "allowed_states": [
+        "Rajasthan"
+      ],
+      "allowed_categories": [
+        "SC"
+      ],
       "student_only": true,
       "max_annual_income": 250000
     },
@@ -466,8 +557,14 @@
     "benefit": "Financial aid covering non-refundable fees and maintenance allowance for eligible EBC students pursuing higher education.",
     "eligibility_text": "EBC students of Rajasthan meeting the scheme's eligibility conditions.",
     "structured_eligibility": {
-      "allowed_states": ["Rajasthan"],
-      "allowed_categories": ["EBC", "Economically Backward Class", "General-EBC"],
+      "allowed_states": [
+        "Rajasthan"
+      ],
+      "allowed_categories": [
+        "EBC",
+        "Economically Backward Class",
+        "General-EBC"
+      ],
       "student_only": true,
       "max_annual_income": 100000
     },
@@ -495,9 +592,16 @@
     "benefit": "Cashless treatment for covered hospitalization and healthcare services according to PM-JAY package rules up to ₹5 lakh per family per year.",
     "eligibility_text": "Eligible economically vulnerable families identified under PM-JAY beneficiary criteria (SECC 2011 / Ayushman Card holders; NFSA ration cards in participating states).",
     "structured_eligibility": {
-      "allowed_states": ["All India"],
+      "allowed_states": [
+        "All India"
+      ],
       "requires_ration_card": true,
-      "allowed_card_types": ["AAY", "PHH", "BPL", "NFSA"]
+      "allowed_card_types": [
+        "AAY",
+        "PHH",
+        "BPL",
+        "NFSA"
+      ]
     },
     "application_mode": "online_and_csc_empanelled_hospitals",
     "application_steps": "Check eligibility at beneficiary.nha.gov.in or nearest PM-JAY Ayushman Mitra / CSC kiosk with Aadhaar and Ration Card to generate Ayushman Card for cashless hospitalization.",
@@ -523,7 +627,9 @@
     "eligibility_text": "Aspiring entrepreneurs, existing entrepreneurs, youth and individuals aged 18 years and above seeking entrepreneurship/skill development.",
     "structured_eligibility": {
       "min_age": 18,
-      "allowed_states": ["All India"]
+      "allowed_states": [
+        "All India"
+      ]
     },
     "application_mode": "through_msme_dfo_training_centres",
     "application_steps": "Apply through MSME Development and Facilitation Offices (MSME-DFO) or official Ministry of MSME training notices for scheduled ESDP batches.",
@@ -550,7 +656,9 @@
     "structured_eligibility": {
       "min_age": 15,
       "max_age": 45,
-      "allowed_states": ["All India"]
+      "allowed_states": [
+        "All India"
+      ]
     },
     "application_mode": "online",
     "application_steps": "Register on the Skill India Digital portal (skillindiadigital.gov.in), search available PMKVY training courses, and enroll at an accredited training centre.",
@@ -575,7 +683,9 @@
     "benefit": "Eligible children can receive congenital heart surgery/treatment support according to the applicable government programme rules.",
     "eligibility_text": "Children from infancy up to 18 years of age residing in Assam who are clinically diagnosed with congenital heart disease requiring surgery.",
     "structured_eligibility": {
-      "allowed_states": ["Assam"],
+      "allowed_states": [
+        "Assam"
+      ],
       "max_age": 18
     },
     "application_mode": "screening_through_district_nodal_centres",
@@ -602,7 +712,9 @@
     "benefit": "Eligible residential consumers can receive Central Government rooftop-solar subsidy according to the applicable scheme rules (up to ₹78,000 capital subsidy for up to 3 kW system).",
     "eligibility_text": "Indian citizens possessing an active residential electricity connection and suitable rooftop space. Note: This is a government subsidy programme to offset installation costs, not 100% free installation.",
     "structured_eligibility": {
-      "allowed_states": ["All India"]
+      "allowed_states": [
+        "All India"
+      ]
     },
     "application_mode": "online_portal",
     "application_steps": "Register on the National Portal (pmsuryaghar.gov.in) with your electricity consumer number, submit rooftop solar application, get DISCOM technical approval, install via registered vendor, and submit plant commissioning details for direct subsidy disbursement.",

@@ -1,6 +1,7 @@
 import re
 from typing import Dict, Any, List, Optional, Tuple
 from app.database import get_schemes_collection
+from app.services.jurisdictions import normalize_jurisdiction
 
 
 CATEGORY_ALIASES = {
@@ -46,6 +47,7 @@ def search_schemes(
     state: Optional[str] = None,
     verified: Optional[bool] = None,
     active_only: bool = True,
+    include_legacy: bool = False,
     page: int = 1,
     page_size: int = 50
 ) -> Tuple[List[Dict[str, Any]], int]:
@@ -56,9 +58,18 @@ def search_schemes(
     col = get_schemes_collection()
     and_conditions = []
 
-    if active_only:
+    if include_legacy:
+        if active_only:
+            and_conditions.append({
+                "$or": [{"status.active": True}, {"active": True}, {"status.legacy": True}]
+            })
+    else:
+        if active_only:
+            and_conditions.append({
+                "$or": [{"status.active": True}, {"active": True}]
+            })
         and_conditions.append({
-            "$or": [{"status.active": True}, {"active": True}]
+            "status.legacy": {"$ne": True}
         })
 
     if verified is not None:
@@ -91,14 +102,19 @@ def search_schemes(
 
     # State filtering
     if state and state.lower() != "all":
-        state_clean = state.strip()
-        and_conditions.append({
-            "$or": [
-                {"ownership.state": state_clean},
-                {"ownership.state": None},
-                {"ownership.level": "central"}
-            ]
-        })
+        state_clean = normalize_jurisdiction(state) or state.strip()
+        if state_clean.lower() in ("all india", "central"):
+            and_conditions.append({
+                "$or": [{"ownership.state": None}, {"ownership.level": "central"}]
+            })
+        else:
+            and_conditions.append({
+                "$or": [
+                    {"ownership.state": state_clean},
+                    {"ownership.state": None},
+                    {"ownership.level": "central"}
+                ]
+            })
 
     # Free-text Search across English, Hindi, Marathi, Bengali, Telugu, keywords, category, goals, ministry, state, benefits, occupation, eligibility
     if search and search.strip():

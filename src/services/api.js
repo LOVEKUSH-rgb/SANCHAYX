@@ -554,6 +554,9 @@ export async function getFreeBenefits(params = {}) {
     if (params.status && params.status !== 'all') {
       query.append('status', params.status);
     }
+    if (params.include_discontinued) {
+      query.append('include_discontinued', 'true');
+    }
     if (params.q && params.q.trim()) {
       query.append('q', params.q.trim());
     }
@@ -584,10 +587,11 @@ export async function getLatestFreeBenefits(limit = 4) {
     const res = await fetch(`${API_BASE_URL}/api/v1/free-benefits/latest?limit=${limit}`);
     if (!res.ok) throw new Error('Could not fetch latest free benefits');
     const data = await res.json();
-    return Array.isArray(data) && data.length > 0 ? data : FALLBACK_FREE_BENEFITS.slice(0, limit);
+    const activeFallback = FALLBACK_FREE_BENEFITS.filter(b => b.status === 'active_listed').slice(0, limit);
+    return Array.isArray(data) && data.length > 0 ? data : activeFallback;
   } catch (err) {
     console.warn('Error fetching latest free benefits, using verified fallback:', err);
-    return FALLBACK_FREE_BENEFITS.slice(0, limit);
+    return FALLBACK_FREE_BENEFITS.filter(b => b.status === 'active_listed').slice(0, limit);
   }
 }
 

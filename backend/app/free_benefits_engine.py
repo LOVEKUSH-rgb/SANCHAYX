@@ -62,6 +62,7 @@ def normalize_str(val: Optional[str]) -> str:
 
 
 def evaluate_single_free_benefit(benefit: Dict[str, Any], profile: FreeBenefitUserProfile) -> FreeBenefitEvaluationResult:
+    from app.services.jurisdictions import normalize_jurisdiction
     benefit_id = benefit.get("benefit_id", "")
     name = benefit.get("name", "")
     level = benefit.get("level", "central")
@@ -69,11 +70,34 @@ def evaluate_single_free_benefit(benefit: Dict[str, Any], profile: FreeBenefitUs
     cat = benefit.get("category", "")
     benefit_type = benefit.get("benefit_type", "")
     structured = benefit.get("structured_eligibility", {})
+    record_status = normalize_str(benefit.get("status", "active_listed"))
 
     eligibility_reasons: List[str] = []
     failed_criteria: List[str] = []
     missing_fields: List[str] = []
     missing_prompts: List[str] = []
+
+    if record_status in ("discontinued", "closed_to_new_applicants", "superseded", "inactive"):
+        warning = benefit.get("lifecycle_warning") or f"Program status is '{record_status}' and is not currently accepting new applications."
+        return FreeBenefitEvaluationResult(
+            benefit_id=benefit_id,
+            name=name,
+            level=level,
+            state=state,
+            category=cat,
+            benefit_type=benefit_type,
+            status="INELIGIBLE",
+            eligible=False,
+            eligibility_reasons=[],
+            failed_criteria=[warning],
+            missing_fields=[],
+            missing_information_prompt=None,
+            benefit_summary=benefit.get("benefit", ""),
+            application_mode=benefit.get("application_mode", ""),
+            application_url=benefit.get("application_url"),
+            official_source=benefit.get("official_source", "https://www.myscheme.gov.in"),
+            last_verified=str(benefit.get("last_verified") or "")
+        )
 
     # 1. State / Residency Match
     allowed_states = structured.get("allowed_states", ["All India"])
@@ -82,15 +106,16 @@ def evaluate_single_free_benefit(benefit: Dict[str, Any], profile: FreeBenefitUs
             missing_fields.append("state")
             missing_prompts.append(f"State of residence (this benefit is exclusive to {state})")
         else:
-            p_state_norm = normalize_str(profile.state)
+            p_canonical = normalize_jurisdiction(profile.state) or profile.state
+            p_state_norm = normalize_str(p_canonical)
             state_match = any(
-                normalize_str(s) in p_state_norm or p_state_norm in normalize_str(s)
+                normalize_str(normalize_jurisdiction(s) or s) == p_state_norm
                 for s in allowed_states
             )
             if not state_match:
                 failed_criteria.append(f"Resident state mismatch: Benefit is restricted to residents of {', '.join(allowed_states)}, but user state is '{profile.state}'.")
             else:
-                eligibility_reasons.append(f"Resident of eligible state ({profile.state}).")
+                eligibility_reasons.append(f"Resident of eligible jurisdiction ({p_canonical}).")
 
     # 1.1 Minimum Residency Years (e.g., Puducherry 5 years)
     min_residency = structured.get("min_residency_years")
@@ -270,16 +295,17 @@ def evaluate_single_free_benefit(benefit: Dict[str, Any], profile: FreeBenefitUs
         application_mode=benefit.get("application_mode", ""),
         application_url=benefit.get("application_url"),
         official_source=benefit.get("official_source", "https://www.myscheme.gov.in"),
-        last_verified=benefit.get("last_verified", "2026-09-10")
+        last_verified=str(benefit.get("last_verified") or "")
     )
 
 
 def evaluate_all_free_benefits(
     benefits_list: List[Dict[str, Any]],
-    profile: FreeBenefitUserProfile
+    profile: FreeBenefitUserProfile,
+    include_discontinued: bool = False
 ) -> List[FreeBenefitEvaluationResult]:
     """
-    Evaluates all benefits in the verified database against user profile.
+    Evaluates active (and optionally discontinued) benefits in the database against user profile.
     Returns results prioritized by:
     1. ELIGIBLE
     2. ADDITIONAL_INFORMATION_REQUIRED
@@ -287,6 +313,9 @@ def evaluate_all_free_benefits(
     """
     results: List[FreeBenefitEvaluationResult] = []
     for b in benefits_list:
+        b_status = normalize_str(b.get("status", "active_listed"))
+        if not include_discontinued and b_status != "active_listed":
+            continue
         res = evaluate_single_free_benefit(b, profile)
         results.append(res)
 

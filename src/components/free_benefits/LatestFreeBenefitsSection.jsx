@@ -10,7 +10,9 @@ import { localizeFreeBenefit } from '../../utils/contentLocalizer';
 
 export const LatestFreeBenefitsSection = () => {
   const { t, currentLang } = useLanguage();
-  const [benefits, setBenefits] = useState(FALLBACK_FREE_BENEFITS.slice(0, 10));
+  const [benefits, setBenefits] = useState(
+    FALLBACK_FREE_BENEFITS.filter(b => b.status === 'active_listed').slice(0, 10)
+  );
   const [loading, setLoading] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [selectedBenefit, setSelectedBenefit] = useState(null);
@@ -38,13 +40,10 @@ export const LatestFreeBenefitsSection = () => {
         {/* Section Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            {/* Live indicator badge */}
+            {/* Verified highlights pill */}
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E7F1EB] border border-[#D5E4DC] text-[#176B50] text-[11px] font-semibold uppercase tracking-wider shadow-2xs">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#176B50] opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#176B50]"></span>
-              </span>
-              <span>{t('ticker.liveNewsFeed', 'Live News Feed')}</span>
+              <span className="inline-flex rounded-full h-2 w-2 bg-[#176B50]"></span>
+              <span>{t('ticker.catalogHighlights', 'Catalog Highlights')}</span>
             </div>
 
             <h2 className="font-serif font-extrabold text-xl sm:text-2xl text-[#202B26] tracking-tight">

@@ -104,7 +104,7 @@ export const MyPlansPage = () => {
               description: licMatch.short_description || licMatch.main_purpose,
               authority: 'Life Insurance Corporation of India (LIC)',
               official_url: licMatch.official_lic_url || 'https://www.licindia.in/',
-              last_verified_date: licMatch.last_verified || '2026-08-30',
+              last_verified_date: licMatch.last_verified || null,
               benefits: {
                 summary: licMatch.short_description,
                 interest_rate: licMatch.death_benefit || 'Sum Assured + Bonuses'
@@ -142,7 +142,7 @@ export const MyPlansPage = () => {
               level: fbMatch.level || 'National',
               authority: 'Government of India',
               official_url: fbMatch.application_url || fbMatch.official_source || 'https://india.gov.in',
-              last_verified_date: fbMatch.last_verified || '2026-08-30',
+              last_verified_date: fbMatch.last_verified || null,
               benefits: {
                 summary: fbMatch.benefit,
                 interest_rate: '100% Free / Direct Benefit',
@@ -167,7 +167,7 @@ export const MyPlansPage = () => {
             description: t('myPlans.subtitle', 'Statutory government welfare scheme.'),
             authority: 'Government of India',
             official_url: 'https://www.myscheme.gov.in',
-            last_verified_date: '2026-08-30',
+            last_verified_date: null,
             benefits: {
               interest_rate: t('myPlans.statutoryBenefit', 'Statutory Benefit')
             },

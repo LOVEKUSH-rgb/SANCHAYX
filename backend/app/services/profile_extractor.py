@@ -30,108 +30,13 @@ class ExtractedProfile:
     provenance: Dict[str, str] = field(default_factory=dict)
 
 
-# Common Indian states and major cities mapping (English, Hindi, Bengali, Telugu, Marathi forms)
-INDIAN_STATES_MAP = {
-    # Rajasthan
-    "rajasthan": "Rajasthan", "राजस्थान": "Rajasthan", "राजस्थानी": "Rajasthan", "రాజస్థాన్": "Rajasthan", "রাজস্থান": "Rajasthan",
-    "jaipur": "Rajasthan", "जयपुर": "Rajasthan", "జైపూర్": "Rajasthan", "জয়পুর": "Rajasthan",
-    "jodhpur": "Rajasthan", "जोधपुर": "Rajasthan", "udaipur": "Rajasthan", "उदयपुर": "Rajasthan",
-    "kota": "Rajasthan", "कोटा": "Rajasthan", "bikaner": "Rajasthan", "बीकानेर": "Rajasthan", "ajmer": "Rajasthan", "अजमेर": "Rajasthan",
+from app.services.jurisdictions import (
+    build_keyword_state_map,
+    normalize_jurisdiction,
+)
 
-    # Maharashtra
-    "maharashtra": "Maharashtra", "महाराष्ट्र": "Maharashtra", "महाराष्ट्रीयन": "Maharashtra", "మహారాష్ట్ర": "Maharashtra", "মহারাষ্ট্র": "Maharashtra",
-    "mumbai": "Maharashtra", "मुंबई": "Maharashtra", "बॉम्बे": "Maharashtra", "बंबई": "Maharashtra", "ముంబై": "Maharashtra", "মুম্বই": "Maharashtra",
-    "pune": "Maharashtra", "पुणे": "Maharashtra", "nagpur": "Maharashtra", "नागपुर": "Maharashtra",
-    "nashik": "Maharashtra", "नासिक": "Maharashtra", "thane": "Maharashtra", "ठाणे": "Maharashtra",
-    "aurangabad": "Maharashtra", "औरंगाबाद": "Maharashtra", "chhatrapati sambhajinagar": "Maharashtra",
-
-    # Delhi / NCR
-    "delhi": "Delhi", "दिल्ली": "Delhi", "नई दिल्ली": "Delhi", "new delhi": "Delhi", "দিল্লি": "Delhi", "ఢిల్లీ": "Delhi",
-
-    # Uttar Pradesh
-    "uttar pradesh": "Uttar Pradesh", "उत्तर प्रदेश": "Uttar Pradesh", "यूपी": "Uttar Pradesh", "up": "Uttar Pradesh", "ఉత్తరప్రదేశ్": "Uttar Pradesh", "উত্তরপ্রদেশ": "Uttar Pradesh",
-    "lucknow": "Uttar Pradesh", "लखनऊ": "Uttar Pradesh", "kanpur": "Uttar Pradesh", "कानपुर": "Uttar Pradesh",
-    "varanasi": "Uttar Pradesh", "वाराणसी": "Uttar Pradesh", "kashi": "Uttar Pradesh", "काशी": "Uttar Pradesh", "banaras": "Uttar Pradesh", "बनारस": "Uttar Pradesh",
-    "prayagraj": "Uttar Pradesh", "प्रयागराज": "Uttar Pradesh", "allahabad": "Uttar Pradesh", "इलाहाबाद": "Uttar Pradesh",
-    "noida": "Uttar Pradesh", "नोएडा": "Uttar Pradesh", "greater noida": "Uttar Pradesh", "ghaziabad": "Uttar Pradesh", "गाजियाबाद": "Uttar Pradesh",
-    "agra": "Uttar Pradesh", "आगरा": "Uttar Pradesh", "meerut": "Uttar Pradesh", "मेरठ": "Uttar Pradesh",
-
-    # Bihar
-    "bihar": "Bihar", "बिहार": "Bihar", "बिहारी": "Bihar", "బీహార్": "Bihar", "বিহার": "Bihar",
-    "patna": "Bihar", "पटना": "Bihar", "gaya": "Bihar", "गया": "Bihar", "muzaffarpur": "Bihar", "मुजफ्फरपुर": "Bihar", "bhagalpur": "Bihar", "भागलपुर": "Bihar",
-
-    # Madhya Pradesh
-    "madhya pradesh": "Madhya Pradesh", "मध्य प्रदेश": "Madhya Pradesh", "एमपी": "Madhya Pradesh", "mp": "Madhya Pradesh", "మధ్యప్రదేశ్": "Madhya Pradesh", "মধ্যপ্রদেশ": "Madhya Pradesh",
-    "bhopal": "Madhya Pradesh", "भोपाल": "Madhya Pradesh", "indore": "Madhya Pradesh", "इंदौर": "Madhya Pradesh",
-    "gwalior": "Madhya Pradesh", "ग्वालियर": "Madhya Pradesh", "jabalpur": "Madhya Pradesh", "जबलपुर": "Madhya Pradesh", "ujjain": "Madhya Pradesh", "उज्जैन": "Madhya Pradesh",
-
-    # Gujarat
-    "gujarat": "Gujarat", "गुजरात": "Gujarat", "गुजराती": "Gujarat", "గుజరాత్": "Gujarat", "গুজরাট": "Gujarat",
-    "ahmedabad": "Gujarat", "अहमदाबाद": "Gujarat", "surat": "Gujarat", "सूरत": "Gujarat",
-    "vadodara": "Gujarat", "वडोदरा": "Gujarat", "rajkot": "Gujarat", "राजकोट": "Gujarat",
-
-    # Haryana
-    "haryana": "Haryana", "हरियाणा": "Haryana", "हरियाणवी": "Haryana", "హర్యానా": "Haryana",
-    "gurgaon": "Haryana", "gurugram": "Haryana", "गुड़गांव": "Haryana", "गुरुग्राम": "Haryana", "faridabad": "Haryana", "फरीदाबाद": "Haryana",
-
-    # Punjab
-    "punjab": "Punjab", "पंजाब": "Punjab", "पंजाबी": "Punjab", "పంజాబ్": "Punjab", "পাঞ্জাব": "Punjab",
-    "chandigarh": "Punjab", "चंडीगढ़": "Punjab", "ludhiana": "Punjab", "लुधियाना": "Punjab",
-    "amritsar": "Punjab", "अमृतसर": "Punjab", "jalandhar": "Punjab", "जालंधर": "Punjab",
-
-    # Karnataka
-    "karnataka": "Karnataka", "कर्नाटक": "Karnataka", "కర్ణాటక": "Karnataka", "কর্ণাটক": "Karnataka",
-    "bangalore": "Karnataka", "bengaluru": "Karnataka", "बैंगलोर": "Karnataka", "बेंगलुरु": "Karnataka", "బెంగళూరు": "Karnataka",
-    "mysore": "Karnataka", "mysuru": "Karnataka", "मैसूर": "Karnataka", "hubli": "Karnataka", "हुबली": "Karnataka", "mangalore": "Karnataka", "मंगलौर": "Karnataka",
-
-    # Tamil Nadu
-    "tamil nadu": "Tamil Nadu", "तमिलनाडु": "Tamil Nadu", "तमिल नाडु": "Tamil Nadu", "తమిళనాడు": "Tamil Nadu", "তামিলনাড়ু": "Tamil Nadu",
-    "chennai": "Tamil Nadu", "चेन्नई": "Tamil Nadu", "मद्रास": "Tamil Nadu", "madras": "Tamil Nadu", "చెన్నై": "Tamil Nadu",
-    "coimbatore": "Tamil Nadu", "कोयंबटूर": "Tamil Nadu", "madurai": "Tamil Nadu", "मदुरै": "Tamil Nadu",
-
-    # West Bengal
-    "west bengal": "West Bengal", "पश्चिम बंगाल": "West Bengal", "পশ্চিমবঙ্গ": "West Bengal", "बंगाल": "West Bengal", "పశ్చిమ బెంగాల్": "West Bengal",
-    "kolkata": "West Bengal", "कोलकाता": "West Bengal", "কলকাতা": "West Bengal", "calcutta": "West Bengal", "कलकत्ता": "West Bengal",
-    "howrah": "West Bengal", "हावड़ा": "West Bengal", "হাওড়া": "West Bengal", "siliguri": "West Bengal", "শিলিগুড়ি": "West Bengal", "durgapur": "West Bengal", "দুর্গাপুর": "West Bengal",
-
-    # Telangana
-    "telangana": "Telangana", "तेलंगाना": "Telangana", "తెలంగాణ": "Telangana", "তেলেঙ্গানা": "Telangana",
-    "hyderabad": "Telangana", "हैदराबाद": "Telangana", "హైదరాబాద్": "Telangana", "হায়দরাবাদ": "Telangana",
-    "secunderabad": "Telangana", "सिकंदराबाद": "Telangana", "warangal": "Telangana", "वारंगल": "Telangana", "వరంగల్": "Telangana",
-    "nizamabad": "Telangana", "निजामाबाद": "Telangana", "karimnagar": "Telangana", "करीमनगर": "Telangana",
-
-    # Andhra Pradesh
-    "andhra pradesh": "Andhra Pradesh", "आंध्र प्रदेश": "Andhra Pradesh", "ఆంధ్రప్రదేశ్": "Andhra Pradesh", "অন্ধ্রপ্রদেশ": "Andhra Pradesh",
-    "visakhapatnam": "Andhra Pradesh", "vizag": "Andhra Pradesh", "विशाखापट्टनम": "Andhra Pradesh", "విశాఖపట్నం": "Andhra Pradesh",
-    "vijayawada": "Andhra Pradesh", "विजयवाड़ा": "Andhra Pradesh", "విజయవాడ": "Andhra Pradesh", "guntur": "Andhra Pradesh", "గుంటూరు": "Andhra Pradesh",
-    "tirupati": "Andhra Pradesh", "तिरुपति": "Andhra Pradesh", "తిరుపతి": "Andhra Pradesh",
-
-    # Kerala
-    "kerala": "Kerala", "केरल": "Kerala", "కేరళ": "Kerala", "কেরালা": "Kerala",
-    "kochi": "Kerala", "कोच्चि": "Kerala", "thiruvananthapuram": "Kerala", "तिरुवनंतपुरम": "Kerala", "trivandrum": "Kerala",
-
-    # Assam
-    "assam": "Assam", "असम": "Assam", "অসম": "Assam", "guwahati": "Assam", "गुवाहाटी": "Assam",
-
-    # Odisha
-    "odisha": "Odisha", "ओडिशा": "Odisha", "उड़ीसा": "Odisha", "ଓଡ଼ିଶା": "Odisha",
-    "bhubaneswar": "Odisha", "भुवनेश्वर": "Odisha", "cuttack": "Odisha", "कटक": "Odisha",
-
-    # Jharkhand
-    "jharkhand": "Jharkhand", "झारखंड": "Jharkhand", "ranchi": "Jharkhand", "राँची": "Jharkhand", "रांची": "Jharkhand", "jamshedpur": "Jharkhand", "जमशेदपुर": "Jharkhand",
-
-    # Chhattisgarh
-    "chhattisgarh": "Chhattisgarh", "छत्तीसगढ़": "Chhattisgarh", "raipur": "Chhattisgarh", "रायपुर": "Chhattisgarh",
-
-    # Uttarakhand
-    "uttarakhand": "Uttarakhand", "उत्तराखंड": "Uttarakhand", "dehradun": "Uttarakhand", "देहरादून": "Uttarakhand", "haridwar": "Uttarakhand", "हरिद्वार": "Uttarakhand",
-
-    # Himachal Pradesh
-    "himachal pradesh": "Himachal Pradesh", "हिमाचल प्रदेश": "Himachal Pradesh", "हिमाचल": "Himachal Pradesh", "shimla": "Himachal Pradesh", "शिमला": "Himachal Pradesh",
-
-    # Goa
-    "goa": "Goa", "गोवा": "Goa"
-}
+# Canonical 28 States + 8 UTs + major city aliases loaded from india_jurisdictions.json
+INDIAN_STATES_MAP = build_keyword_state_map()
 
 # Negation patterns for occupations
 FARMER_NEGATION_REGEX = re.compile(
@@ -212,14 +117,23 @@ def extract_child_age_from_text(text: str) -> Optional[int]:
 
 
 def extract_state_from_text(text: str) -> Optional[str]:
-    """Extracts state residency explicitly stated by the user."""
+    """Extracts state or Union Territory residency explicitly stated by the user."""
     if not text:
         return None
     t_lower = text.lower()
-    for kw, state_name in INDIAN_STATES_MAP.items():
-        pattern = r'(?:^|\b|\s)' + re.escape(kw) + r'(?:\b|\s|$|[,\.])'
-        if re.search(pattern, t_lower) or (len(kw) >= 4 and kw in t_lower):
-            return state_name
+    for kw, state_name in sorted(INDIAN_STATES_MAP.items(), key=lambda kv: len(kv[0]), reverse=True):
+        if kw in ("up", "mp"):
+            if re.search(r'\b' + kw.upper() + r'\b', text) or re.search(r'\b(?:in|from|of|state|at)\s+' + kw + r'\b', t_lower):
+                return state_name
+            continue
+        if kw.isascii():
+            pattern = r'(?<![a-z])' + re.escape(kw) + r'(?![a-z])'
+            if re.search(pattern, t_lower):
+                return state_name
+        else:
+            pattern = r'(?:^|\b|\s)' + re.escape(kw) + r'(?:\b|\s|$|[,\.])'
+            if re.search(pattern, t_lower) or (len(kw) >= 3 and kw in t_lower):
+                return state_name
     return None
 
 
@@ -489,8 +403,8 @@ def extract_user_profile_facts(
     if profile.state is None and context_profile:
         if context_profile.get("is_authenticated") or context_profile.get("source") == "USER_EXPLICIT":
             c_state = context_profile.get("state")
-            if c_state and str(c_state).strip() and str(c_state).lower() not in ["all india / central", "central", "all"]:
-                profile.state = str(c_state).strip()
+            if c_state and str(c_state).strip() and str(c_state).lower() not in ["all india / central", "central", "all", "all india"]:
+                profile.state = normalize_jurisdiction(str(c_state).strip()) or str(c_state).strip()
                 provenance["state"] = "EXISTING_AUTH_PROFILE"
 
     # -------------------------------------------------------------

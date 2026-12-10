@@ -120,7 +120,7 @@ export const FALLBACK_FREE_BENEFITS = [
   {
     "benefit_id": "DELHI-DHTESS",
     "name": "Delhi Higher & Technical Education Support Scheme",
-    "level": "state",
+    "level": "ut",
     "state": "Delhi",
     "category": "education",
     "benefit_type": "tuition_fee_assistance",
@@ -144,7 +144,7 @@ export const FALLBACK_FREE_BENEFITS = [
     "application_url": null,
     "official_source": "https://www.myscheme.gov.in/schemes/dhtess",
     "last_date": null,
-    "last_verified": "2026-09-10"
+    "last_verified": "2026-12-10"
   },
   {
     "benefit_id": "HARYANA-HSMIS",
@@ -351,7 +351,10 @@ export const FALLBACK_FREE_BENEFITS = [
     "state": "All India",
     "category": "education",
     "benefit_type": "free_coaching",
-    "status": "active_listed",
+    "status": "discontinued",
+    "closed_date": "FY 2022-23",
+    "recommendation_enabled": false,
+    "lifecycle_warning": "Officially discontinued starting FY 2022-23 by the Ministry of Minority Affairs (confirmed via PIB Parliamentary replies). Preserved for historical reference only.",
     "benefit": "Free coaching support for eligible minority-community candidates for competitive examinations and admission to reputed institutions.",
     "eligibility_text": "Eligible candidates from notified minority communities meeting scheme conditions.",
     "structured_eligibility": {
@@ -370,12 +373,12 @@ export const FALLBACK_FREE_BENEFITS = [
     "application_url": null,
     "official_source": "https://services.india.gov.in/service/detail/coaching-and-allied-scheme-by-naya-savera",
     "last_date": null,
-    "last_verified": "2026-09-10"
+    "last_verified": "2026-12-10"
   },
   {
     "benefit_id": "DELHI-JBMPVY",
     "name": "Jai Bhim Mukhyamantri Pratibha Vikas Yojana",
-    "level": "state",
+    "level": "ut",
     "state": "Delhi",
     "category": "education",
     "benefit_type": "free_coaching",
@@ -399,7 +402,7 @@ export const FALLBACK_FREE_BENEFITS = [
     "application_url": null,
     "official_source": "https://www.myscheme.gov.in/schemes/jbmpvy",
     "last_date": null,
-    "last_verified": "2026-09-10"
+    "last_verified": "2026-12-10"
   },
   {
     "benefit_id": "RAJASTHAN-FREE-HOSTEL",
@@ -652,6 +655,8 @@ export function filterLocalFreeBenefits(params = {}) {
 
   if (params.status && params.status !== 'all') {
     list = list.filter(b => b.status === params.status);
+  } else if (!params.include_discontinued) {
+    list = list.filter(b => b.status === 'active_listed');
   }
 
   if (params.q && params.q.trim()) {

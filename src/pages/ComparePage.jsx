@@ -166,7 +166,7 @@ export const ComparePage = () => {
                 {t('compare.title', 'Scheme Comparison Matrix')}
               </h1>
               <p className="text-xs sm:text-sm text-slate-300 mt-1">
-                {t('compare.subtitle', 'Side-by-side comparison of verified statutory terms, yields, and liquidity rules across all 184 schemes.')}
+                {t('compare.subtitle', 'Side-by-side comparison of statutory terms, yields, and liquidity rules across active catalog schemes.')}
               </p>
             </div>
 

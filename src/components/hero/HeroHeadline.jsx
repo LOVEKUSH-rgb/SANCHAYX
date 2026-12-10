@@ -62,7 +62,7 @@ export const HeroHeadline = () => {
             <span className="animate-ping motion-reduce:!animate-none absolute inline-flex h-full w-full rounded-full bg-[#176B50] opacity-75"></span>
             <span className="relative inline-flex rounded-full h-2 w-2 bg-[#176B50]"></span>
           </span>
-          <span>{t('hero.freeBenefitsBadge', '22+ Free Benefits & Aid')}</span>
+          <span>{t('hero.freeBenefitsBadge', '21+ Active Free Benefits')}</span>
           <span className="text-[#176B50] font-bold group-hover:translate-y-0.5 transition-transform">↓</span>
         </a>
       </div>
@@ -136,7 +136,7 @@ export const HeroHeadline = () => {
         </Link>
         <Link to="/free-benefits" className="group block">
           <div className="font-serif font-extrabold text-2xl sm:text-[1.75rem] text-[#176B50] group-hover:text-[#125540] transition-colors leading-tight">
-            22+
+            21+
           </div>
           <div className="text-xs font-semibold text-[#66736C] group-hover:text-[#125540] transition-colors mt-0.5 whitespace-nowrap">
             {t('hero.statFreeBenefits', 'Free Benefits & Aid')} →

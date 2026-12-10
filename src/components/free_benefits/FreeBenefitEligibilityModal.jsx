@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, Sparkles, CheckCircle2, AlertTriangle, HelpCircle, ArrowRight, ExternalLink, RefreshCw, ShieldCheck } from 'lucide-react';
 import { evaluateFreeBenefitEligibility } from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
+import { INDIAN_STATES, INDIAN_UNION_TERRITORIES } from '../../data/indiaJurisdictions';
 
 export const FreeBenefitEligibilityModal = ({ benefit, isOpen, onClose, onViewDetails }) => {
   const { t } = useLanguage();
@@ -152,17 +153,17 @@ export const FreeBenefitEligibilityModal = ({ benefit, isOpen, onClose, onViewDe
                     onChange={(e) => setState(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-emerald-500/25 bg-[#060b08] font-bold text-white focus:border-emerald-400 focus:outline-hidden"
                   >
-                    <option value="Rajasthan" className="bg-[#060b08]">Rajasthan</option>
-                    <option value="Delhi" className="bg-[#060b08]">Delhi</option>
-                    <option value="Haryana" className="bg-[#060b08]">Haryana</option>
-                    <option value="Maharashtra" className="bg-[#060b08]">Maharashtra</option>
-                    <option value="Gujarat" className="bg-[#060b08]">Gujarat</option>
-                    <option value="Nagaland" className="bg-[#060b08]">Nagaland</option>
-                    <option value="Puducherry" className="bg-[#060b08]">Puducherry</option>
-                    <option value="Uttar Pradesh" className="bg-[#060b08]">Uttar Pradesh</option>
-                    <option value="Bihar" className="bg-[#060b08]">Bihar</option>
-                    <option value="Punjab" className="bg-[#060b08]">Punjab</option>
                     <option value="All India" className="bg-[#060b08]">Other / All India</option>
+                    <optgroup label="States (28)" className="bg-[#060b08]">
+                      {INDIAN_STATES.map((st) => (
+                        <option key={st.code} value={st.name} className="bg-[#060b08]">{st.name}</option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="Union Territories (8)" className="bg-[#060b08]">
+                      {INDIAN_UNION_TERRITORIES.map((ut) => (
+                        <option key={ut.code} value={ut.name} className="bg-[#060b08]">{ut.name}</option>
+                      ))}
+                    </optgroup>
                   </select>
                 </div>
 

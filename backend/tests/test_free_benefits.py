@@ -25,7 +25,16 @@ client = TestClient(app)
 def test_free_benefits_database_loading():
     col = get_free_benefits_collection()
     docs = list(col.find({}))
-    assert len(docs) == 22, f"Expected 22 unique Free Benefits records after import/merge, got {len(docs)}"
+    active_docs = [d for d in docs if d.get("status") == "active_listed"]
+    discontinued_docs = [d for d in docs if d.get("status") == "discontinued"]
+
+    # Historical catalog preserved + active/discontinued cleanly separated
+    assert len(docs) >= 22, f"Expected full catalog preserved (>= 22), got {len(docs)}"
+    assert len(active_docs) >= 21, f"Expected active_listed free benefits (>= 21), got {len(active_docs)}"
+    assert any(d["benefit_id"] == "CENTRAL-NAYA-SAVERA-FREE-COACHING" for d in discontinued_docs), (
+        "Discontinued Naya Savera must remain in historical catalog with status='discontinued'"
+    )
+    assert len(docs) == len(active_docs) + len(discontinued_docs)
     
     # Check that no duplicate benefit_id exists
     ids = [d["benefit_id"] for d in docs]
@@ -59,11 +68,31 @@ def test_free_benefits_database_loading():
 
 
 def test_free_benefits_api_endpoints():
-    # 1. List all 22
+    # 1a. Default list returns active_listed programs only (excludes discontinued Naya Savera)
     res = client.get("/api/v1/free-benefits")
     assert res.status_code == 200
     data = res.json()
-    assert len(data) == 22
+    assert len(data) == 21
+    assert all(d.get("status") == "active_listed" for d in data)
+    assert not any(d.get("benefit_id") == "CENTRAL-NAYA-SAVERA-FREE-COACHING" for d in data)
+
+    # 1b. Historical catalog remains accessible with include_discontinued=true
+    res_all = client.get("/api/v1/free-benefits?include_discontinued=true")
+    assert res_all.status_code == 200
+    all_data = res_all.json()
+    assert len(all_data) == 22
+    naya = next(d for d in all_data if d.get("benefit_id") == "CENTRAL-NAYA-SAVERA-FREE-COACHING")
+    assert naya["status"] == "discontinued"
+    assert "lifecycle_warning" in naya
+
+    # 1c. Separated catalog statistics
+    res_stats = client.get("/api/v1/free-benefits/stats")
+    assert res_stats.status_code == 200
+    stats = res_stats.json()
+    assert stats["total_catalog"] == 22
+    assert stats["active_listed"] == 21
+    assert stats["discontinued"] == 1
+    assert stats["recommendation_eligible"] == 21
 
     # 2. Filter by State (Assam)
     res_as = client.get("/api/v1/free-benefits?state=Assam")

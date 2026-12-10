@@ -33,7 +33,7 @@
     "ctaFindSchemes": "माझ्या योजना शोधा →",
     "ctaExplore": "सर्व योजना पहा",
     "activeLicBadge": "३८+ सक्रिय LIC योजना",
-    "freeBenefitsBadge": "२२+ मोफत लाभ आणि मदत",
+    "freeBenefitsBadge": "21+ सक्रिय मोफत लाभ",
     "trustedBy": "अधिकृत शासकीय विभागांकडून सत्यापित माहिती",
     "statVerifiedSchemes": "सत्यापित योजना",
     "statGazettes": "अधिकृत राजपत्रे",
@@ -50,7 +50,7 @@
     "readySubtitle": "तुमचा जीवन टप्पा, उद्दिष्ट आणि मासिक बजेट प्रविष्ट करा. संचय काही सेकंदांत तुमची वैधानिक पात्रता आणि Fit Score मोजतो."
   },
   "ticker": {
-    "liveNewsFeed": "थेट बातम्या अपडेट",
+    "liveNewsFeed": "कॅटलॉग ठळक वैशिष्ट्ये",
     "latestFreeBenefits": "नवीनतम मोफत लाभ",
     "hoverPause": "थांबवण्यासाठी कर्सर ठेवा • राजपत्र तपशीलासाठी क्लिक करा",
     "viewAllFreeBenefits": "सर्व मोफत लाभ पहा",
@@ -59,7 +59,8 @@
     "checkShort": "तपासा",
     "trustFramework": "विश्वास चौकट",
     "verifiedOfficialSources": "सत्यापित अधिकृत स्रोत",
-    "central": "केंद्रीय"
+    "central": "केंद्रीय",
+    "catalogHighlights": "कॅटलॉग ठळक वैशिष्ट्ये"
   },
   "featuredSchemes": {
     "exploreTitle": "शासकीय योजना पहा",
@@ -436,7 +437,7 @@
     "homeTitle": "मोफत लाभ आणि कल्याणकारी योजना",
     "homeSubtitle": "मोफत रेशन, ₹५ लाखांपर्यंत कॅशलेस उपचार, मोफत स्पर्धा परीक्षा कोचिंग आणि सरकारी कौशल्य विद्यावेतन.",
     "homePillarTag": "थेट शासकीय मदत:",
-    "verifiedFreeSchemes": "२२ सत्यापित मोफत योजना",
+    "verifiedFreeSchemes": "21 सक्रिय मोफत योजना",
     "freeCashlessAid": "१००% मोफत आणि कॅशलेस मदत",
     "viewAll22": "सर्व २२ मोफत लाभ पहा →",
     "searchPlaceholder": "मोफत लाभ शोधा (उदा. मोफत रेशन, आयुष्मान भारत, कौशल्य विकास, मोफत कोचिंग)...",
@@ -475,7 +476,8 @@
     "verifying": "वैधानिक नियमांचे मूल्यांकन सुरू आहे...",
     "eligibleResult": "तुम्ही पात्र आहात!",
     "ineligibleResult": "वैधानिक आवश्यकता पूर्ण झाली नाही",
-    "reviewResult": "पुनरावलोकन आवश्यक"
+    "reviewResult": "पुनरावलोकन आवश्यक",
+    "statCount": "🎁 21 सक्रिय मोफत योजना"
   },
   "auth": {
     "citizenLogin": "नागरिक लॉगिन",

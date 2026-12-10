@@ -75,6 +75,7 @@ class MasterVerificationSchema(BaseModel):
     last_verified: Optional[str] = None
     source_authority: Optional[str] = None
     official_url: Optional[str] = None
+    verification_note: Optional[str] = None
 
 
 class MasterSearchSchema(BaseModel):
@@ -87,6 +88,11 @@ class MasterStatusSchema(BaseModel):
     active: bool = True
     legacy: bool = False
     recommendation_enabled: bool = True
+    lifecycle_status: str = "active"  # "active", "closed_to_new_applicants", "superseded", "discontinued", "review_required"
+    superseded_by: Optional[str] = None
+    closed_date: Optional[str] = None
+    effective_date: Optional[str] = None
+    transition_note: Optional[str] = None
 
 
 class SchemeSchema(BaseModel):
@@ -321,6 +327,12 @@ class SchemeComparisonItem(BaseModel):
     is_insurance: bool = False
     user_eligible: Optional[bool] = None
     eligibility_reasons: List[str] = []
+    active: Optional[bool] = None
+    legacy: Optional[bool] = None
+    lifecycle_status: Optional[str] = None
+    superseded_by: Optional[str] = None
+    transition_note: Optional[str] = None
+    verification_note: Optional[str] = None
 
 
 class CompareResponse(BaseModel):
@@ -341,8 +353,8 @@ class SourceCitation(BaseModel):
     authority: str = "Government of India"
     source_authority: Optional[str] = "Government of India"
     official_url: str = "https://india.gov.in"
-    last_verified: Optional[str] = "2026-08-28"
-    last_verified_date: Optional[str] = "2026-08-28"
+    last_verified: Optional[str] = None
+    last_verified_date: Optional[str] = None
 
 
 class SakhiContext(BaseModel):

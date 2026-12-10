@@ -51,14 +51,27 @@ export const FreeBenefitDetailsModal = ({ benefit, isOpen, onClose, onCheckEligi
                   <span>{getLocalizedCommonText('active_verified', currentLang)}</span>
                 </span>
               )}
+              {benefit.status === 'discontinued' && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-red-950/90 border border-red-500/40 text-[10.5px] font-mono font-bold uppercase text-red-300">
+                  DISCONTINUED
+                </span>
+              )}
             </div>
 
             <h2 className="font-serif font-bold text-xl sm:text-2xl text-white leading-snug pt-1">
               {displayName}
             </h2>
             <p className="text-[11px] font-mono text-slate-500">
-              Benefit ID: {benefit.benefit_id} • Verified: {benefit.last_verified}
+              Benefit ID: {benefit.benefit_id}{benefit.last_verified ? ` • Verified: ${benefit.last_verified}` : ''}
             </p>
+            {benefit.status === 'discontinued' && benefit.lifecycle_warning && (
+              <div className="mt-2 p-3 rounded-xl bg-red-950/60 border border-red-500/35 text-xs text-red-200 leading-relaxed">
+                <strong className="font-mono uppercase text-[10px] text-red-300 block mb-0.5">
+                  Discontinued Scheme Notice
+                </strong>
+                <span>{benefit.lifecycle_warning}</span>
+              </div>
+            )}
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
@@ -136,36 +149,56 @@ export const FreeBenefitDetailsModal = ({ benefit, isOpen, onClose, onCheckEligi
           )}
 
           {/* Application Mode & Steps */}
-          <div className="space-y-2">
-            <h3 className="font-serif font-bold text-sm text-white flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-emerald-400" />
-              <span>{getLocalizedCommonText('application_mode_procedure', currentLang)}</span>
-            </h3>
-            <div className="p-3.5 rounded-2xl bg-[#0c1611] border border-emerald-500/20 space-y-2 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="font-mono font-bold uppercase text-slate-400">Mode:</span>
-                <span className="px-2 py-0.5 rounded-md bg-[#060b08] border border-emerald-500/20 font-bold text-white">
-                  {benefit.application_mode ? benefit.application_mode.replace(/_/g, ' ') : 'As per official department guidelines'}
+          {benefit.status === 'discontinued' ? (
+            <div className="space-y-2">
+              <h3 className="font-serif font-bold text-sm text-white flex items-center gap-2">
+                <Building2 className="w-4 h-4 text-red-400" />
+                <span>Application Status</span>
+              </h3>
+              <div className="p-3.5 rounded-2xl bg-red-950/40 border border-red-500/30 space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono font-bold uppercase text-red-300">Status: DISCONTINUED</span>
+                  <span className="font-mono font-bold text-red-300">Applications Closed</span>
+                </div>
+                <p className="text-red-200/90 leading-relaxed">
+                  {benefit.lifecycle_warning || 'This benefit scheme has been discontinued and is no longer open for new applications.'}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="space-y-2">
+                <h3 className="font-serif font-bold text-sm text-white flex items-center gap-2">
+                  <Building2 className="w-4 h-4 text-emerald-400" />
+                  <span>{getLocalizedCommonText('application_mode_procedure', currentLang)}</span>
+                </h3>
+                <div className="p-3.5 rounded-2xl bg-[#0c1611] border border-emerald-500/20 space-y-2 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-bold uppercase text-slate-400">Mode:</span>
+                    <span className="px-2 py-0.5 rounded-md bg-[#060b08] border border-emerald-500/20 font-bold text-white">
+                      {benefit.application_mode ? benefit.application_mode.replace(/_/g, ' ') : 'As per official department guidelines'}
+                    </span>
+                  </div>
+                  {benefit.application_steps && (
+                    <p className="text-slate-300 leading-relaxed whitespace-pre-line pt-1">
+                      {benefit.application_steps}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Important Deadline / Last Date */}
+              <div className="flex items-center justify-between text-xs p-3 rounded-xl bg-[#0c1611] border border-emerald-500/20">
+                <div className="flex items-center gap-2 text-slate-400">
+                  <Calendar className="w-4 h-4 text-emerald-400" />
+                  <span>Application Window / Deadline:</span>
+                </div>
+                <span className="font-mono font-bold text-emerald-400">
+                  {benefit.last_date ? benefit.last_date : 'Continuous / Active Scheme'}
                 </span>
               </div>
-              {benefit.application_steps && (
-                <p className="text-slate-300 leading-relaxed whitespace-pre-line pt-1">
-                  {benefit.application_steps}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* Important Deadline / Last Date */}
-          <div className="flex items-center justify-between text-xs p-3 rounded-xl bg-[#0c1611] border border-emerald-500/20">
-            <div className="flex items-center gap-2 text-slate-400">
-              <Calendar className="w-4 h-4 text-emerald-400" />
-              <span>Application Window / Deadline:</span>
-            </div>
-            <span className="font-mono font-bold text-emerald-400">
-              {benefit.last_date ? benefit.last_date : 'Continuous / Active Scheme'}
-            </span>
-          </div>
+            </>
+          )}
 
           {/* Official Source & Verification Notice */}
           <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-500/30 text-[11.5px] text-amber-200 flex items-start gap-2">
@@ -187,19 +220,25 @@ export const FreeBenefitDetailsModal = ({ benefit, isOpen, onClose, onCheckEligi
 
         {/* Footer Actions */}
         <div className="px-6 sm:px-8 py-4 border-t border-emerald-500/15 bg-[#060b08] flex flex-wrap items-center justify-between gap-3">
-          <button
-            onClick={() => {
-              onClose();
-              if (onCheckEligibility) onCheckEligibility(benefit);
-            }}
-            className="px-4 py-2.5 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/30 text-emerald-300 font-mono font-bold text-xs uppercase tracking-wider transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            <span>{getLocalizedCommonText('check_eligibility_title', currentLang)}</span>
-          </button>
+          {benefit.status === 'discontinued' ? (
+            <span className="px-3.5 py-2 rounded-xl bg-red-950/60 border border-red-500/35 text-red-300 font-mono font-bold text-xs uppercase tracking-wider">
+              Discontinued — Applications Closed
+            </span>
+          ) : (
+            <button
+              onClick={() => {
+                onClose();
+                if (onCheckEligibility) onCheckEligibility(benefit);
+              }}
+              className="px-4 py-2.5 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/30 text-emerald-300 font-mono font-bold text-xs uppercase tracking-wider transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+              <span>{getLocalizedCommonText('check_eligibility_title', currentLang)}</span>
+            </button>
+          )}
 
           <div className="flex items-center gap-2">
-            {hasOfficialApplyUrl ? (
+            {benefit.status !== 'discontinued' && hasOfficialApplyUrl ? (
               <a
                 href={benefit.application_url}
                 target="_blank"
@@ -209,7 +248,7 @@ export const FreeBenefitDetailsModal = ({ benefit, isOpen, onClose, onCheckEligi
                 <span>{getLocalizedCommonText('apply_on_portal', currentLang)}</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
-            ) : (
+            ) : benefit.official_source ? (
               <a
                 href={benefit.official_source}
                 target="_blank"
@@ -219,7 +258,7 @@ export const FreeBenefitDetailsModal = ({ benefit, isOpen, onClose, onCheckEligi
                 <span>{getLocalizedCommonText('official_details', currentLang)}</span>
                 <ExternalLink className="w-3.5 h-3.5 text-emerald-400" />
               </a>
-            )}
+            ) : null}
           </div>
         </div>
 
