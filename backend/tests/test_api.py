@@ -118,7 +118,8 @@ def test_compare_endpoint():
     assert data["items"][0]["scheme_id"] in ["ppf_001", "nsc_001"]
 
 
-def test_admin_endpoints_protection():
+def test_admin_endpoints_protection(monkeypatch):
+    monkeypatch.setenv("ALLOW_DEV_ADMIN_KEY", "true")
     # 1. Unauthenticated request without header must be rejected with 403
     res_no_auth = client.get("/api/admin/schemes")
     assert res_no_auth.status_code == 403

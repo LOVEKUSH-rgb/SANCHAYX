@@ -309,6 +309,7 @@ def test_ingestion_rejects_and_reports_malformed_records_without_dropping_valid_
 
 
 def test_admin_import_endpoint_handles_v2_dict_payloads(monkeypatch, tmp_path):
+    monkeypatch.setenv("ALLOW_DEV_ADMIN_KEY", "true")
     iso_col = _isolated_collection(tmp_path)
     dummy_db = _DummyDB()
     monkeypatch.setattr(scheme_ingestion, "get_schemes_collection", lambda: iso_col)

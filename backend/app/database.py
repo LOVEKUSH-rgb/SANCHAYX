@@ -1,8 +1,10 @@
 import os
 import re
+import copy
 import json
+import uuid
 from pathlib import Path
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Tuple
 from dotenv import load_dotenv
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -56,6 +58,28 @@ FALLBACK_USERS_FILE = DATA_DIR / "users_store.json"
 FALLBACK_LIC_PLANS_FILE = DATA_DIR / "lic_plans_store.json"
 FALLBACK_LIC_INFO_FILE = DATA_DIR / "lic_information_store.json"
 FALLBACK_FREE_BENEFITS_FILE = DATA_DIR / "free_benefits_store.json"
+FALLBACK_SOURCE_REGISTRY_FILE = DATA_DIR / "source_registry_store.json"
+FALLBACK_SOURCE_SNAPSHOTS_FILE = DATA_DIR / "source_snapshots_store.json"
+FALLBACK_CANDIDATE_UPDATES_FILE = DATA_DIR / "candidate_updates_store.json"
+FALLBACK_SCHEME_VERSIONS_FILE = DATA_DIR / "scheme_versions_store.json"
+FALLBACK_COLLECTOR_RUNS_FILE = DATA_DIR / "collector_runs_store.json"
+FALLBACK_AUDIT_LOGS_FILE = DATA_DIR / "audit_logs_store.json"
+FALLBACK_COLLECTOR_LOCKS_FILE = DATA_DIR / "collector_locks_store.json"
+
+_PRIMARY_KEY_ORDER: Tuple[str, ...] = (
+    "source_id",
+    "snapshot_id",
+    "candidate_id",
+    "version_id",
+    "run_id",
+    "audit_id",
+    "lock_id",
+    "user_id",
+    "benefit_id",
+    "plan_id",
+    "scheme_id",
+    "id",
+)
 
 _mongo_client = None
 _db = None
@@ -68,32 +92,44 @@ class InMemoryMongoCollection:
     and test environments where MongoDB service is optional.
     Implements standard MongoDB query operators ($regex, $in, $gte, $lte, $eq, $ne, $or, $and).
     """
-    def __init__(self, filename: Path, default_master: Optional[Path] = None):
+    def __init__(self, filename: Path, default_master: Optional[Path] = None, primary_key: Optional[str] = None):
         self.filename = filename
         self.default_master = default_master
+        self.primary_key = primary_key
         self._data: Dict[str, Dict[str, Any]] = {}
         self._load()
 
+    def _extract_doc_key(self, doc: Dict[str, Any], fallback_idx: Optional[int] = None) -> str:
+        if self.primary_key and doc.get(self.primary_key) not in (None, ""):
+            return str(doc[self.primary_key])
+        for field in _PRIMARY_KEY_ORDER:
+            val = doc.get(field)
+            if val not in (None, ""):
+                return str(val)
+        if fallback_idx is not None:
+            return str(fallback_idx)
+        return uuid.uuid4().hex
+
     def _load(self):
         docs = []
-        # Priority 1: load master file if provided and exists
-        if self.default_master and self.default_master.exists():
-            try:
-                with open(self.default_master, "r", encoding="utf-8") as f:
-                    docs = json.load(f)
-            except Exception as e:
-                print(f"Notice: Failed loading master dataset {self.default_master}: {e}")
-
-        # Priority 2: fallback to filename store
-        if not docs and self.filename.exists():
+        # Priority 1: load persistent fallback file if it already exists on disk (preserves non-destructive updates)
+        if self.filename.exists():
             try:
                 with open(self.filename, "r", encoding="utf-8") as f:
                     docs = json.load(f)
             except Exception as e:
                 print(f"Notice: Failed loading fallback dataset {self.filename}: {e}")
 
+        # Priority 2: initialize from master file only when no local store exists yet or it was empty
+        if not docs and self.default_master and self.default_master.exists():
+            try:
+                with open(self.default_master, "r", encoding="utf-8") as f:
+                    docs = json.load(f)
+            except Exception as e:
+                print(f"Notice: Failed loading master dataset {self.default_master}: {e}")
+
         if isinstance(docs, list):
-            self._data = {doc.get("user_id", doc.get("benefit_id", doc.get("plan_id", doc.get("scheme_id", doc.get("id", str(idx)))))): doc for idx, doc in enumerate(docs)}
+            self._data = {self._extract_doc_key(doc, idx): doc for idx, doc in enumerate(docs) if isinstance(doc, dict)}
         elif isinstance(docs, dict):
             self._data = docs
         else:
@@ -220,26 +256,31 @@ class InMemoryMongoCollection:
         return None
 
     def insert_one(self, doc: Dict[str, Any]):
-        key = doc.get("user_id", doc.get("benefit_id", doc.get("scheme_id", doc.get("id", str(len(self._data) + 1)))))
-        self._data[key] = doc
+        doc_copy = copy.deepcopy(doc)
+        key = self._extract_doc_key(doc_copy)
+        self._data[key] = doc_copy
         self._save()
         class Result:
             inserted_id = key
         return Result()
 
     def insert_many(self, docs: List[Dict[str, Any]]):
+        keys: List[str] = []
         for doc in docs:
-            key = doc.get("user_id", doc.get("benefit_id", doc.get("scheme_id", doc.get("id", str(len(self._data) + 1)))))
-            self._data[key] = doc
+            doc_copy = copy.deepcopy(doc)
+            key = self._extract_doc_key(doc_copy)
+            self._data[key] = doc_copy
+            keys.append(key)
         self._save()
         class Result:
-            inserted_ids = [doc.get("user_id", doc.get("benefit_id", doc.get("scheme_id", doc.get("id")))) for doc in docs]
+            inserted_ids = keys
         return Result()
 
     def update_one(self, query: Dict[str, Any], update: Dict[str, Any], upsert: bool = False):
         doc = self.find_one(query)
-        if doc:
-            if "$set" in update:
+        if doc is not None:
+            modified = 0
+            if "$set" in update and isinstance(update["$set"], dict):
                 for k, v in update["$set"].items():
                     parts = k.split(".")
                     target = doc
@@ -247,29 +288,48 @@ class InMemoryMongoCollection:
                         if part not in target or not isinstance(target[part], dict):
                             target[part] = {}
                         target = target[part]
-                    target[parts[-1]] = v
-            self._save()
+                    target[parts[-1]] = copy.deepcopy(v)
+                modified = 1
+                self._save()
             class Result:
                 matched_count = 1
-                modified_count = 1
+                modified_count = modified
+                upserted_id = None
             return Result()
         elif upsert:
-            new_doc = update.get("$set", {})
-            self.insert_one(new_doc)
+            new_doc: Dict[str, Any] = {}
+            if "$setOnInsert" in update and isinstance(update["$setOnInsert"], dict):
+                new_doc.update(copy.deepcopy(update["$setOnInsert"]))
+            if "$set" in update and isinstance(update["$set"], dict):
+                for k, v in update["$set"].items():
+                    parts = k.split(".")
+                    target = new_doc
+                    for part in parts[:-1]:
+                        if part not in target or not isinstance(target[part], dict):
+                            target[part] = {}
+                        target = target[part]
+                    target[parts[-1]] = copy.deepcopy(v)
+            ins = self.insert_one(new_doc)
             class Result:
                 matched_count = 0
                 modified_count = 1
-                upserted_id = new_doc.get("user_id", new_doc.get("scheme_id"))
+                upserted_id = ins.inserted_id
             return Result()
         class Result:
             matched_count = 0
             modified_count = 0
+            upserted_id = None
         return Result()
 
     def delete_one(self, query: Dict[str, Any]):
         doc = self.find_one(query)
-        if doc:
-            key = doc.get("user_id", doc.get("benefit_id", doc.get("scheme_id", doc.get("id"))))
+        if doc is not None:
+            key = self._extract_doc_key(doc)
+            if key not in self._data:
+                for k, v in self._data.items():
+                    if v is doc:
+                        key = k
+                        break
             if key in self._data:
                 del self._data[key]
                 self._save()
@@ -318,27 +378,38 @@ class InMemoryMongoCollection:
 class MongoDatabaseWrapper:
     def __init__(self, real_db=None):
         self.real_db = real_db
-        self._fallback_schemes = InMemoryMongoCollection(FALLBACK_SCHEMES_FILE, default_master=DATA_DIR / "master_schemes.json")
+        self._fallback_schemes = InMemoryMongoCollection(FALLBACK_SCHEMES_FILE, default_master=DATA_DIR / "master_schemes.json", primary_key="scheme_id")
         self._fallback_logs = InMemoryMongoCollection(FALLBACK_LOGS_FILE)
-        self._fallback_users = InMemoryMongoCollection(FALLBACK_USERS_FILE)
-        self._fallback_lic_plans = InMemoryMongoCollection(FALLBACK_LIC_PLANS_FILE, default_master=DATA_DIR / "lic_master_plans.json")
+        self._fallback_users = InMemoryMongoCollection(FALLBACK_USERS_FILE, primary_key="user_id")
+        self._fallback_lic_plans = InMemoryMongoCollection(FALLBACK_LIC_PLANS_FILE, default_master=DATA_DIR / "lic_master_plans.json", primary_key="plan_id")
         self._fallback_lic_info = InMemoryMongoCollection(FALLBACK_LIC_INFO_FILE, default_master=DATA_DIR / "lic_information.json")
-        self._fallback_free_benefits = InMemoryMongoCollection(FALLBACK_FREE_BENEFITS_FILE, default_master=DATA_DIR / "free_benefits_master.json")
+        self._fallback_free_benefits = InMemoryMongoCollection(FALLBACK_FREE_BENEFITS_FILE, default_master=DATA_DIR / "free_benefits_master.json", primary_key="benefit_id")
+        self._fallback_source_registry = InMemoryMongoCollection(FALLBACK_SOURCE_REGISTRY_FILE, primary_key="source_id")
+        self._fallback_source_snapshots = InMemoryMongoCollection(FALLBACK_SOURCE_SNAPSHOTS_FILE, primary_key="snapshot_id")
+        self._fallback_candidate_updates = InMemoryMongoCollection(FALLBACK_CANDIDATE_UPDATES_FILE, primary_key="candidate_id")
+        self._fallback_scheme_versions = InMemoryMongoCollection(FALLBACK_SCHEME_VERSIONS_FILE, primary_key="version_id")
+        self._fallback_collector_runs = InMemoryMongoCollection(FALLBACK_COLLECTOR_RUNS_FILE, primary_key="run_id")
+        self._fallback_audit_logs = InMemoryMongoCollection(FALLBACK_AUDIT_LOGS_FILE, primary_key="audit_id")
+        self._fallback_collector_locks = InMemoryMongoCollection(FALLBACK_COLLECTOR_LOCKS_FILE, primary_key="lock_id")
+        self._collection_map = {
+            "schemes": self._fallback_schemes,
+            "users": self._fallback_users,
+            "lic_plans": self._fallback_lic_plans,
+            "lic_information": self._fallback_lic_info,
+            "free_benefits": self._fallback_free_benefits,
+            "source_registry": self._fallback_source_registry,
+            "source_snapshots": self._fallback_source_snapshots,
+            "candidate_updates": self._fallback_candidate_updates,
+            "scheme_versions": self._fallback_scheme_versions,
+            "collector_runs": self._fallback_collector_runs,
+            "audit_logs": self._fallback_audit_logs,
+            "collector_locks": self._fallback_collector_locks,
+        }
 
     def get_collection(self, name: str):
         if self.real_db is not None:
             return self.real_db[name]
-        if name == "schemes":
-            return self._fallback_schemes
-        if name == "users":
-            return self._fallback_users
-        if name == "lic_plans":
-            return self._fallback_lic_plans
-        if name == "lic_information":
-            return self._fallback_lic_info
-        if name == "free_benefits":
-            return self._fallback_free_benefits
-        return self._fallback_logs
+        return self._collection_map.get(name, self._fallback_logs)
 
     def __getitem__(self, name: str):
         return self.get_collection(name)
@@ -421,6 +492,39 @@ def init_db():
         fb_col.create_index("category")
         fb_col.create_index("benefit_type")
         fb_col.create_index("status")
+
+        # Setup Indexes for Stage 2 Intelligence Engine collections
+        src_col = _db["source_registry"]
+        src_col.create_index("source_id", unique=True)
+        src_col.create_index("jurisdiction.code")
+        src_col.create_index("source_status")
+        src_col.create_index("source_type")
+        src_col.create_index("official_domain")
+
+        snap_col = _db["source_snapshots"]
+        snap_col.create_index("snapshot_id", unique=True)
+        snap_col.create_index("source_id")
+        snap_col.create_index("content_hash")
+
+        cand_col = _db["candidate_updates"]
+        cand_col.create_index("candidate_id", unique=True)
+        cand_col.create_index("scheme_id")
+        cand_col.create_index("approval_status")
+
+        ver_col = _db["scheme_versions"]
+        ver_col.create_index("version_id", unique=True)
+        ver_col.create_index("scheme_id")
+
+        run_col = _db["collector_runs"]
+        run_col.create_index("run_id", unique=True)
+
+        audit_col = _db["audit_logs"]
+        audit_col.create_index("audit_id", unique=True)
+        audit_col.create_index("target_type")
+        audit_col.create_index("target_id")
+
+        lock_col = _db["collector_locks"]
+        lock_col.create_index("lock_id", unique=True)
     except Exception as e:
         err_msg = mask_mongo_uri(str(e))
         print(f"MongoDB connection notice ({masked_uri}): {err_msg}. Activating persistent zero-downtime database driver.")
@@ -463,4 +567,39 @@ def get_lic_information_collection():
 def get_free_benefits_collection():
     db = get_db()
     return db["free_benefits"]
+
+
+def get_source_registry_collection():
+    db = get_db()
+    return db["source_registry"]
+
+
+def get_source_snapshots_collection():
+    db = get_db()
+    return db["source_snapshots"]
+
+
+def get_candidate_updates_collection():
+    db = get_db()
+    return db["candidate_updates"]
+
+
+def get_scheme_versions_collection():
+    db = get_db()
+    return db["scheme_versions"]
+
+
+def get_collector_runs_collection():
+    db = get_db()
+    return db["collector_runs"]
+
+
+def get_audit_logs_collection():
+    db = get_db()
+    return db["audit_logs"]
+
+
+def get_collector_locks_collection():
+    db = get_db()
+    return db["collector_locks"]
 

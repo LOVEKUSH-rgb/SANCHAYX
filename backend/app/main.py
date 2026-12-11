@@ -15,10 +15,11 @@ if backend_env.exists():
 load_dotenv(override=False)
 
 
-from app.database import init_db, get_schemes_collection, get_lic_plans_collection, get_free_benefits_collection
-from app.routers import schemes, recommendations, compare, sakhi, admin, eligibility, auth, lic, free_benefits, pre_deployment_test, financial_journey
+from app.database import init_db, get_schemes_collection, get_lic_plans_collection, get_free_benefits_collection, get_source_registry_collection
+from app.routers import schemes, recommendations, compare, sakhi, admin, eligibility, auth, lic, free_benefits, pre_deployment_test, financial_journey, sources
 from seed_master import seed_master_schemes, MASTER_DATA_PATH
 from seed_lic import seed_lic_database
+from app.services.source_discovery import seed_source_registry_if_missing
 
 # Initialize Application
 app = FastAPI(
@@ -73,7 +74,7 @@ def on_startup():
     except Exception as e:
         print(f"Notice: LIC database auto-sync: {e}")
 
-    # Synchronize Free Benefits dataset
+    # Synchronize Free Benefits dataset non-destructively (insert-if-missing only)
     try:
         from pathlib import Path
         data_dir = Path(__file__).resolve().parent.parent / "data"
@@ -83,10 +84,21 @@ def on_startup():
                 fb_records = json.load(f)
             fb_col = get_free_benefits_collection()
             for rec in fb_records:
-                fb_col.update_one({"benefit_id": rec["benefit_id"]}, {"$set": rec}, upsert=True)
-            print(f"Free Benefits Database synchronized with {fb_col.count_documents({})} verified records.")
+                fb_col.update_one({"benefit_id": rec["benefit_id"]}, {"$setOnInsert": rec}, upsert=True)
+            print(f"Free Benefits Database synchronized (non-destructive) with {fb_col.count_documents({})} records.")
     except Exception as e:
         print(f"Notice: Free Benefits database auto-sync: {e}")
+
+    # Synchronize Government Source Registry seed manifest non-destructively (disabled until access checks)
+    try:
+        src_summary = seed_source_registry_if_missing()
+        src_col = get_source_registry_collection()
+        print(
+            f"Source Registry synchronized (non-destructive): "
+            f"{src_col.count_documents({})} sources (newly inserted: {src_summary['inserted']})."
+        )
+    except Exception as e:
+        print(f"Notice: Source Registry auto-sync: {e}")
 
 
 # Base / Health Endpoints
@@ -139,6 +151,7 @@ api_router.include_router(recommendations.router)
 api_router.include_router(compare.router)
 api_router.include_router(sakhi.router)
 api_router.include_router(admin.router)
+api_router.include_router(sources.router)
 api_router.include_router(eligibility.router)
 api_router.include_router(auth.router)
 api_router.include_router(lic.router, prefix="/lic")
@@ -159,6 +172,7 @@ app.include_router(recommendations.router)
 app.include_router(compare.router)
 app.include_router(sakhi.router)
 app.include_router(admin.router)
+app.include_router(sources.router)
 app.include_router(eligibility.router)
 app.include_router(auth.router)
 app.include_router(lic.router, prefix="/lic")
