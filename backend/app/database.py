@@ -94,6 +94,8 @@ _extracted_docs_unique_index_ready = False
 _extracted_docs_unique_index_error: Optional[str] = None
 _candidate_updates_unique_index_ready = False
 _candidate_updates_unique_index_error: Optional[str] = None
+_scheme_versions_unique_index_ready = False
+_scheme_versions_unique_index_error: Optional[str] = None
 
 
 class InMemoryMongoCollection:
@@ -601,7 +603,12 @@ class MongoDatabaseWrapper:
             unique_compound_indexes=[("candidate_key",)],
             partial_unique_indexes=[(("equivalence_key",), {"approval_status": "pending_review"})],
         )
-        self._fallback_scheme_versions = InMemoryMongoCollection(FALLBACK_SCHEME_VERSIONS_FILE, primary_key="version_id")
+        self._fallback_scheme_versions = InMemoryMongoCollection(
+            FALLBACK_SCHEME_VERSIONS_FILE,
+            primary_key="version_id",
+            enforce_unique_key=True,
+            unique_compound_indexes=[("candidate_id",)],
+        )
         self._fallback_collector_runs = InMemoryMongoCollection(FALLBACK_COLLECTOR_RUNS_FILE, primary_key="run_id")
         self._fallback_audit_logs = InMemoryMongoCollection(FALLBACK_AUDIT_LOGS_FILE, primary_key="audit_id")
         self._fallback_collector_locks = InMemoryMongoCollection(
@@ -692,6 +699,7 @@ def init_db():
     global _snapshot_unique_index_ready, _snapshot_unique_index_error
     global _extracted_docs_unique_index_ready, _extracted_docs_unique_index_error
     global _candidate_updates_unique_index_ready, _candidate_updates_unique_index_error
+    global _scheme_versions_unique_index_ready, _scheme_versions_unique_index_error
     mongo_uri = get_mongodb_uri()
     db_name = get_database_name()
 
@@ -704,6 +712,8 @@ def init_db():
         _extracted_docs_unique_index_error = None
         _candidate_updates_unique_index_ready = False
         _candidate_updates_unique_index_error = None
+        _scheme_versions_unique_index_ready = False
+        _scheme_versions_unique_index_error = None
         _db = MongoDatabaseWrapper()
         return
 
@@ -737,6 +747,8 @@ def init_db():
         _extracted_docs_unique_index_error = None
         _candidate_updates_unique_index_ready = False
         _candidate_updates_unique_index_error = None
+        _scheme_versions_unique_index_ready = False
+        _scheme_versions_unique_index_error = None
         print(f"Connected successfully to MongoDB at {masked_uri}/{db_name}")
 
         # Setup Indexes for schemes
@@ -842,6 +854,8 @@ def init_db():
         cand_col.create_index("source_id")
         cand_col.create_index("current_snapshot_id")
         cand_col.create_index("equivalence_key")
+        cand_col.create_index([("approval_status", 1), ("review_substatus", 1), ("created_at", -1)])
+        cand_col.create_index([("source_id", 1), ("created_at", -1)])
         cand_ok, cand_err = _ensure_unique_index_safe(
             cand_col,
             "candidate_key",
@@ -874,6 +888,25 @@ def init_db():
         ver_col = _db["scheme_versions"]
         ver_col.create_index("version_id", unique=True)
         ver_col.create_index("scheme_id")
+        ver_col.create_index([("scheme_id", 1), ("created_at", -1)])
+        ver_ok, ver_err = _ensure_unique_index_safe(
+            ver_col,
+            "candidate_id",
+            fields=("candidate_id",),
+            name="uniq_version_candidate_id",
+            partial_filter={"candidate_id": {"$type": "string"}},
+            match_filter={"candidate_id": {"$type": "string"}},
+        )
+        if ver_ok:
+            _scheme_versions_unique_index_ready = True
+            _scheme_versions_unique_index_error = None
+        else:
+            _scheme_versions_unique_index_ready = False
+            _scheme_versions_unique_index_error = (
+                "MongoDB unique partial index 'uniq_version_candidate_id' on scheme_versions is unavailable "
+                f"({ver_err}). Review and resolve duplicate candidate_id version records manually before approving changes."
+            )
+            print(f"Error: {_scheme_versions_unique_index_error}")
 
         run_col = _db["collector_runs"]
         run_col.create_index("run_id", unique=True)
@@ -895,6 +928,8 @@ def init_db():
         _extracted_docs_unique_index_error = None
         _candidate_updates_unique_index_ready = False
         _candidate_updates_unique_index_error = None
+        _scheme_versions_unique_index_ready = False
+        _scheme_versions_unique_index_error = None
         _db = MongoDatabaseWrapper()
 
 
@@ -928,6 +963,43 @@ def is_candidate_updates_unique_index_ready() -> bool:
 
 def get_candidate_updates_unique_index_error() -> Optional[str]:
     return _candidate_updates_unique_index_error
+
+
+def is_scheme_versions_unique_index_ready() -> bool:
+    """Return True only when real MongoDB verified unique index 'uniq_version_candidate_id'."""
+    return bool(_scheme_versions_unique_index_ready)
+
+
+def get_scheme_versions_unique_index_error() -> Optional[str]:
+    return _scheme_versions_unique_index_error
+
+
+def get_mongo_client():
+    return _mongo_client
+
+
+def supports_mongo_transactions(client=None) -> Tuple[bool, Optional[str]]:
+    """
+    Detect actual MongoDB server topology support for multi-document ACID transactions.
+    Standalone mongod returns (False, reason); replica sets and mongos return (True, None).
+    """
+    eff_client = client if client is not None else _mongo_client
+    if eff_client is None or not is_mongodb_active():
+        return False, "Active MongoDB client is not connected."
+    try:
+        info = eff_client.admin.command("hello")
+    except Exception:
+        try:
+            info = eff_client.admin.command("ismaster")
+        except Exception as exc:
+            return False, f"Failed inspecting MongoDB topology for transaction support: {mask_mongo_uri(str(exc))}"
+    if isinstance(info, dict) and (bool(info.get("setName")) or info.get("msg") == "isdbgrid"):
+        return True, None
+    return (
+        False,
+        "MongoDB deployment is standalone and does not support multi-document ACID transactions "
+        "(replica set or mongos required for catalog-mutating candidate approvals).",
+    )
 
 
 def get_db():

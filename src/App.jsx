@@ -20,6 +20,7 @@ import { ManualCalculatorPage } from './pages/ManualCalculatorPage';
 import { SchemesPage } from './pages/SchemesPage';
 import { MarketsPage } from './pages/MarketsPage';
 import { FinancialHealthPage } from './pages/FinancialHealthPage';
+import { AdminReviewPage } from './pages/AdminReviewPage';
 
 
 export default function App() {
@@ -50,6 +51,7 @@ export default function App() {
               <Route path="/budget" element={<FinancialHealthPage />} />
               <Route path="/schemes" element={<SchemesPage />} />
               <Route path="/markets" element={<MarketsPage />} />
+              <Route path="/admin/review" element={<AdminReviewPage />} />
             </Routes>
             <AuthModal />
           </div>

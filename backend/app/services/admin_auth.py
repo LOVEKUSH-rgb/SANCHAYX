@@ -1,5 +1,6 @@
 """Shared administrative key verification failing closed unless explicitly configured."""
 
+import hashlib
 import hmac
 import os
 from typing import Optional
@@ -7,6 +8,7 @@ from typing import Optional
 from fastapi import Header, HTTPException
 
 from app.database import get_mongodb_uri
+from app.schemas_intelligence import ReviewerContext
 
 _DEV_TEST_FALLBACK_KEY = "sanchay_admin_secret_key_2026"
 _MIN_ADMIN_KEY_LENGTH = 16
@@ -39,9 +41,9 @@ def is_strict_admin_environment() -> bool:
     return False
 
 
-def verify_admin_key(x_admin_key: Optional[str] = Header(None)) -> bool:
+def _resolve_validated_admin_key(x_admin_key: Optional[str]) -> str:
     """
-    Validate X-Admin-Key header with constant-time comparison.
+    Validate X-Admin-Key header with constant-time comparison and return the validated key.
     Fails closed by default:
     - Production/staging never accepts dev placeholder keys and rejects keys < 16 chars.
     - Non-production requires explicit ADMIN_API_KEY (>= 16 chars) or explicit opt-in ALLOW_DEV_ADMIN_KEY=true.
@@ -75,4 +77,34 @@ def verify_admin_key(x_admin_key: Optional[str] = Header(None)) -> bool:
             status_code=403,
             detail="Unauthorized: Valid X-Admin-Key header required for admin operations.",
         )
+    return expected_key
+
+
+def verify_admin_key(x_admin_key: Optional[str] = Header(None)) -> bool:
+    """Validate X-Admin-Key header with constant-time comparison."""
+    _resolve_validated_admin_key(x_admin_key)
     return True
+
+
+def verify_admin_reviewer(
+    x_admin_key: Optional[str] = Header(None),
+    x_admin_operator: Optional[str] = Header(None),
+) -> ReviewerContext:
+    """
+    Validate X-Admin-Key and derive authoritative server-side ReviewerContext.
+    Never trusts client-supplied reviewed_by; treats optional X-Admin-Operator strictly as unverified metadata.
+    """
+    validated_key = _resolve_validated_admin_key(x_admin_key)
+    configured_reviewer = (os.getenv("SANCHAY_ADMIN_REVIEWER_ID") or "").strip()
+    if configured_reviewer:
+        reviewer_id = configured_reviewer[:64]
+    else:
+        key_fp = hashlib.sha256(validated_key.encode("utf-8")).hexdigest()[:12]
+        reviewer_id = f"admin_key:{key_fp}"
+
+    op_label = x_admin_operator.strip()[:64] if isinstance(x_admin_operator, str) and x_admin_operator.strip() else None
+    return ReviewerContext(
+        reviewer_id=reviewer_id,
+        auth_method="shared_admin_api_key",
+        operator_label=op_label,
+    )

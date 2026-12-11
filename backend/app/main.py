@@ -16,7 +16,7 @@ load_dotenv(override=False)
 
 
 from app.database import init_db, get_schemes_collection, get_lic_plans_collection, get_free_benefits_collection, get_source_registry_collection
-from app.routers import schemes, recommendations, compare, sakhi, admin, eligibility, auth, lic, free_benefits, pre_deployment_test, financial_journey, sources
+from app.routers import schemes, recommendations, compare, sakhi, admin, eligibility, auth, lic, free_benefits, pre_deployment_test, financial_journey, sources, candidates
 from seed_master import seed_master_schemes, MASTER_DATA_PATH
 from seed_lic import seed_lic_database
 from app.services.source_discovery import seed_source_registry_if_missing
@@ -152,6 +152,7 @@ api_router.include_router(compare.router)
 api_router.include_router(sakhi.router)
 api_router.include_router(admin.router)
 api_router.include_router(sources.router)
+api_router.include_router(candidates.router)
 api_router.include_router(eligibility.router)
 api_router.include_router(auth.router)
 api_router.include_router(lic.router, prefix="/lic")
@@ -173,6 +174,7 @@ app.include_router(compare.router)
 app.include_router(sakhi.router)
 app.include_router(admin.router)
 app.include_router(sources.router)
+app.include_router(candidates.router)
 app.include_router(eligibility.router)
 app.include_router(auth.router)
 app.include_router(lic.router, prefix="/lic")

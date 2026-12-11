@@ -231,11 +231,20 @@ class AuditLogEntry(BaseModel):
         "candidate_update_generated",
         "intelligence_source_processed",
         "intelligence_batch_completed",
+        "candidate_evidence_validated",
+        "candidate_more_evidence_requested",
+        "candidate_rejected",
+        "candidate_superseded",
+        "candidate_acknowledged_portal",
+        "candidate_approved",
+        "catalog_updated_from_candidate",
     ]
     target_type: Literal[
         "source_registry",
         "scheme",
+        "free_benefit",
         "candidate_update",
+        "scheme_version",
         "collector_run",
         "snapshot",
         "extracted_document",
@@ -519,6 +528,140 @@ class CandidateUpdate(BaseModel):
     uncertainty_reasons: List[str] = Field(default_factory=list)
     risk_level: CandidateRiskLevel
     requires_human_review: Literal[True] = True
-    pipeline_stage: Literal["candidate_generated"] = "candidate_generated"
-    approval_status: Literal["pending_review"] = "pending_review"
+    pipeline_stage: Literal[
+        "candidate_generated",
+        "evidence_validated",
+        "approved",
+        "rejected",
+        "superseded",
+        "published",
+    ] = "candidate_generated"
+    approval_status: Literal["pending_review", "approved", "rejected", "superseded"] = "pending_review"
+    review_substatus: Literal["awaiting_review", "needs_more_evidence"] = "awaiting_review"
+    application_status: Literal[
+        "not_applicable",
+        "applying",
+        "applied",
+        "acknowledged_no_catalog_change",
+        "application_failed_requires_recovery",
+    ] = "not_applicable"
+    review_version: int = Field(default=0, ge=0)
+    apply_tx_id: Optional[str] = None
+    evidence_validation: Optional[Dict[str, Any]] = None
+    reviewed_by: Optional[str] = None
+    reviewer_auth_method: Optional[str] = None
+    operator_label: Optional[str] = None
+    reviewed_at: Optional[str] = None
+    review_notes: Optional[str] = None
+    requested_evidence_hint: Optional[str] = None
+    applied_value: Any = None
+    applied_version_id: Optional[str] = None
+    superseded_by_candidate_id: Optional[str] = None
     created_at: str
+
+    @model_validator(mode="after")
+    def _enforce_approval_application_invariant(self) -> "CandidateUpdate":
+        if self.approval_status == "approved" and self.application_status in {
+            "applying",
+            "application_failed_requires_recovery",
+        }:
+            raise ValueError(
+                f"Candidate cannot have approval_status='approved' while application_status='{self.application_status}'."
+            )
+        return self
+
+
+class ReviewerContext(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    reviewer_id: str
+    auth_method: Literal["shared_admin_api_key"] = "shared_admin_api_key"
+    operator_label: Optional[str] = None
+
+
+class EvidenceValidationResult(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    candidate_id: str
+    technical_provenance_valid: bool
+    catalog_mutation_allowed: bool
+    blocking_issues: List[str] = Field(default_factory=list)
+    review_warnings: List[str] = Field(default_factory=list)
+    snapshot_verified: bool = False
+    sha256_verified: bool = False
+    extraction_verified: bool = False
+    evidence_span_complete: bool = False
+    target_exists: bool = False
+    field_value_valid: bool = False
+    stale_detected: bool = False
+    newer_snapshot_conflict: bool = False
+    live_catalog_value: Any = None
+    proposed_catalog_value: Any = None
+    provenance_summary_note: str = (
+        "Technical provenance validation checks source/snapshot integrity only; "
+        "it does not certify substantive policy accuracy."
+    )
+    validated_at: str
+
+
+class SchemeVersion(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    version_id: str
+    candidate_id: str
+    target_entity_type: Literal["scheme", "free_benefit"]
+    scheme_id: str
+    version_number: int = Field(..., ge=1)
+    changed_field_path: str
+    previous_value: Any = None
+    new_value: Any = None
+    previous_record_snapshot: Dict[str, Any]
+    updated_record_snapshot: Dict[str, Any]
+    source_id: str
+    snapshot_id: str
+    extraction_id: str
+    evidence_spans: List[EvidenceSpan] = Field(..., min_length=1)
+    reviewed_by: str
+    reviewer_auth_method: str = "shared_admin_api_key"
+    operator_label: Optional[str] = None
+    review_notes: str
+    apply_tx_id: Optional[str] = None
+    created_at: str
+
+
+class CandidateApproveRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    substantive_review_confirmed: bool = False
+    review_notes: str = Field(..., min_length=5, max_length=2000)
+    approved_value: Any = None
+    expected_catalog_value_supplied: bool = False
+    expected_catalog_value: Any = None
+    expected_review_version: Optional[int] = Field(default=None, ge=0)
+    superseded_by: Optional[str] = None
+    closed_date: Optional[str] = None
+    transition_note: Optional[str] = Field(default=None, max_length=1000)
+    acknowledge_portal_only: bool = False
+
+
+class CandidateRejectRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    review_notes: str = Field(..., min_length=5, max_length=2000)
+    expected_review_version: Optional[int] = Field(default=None, ge=0)
+
+
+class CandidateRequestEvidenceRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    review_notes: str = Field(..., min_length=5, max_length=2000)
+    requested_evidence_hint: Optional[str] = Field(default=None, max_length=1000)
+    expected_review_version: Optional[int] = Field(default=None, ge=0)
+
+
+class CandidateSupersedeRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    review_notes: str = Field(..., min_length=5, max_length=2000)
+    superseded_by_candidate_id: Optional[str] = None
+    expected_review_version: Optional[int] = Field(default=None, ge=0)
