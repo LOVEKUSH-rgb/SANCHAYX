@@ -9,8 +9,21 @@ from app.schemas import (
 )
 from app.engine import evaluate_scheme_fit, score_scheme_relevance, build_key_eligibility_conditions
 from app.services.jurisdictions import normalize_jurisdiction
+from app.services.serialization import sanitize_mongo_doc, sanitize_mongo_value
 
 router = APIRouter(prefix="/recommendations", tags=["Recommendations & Fit-Score"])
+
+
+def _sanitize_scored_scheme(scored: ScoredScheme) -> ScoredScheme:
+    return scored.model_copy(
+        update={
+            "name": sanitize_mongo_value(scored.name),
+            "ownership": sanitize_mongo_value(scored.ownership),
+            "eligibility_summary": sanitize_mongo_value(scored.eligibility_summary),
+            "verified_source": sanitize_mongo_value(scored.verified_source),
+            "scheme": sanitize_mongo_doc(scored.scheme),
+        }
+    )
 
 
 def _serialize_recommendation_card(
@@ -20,7 +33,7 @@ def _serialize_recommendation_card(
     match_tier: str = "strong",
     missing_information: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
-    scheme_doc = raw_scheme or scored.scheme or {}
+    scheme_doc = sanitize_mongo_doc(raw_scheme or scored.scheme or {})
     fin = scheme_doc.get("financial", {})
     ben = scheme_doc.get("benefits", {})
     ver = scheme_doc.get("verification", {})
@@ -53,7 +66,7 @@ def _serialize_recommendation_card(
     conditions = scored.key_eligibility_conditions or build_key_eligibility_conditions(scheme_doc)
     missing_list = missing_information if missing_information is not None else (scored.missing_information or [])
 
-    return {
+    return sanitize_mongo_value({
         "scheme_id": scored.scheme_id,
         "id": scored.scheme_id,
         "name": name_str,
@@ -100,7 +113,7 @@ def _serialize_recommendation_card(
             "tax_preference_score": tax_val,
             "eligibility_score": elig_val
         }
-    }
+    })
 
 
 @router.post("", response_model=RecommendationResponse)
@@ -214,8 +227,10 @@ def generate_recommendations(req: RecommendationRequest):
     conditional_potential.sort(key=lambda item: (item[0], item[3]["goal_match"]), reverse=True)
 
     # Top strong recommendations (up to 8) + potential matches (up to 5)
-    top_exact = exact_matches[:8]
-    top_closest = [cm for cm in closest_matches if cm.goal_match >= 45.0][:3]
+    top_exact = [_sanitize_scored_scheme(em) for em in exact_matches[:8]]
+    top_closest = [_sanitize_scored_scheme(cm) for cm in closest_matches if cm.goal_match >= 45.0][:3]
+    sanitized_rejected = sanitize_mongo_value(rejected_schemes)
+    sanitized_review_required = sanitize_mongo_value(review_required)
 
     ui_recommendations = [
         _serialize_recommendation_card(em, match_tier="strong", missing_information=[])
@@ -276,8 +291,8 @@ def generate_recommendations(req: RecommendationRequest):
             "preferences": preferences.model_dump() if hasattr(preferences, "model_dump") else dict(preferences),
             "exact_matches": [em.model_dump() for em in top_exact],
             "closest_matches": [cm.model_dump() for cm in top_closest],
-            "rejected_schemes": rejected_schemes,
-            "review_required": review_required
+            "rejected_schemes": sanitized_rejected,
+            "review_required": sanitized_review_required
         }
         logs_col.insert_one(log_entry)
     except Exception as e:
@@ -290,8 +305,8 @@ def generate_recommendations(req: RecommendationRequest):
         explanation=explanation,
         exact_matches=top_exact,
         closest_matches=top_closest,
-        rejected_schemes=rejected_schemes,
-        review_required=review_required,
+        rejected_schemes=sanitized_rejected,
+        review_required=sanitized_review_required,
         total_evaluated=total_evaluated,
         total_eligible=len(exact_matches) + len(closest_matches),
         total_ineligible=len(rejected_schemes),

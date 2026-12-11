@@ -4,6 +4,7 @@ from typing import List, Optional, Dict, Any
 from app.database import get_schemes_collection
 from app.schemas import SchemeSchema
 from app.services.scheme_search import search_schemes
+from app.services.serialization import sanitize_mongo_value
 
 router = APIRouter(prefix="/schemes", tags=["Schemes & Catalog"])
 
@@ -88,7 +89,7 @@ def get_all_schemes(
 
         interest_display = fin.get("interest_rate") or ben.get("amount") or ben.get("interest_rate") or (f"₹{ben.get('monthly_pension_after_60'):,}/mo Pension" if ben.get("monthly_pension_after_60") else None) or "Statutory Defined Benefit"
 
-        clean_list.append({
+        clean_list.append(sanitize_mongo_value({
             "scheme_id": s.get("scheme_id", s.get("id")),
             "id": s.get("scheme_id", s.get("id")),
             "name": name_en,
@@ -153,7 +154,7 @@ def get_all_schemes(
             "eligibility": elig,
             "liquidity": s.get("liquidity") or {"level": "medium", "withdrawal_rules": str(s.get("withdrawal_rules") or "")},
             "raw": s
-        })
+        }))
 
     return clean_list
 
@@ -299,7 +300,7 @@ def get_scheme_by_id(scheme_id: str):
 
     interest_display = fin.get("interest_rate") or ben.get("amount") or ben.get("interest_rate") or (f"₹{ben.get('monthly_pension_after_60'):,}/mo Pension" if ben.get("monthly_pension_after_60") else None) or "Statutory Defined Benefit"
 
-    return {
+    return sanitize_mongo_value({
         "scheme_id": s.get("scheme_id", s.get("id")),
         "id": s.get("scheme_id", s.get("id")),
         "name": name_en,
@@ -364,4 +365,4 @@ def get_scheme_by_id(scheme_id: str):
         "eligibility": elig,
         "liquidity": s.get("liquidity") or {"level": "medium", "withdrawal_rules": str(s.get("withdrawal_rules") or "")},
         "raw": s
-    }
+    })

@@ -4,6 +4,7 @@ from app.schemas import (
     UserProfile, UserGoal, UserPreferences,
     EligibilityEvaluationResult, ScoredScheme
 )
+from app.services.serialization import sanitize_mongo_doc, sanitize_mongo_value
 
 
 # Audience tags that describe general/broad eligibility rather than a restrictive occupation
@@ -1006,7 +1007,7 @@ def evaluate_scheme_fit(
             category=category,
             sub_category=sub_cat,
             scheme_type=scheme.get("scheme_type"),
-            ownership=ownership,
+            ownership=sanitize_mongo_value(ownership),
             status=elig_res.status,
             fit_score=0.0,
             goal_match=0.0,
@@ -1026,7 +1027,7 @@ def evaluate_scheme_fit(
                 "review_required_fields": elig_res.review_required_fields
             },
             verified_source=verified_source,
-            scheme=scheme
+            scheme=sanitize_mongo_doc(scheme)
         )
 
     rel = score_scheme_relevance(scheme, profile, goal, preferences, elig_res.reasons)
@@ -1039,7 +1040,7 @@ def evaluate_scheme_fit(
         category=category,
         sub_category=sub_cat,
         scheme_type=scheme.get("scheme_type"),
-        ownership=ownership,
+        ownership=sanitize_mongo_value(ownership),
         status="ELIGIBLE",
         fit_score=rel["fit_score"],
         goal_match=rel["goal_match"],
@@ -1059,5 +1060,5 @@ def evaluate_scheme_fit(
             "review_required_fields": []
         },
         verified_source=verified_source,
-        scheme=scheme
+        scheme=sanitize_mongo_doc(scheme)
     )
