@@ -315,11 +315,15 @@ def normalize_and_validate_source_entry(
         "access_policy": access_policy.model_dump(mode="json"),
         "discovery_origin": raw.get("discovery_origin") or default_origin,
         "last_checked_at": raw.get("last_checked_at"),
+        "next_check_at": raw.get("next_check_at"),
+        "backoff_until": raw.get("backoff_until"),
         "last_successful_fetch_at": raw.get("last_successful_fetch_at"),
         "last_content_change_at": raw.get("last_content_change_at"),
         "last_content_hash": raw.get("last_content_hash"),
         "etag": raw.get("etag"),
         "last_modified": raw.get("last_modified"),
+        "last_http_status": raw.get("last_http_status"),
+        "last_collection_status": raw.get("last_collection_status"),
         "source_status": raw.get("source_status") or SourceRegistryStatus.PENDING_ACCESS_CHECK,
         "reliability_level": raw.get("reliability_level") or (
             ReliabilityLevel.STATE_PORTAL
@@ -653,3 +657,148 @@ def build_coverage_summary(col=None) -> SourceRegistrySummary:
         jurisdictions_needing_discovery=subnational_needing_discovery,
         coverage=coverage_items,
     )
+
+
+def _add_seconds_iso(base_iso: str, seconds: int) -> str:
+    dt = datetime.datetime.fromisoformat(base_iso)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=datetime.timezone.utc)
+    return (dt + datetime.timedelta(seconds=seconds)).isoformat()
+
+
+def list_due_approved_sources(
+    *,
+    limit: int = 20,
+    now_iso: Optional[str] = None,
+    col=None,
+) -> List[Dict[str, Any]]:
+    """Return only enabled, explicitly approved, non-manual_only sources due for collection."""
+    registry_col = col if col is not None else get_source_registry_collection()
+    now_str = now_iso or utc_now_iso()
+    due: List[Dict[str, Any]] = []
+
+    for raw_doc in registry_col.find({}):
+        doc = sanitize_mongo_doc(raw_doc)
+        policy = doc.get("access_policy") or {}
+        if doc.get("enabled") is not True:
+            continue
+        if policy.get("crawl_allowed") is not True:
+            continue
+        if policy.get("verification_state") != AccessVerificationState.APPROVED_FOR_COLLECTION.value:
+            continue
+        if doc.get("collection_method") == CollectionMethod.MANUAL_ONLY.value:
+            continue
+        if doc.get("source_status") in {
+            SourceRegistryStatus.BLOCKED.value,
+            SourceRegistryStatus.DEPRECATED.value,
+        }:
+            continue
+        backoff_until = doc.get("backoff_until")
+        if backoff_until and str(backoff_until) > now_str:
+            continue
+        next_check_at = doc.get("next_check_at")
+        if next_check_at and str(next_check_at) > now_str:
+            continue
+        due.append(doc)
+
+    due.sort(key=lambda d: (d.get("next_check_at") is not None, str(d.get("next_check_at") or ""), d.get("source_id", "")))
+    return due[:max(0, limit)]
+
+
+def record_collection_outcome(
+    source_id: str,
+    *,
+    http_status: Optional[int],
+    collection_status: str,
+    fetched_at: Optional[str] = None,
+    etag: Optional[str] = None,
+    last_modified: Optional[str] = None,
+    content_hash: Optional[str] = None,
+    content_changed: bool = False,
+    error_message: Optional[str] = None,
+    retry_after_seconds: Optional[int] = None,
+    mark_manual_only: bool = False,
+    col=None,
+    audit_col=None,
+) -> Optional[Dict[str, Any]]:
+    """Persist collection outcome metadata safely without ever modifying approved schemes or auto-approving."""
+    registry_col = col if col is not None else get_source_registry_collection()
+    resolved_audit_col = audit_col if audit_col is not None else get_audit_logs_collection()
+    existing = registry_col.find_one({"source_id": source_id})
+    if not existing:
+        return None
+
+    clean_existing = sanitize_mongo_doc(existing)
+    now_str = fetched_at or utc_now_iso()
+    freq_hours = int(clean_existing.get("checking_frequency_hours") or 168)
+    next_check = _add_seconds_iso(now_str, freq_hours * 3600)
+
+    updates: Dict[str, Any] = {
+        "last_checked_at": now_str,
+        "last_http_status": http_status,
+        "last_collection_status": collection_status,
+        "next_check_at": next_check,
+        "updated_at": now_str,
+    }
+
+    is_success = collection_status in {"collected", "deduplicated", "not_modified"}
+    if is_success:
+        updates["consecutive_failures"] = 0
+        updates["backoff_until"] = None
+        updates["last_error"] = None
+        updates["source_status"] = SourceRegistryStatus.ACTIVE.value
+        if collection_status in {"collected", "deduplicated"}:
+            updates["last_successful_fetch_at"] = now_str
+        if etag is not None:
+            updates["etag"] = etag
+        if last_modified is not None:
+            updates["last_modified"] = last_modified
+        if content_hash is not None:
+            updates["last_content_hash"] = content_hash
+        if content_changed:
+            updates["last_content_change_at"] = now_str
+    elif mark_manual_only:
+        next_failures = int(clean_existing.get("consecutive_failures") or 0) + 1
+        updates["error_count"] = int(clean_existing.get("error_count") or 0) + 1
+        updates["consecutive_failures"] = next_failures
+        updates["last_error"] = error_message or f"Restricted status HTTP {http_status}"
+        updates["enabled"] = False
+        updates["collection_method"] = CollectionMethod.MANUAL_ONLY.value
+        updates["source_status"] = SourceRegistryStatus.BLOCKED.value
+        policy = dict(clean_existing.get("access_policy") or {})
+        policy["crawl_allowed"] = False
+        policy["verification_state"] = AccessVerificationState.MANUAL_ONLY.value
+        updates["access_policy"] = policy
+    else:
+        next_failures = int(clean_existing.get("consecutive_failures") or 0) + 1
+        updates["error_count"] = int(clean_existing.get("error_count") or 0) + 1
+        updates["consecutive_failures"] = next_failures
+        updates["last_error"] = error_message or f"Collection outcome: {collection_status}"
+        updates["source_status"] = SourceRegistryStatus.DEGRADED.value
+        if retry_after_seconds is not None and retry_after_seconds > 0:
+            bounded_delay = min(int(retry_after_seconds), 3600)
+        else:
+            bounded_delay = min(60 * (2 ** min(next_failures, 6)), 3600)
+        updates["backoff_until"] = _add_seconds_iso(now_str, bounded_delay)
+        updates["next_check_at"] = updates["backoff_until"]
+
+    registry_col.update_one({"source_id": source_id}, {"$set": updates}, upsert=False)
+
+    if mark_manual_only:
+        try:
+            record_audit_event(
+                action="source_marked_manual_only",
+                target_type="source_registry",
+                target_id=source_id,
+                actor_type="collector_worker",
+                change_summary={
+                    "http_status": http_status,
+                    "collection_status": collection_status,
+                    "reason": updates.get("last_error"),
+                },
+                audit_col=resolved_audit_col,
+            )
+        except Exception:
+            pass
+
+    return sanitize_mongo_doc({**clean_existing, **updates})

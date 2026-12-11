@@ -3,9 +3,11 @@ import re
 import copy
 import json
 import uuid
+import threading
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Tuple
 from dotenv import load_dotenv
+from pymongo.errors import DuplicateKeyError
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 root_env = BACKEND_DIR.parent / ".env"
@@ -84,6 +86,8 @@ _PRIMARY_KEY_ORDER: Tuple[str, ...] = (
 _mongo_client = None
 _db = None
 _use_fallback = False
+_snapshot_unique_index_ready = False
+_snapshot_unique_index_error: Optional[str] = None
 
 
 class InMemoryMongoCollection:
@@ -92,12 +96,46 @@ class InMemoryMongoCollection:
     and test environments where MongoDB service is optional.
     Implements standard MongoDB query operators ($regex, $in, $gte, $lte, $eq, $ne, $or, $and).
     """
-    def __init__(self, filename: Path, default_master: Optional[Path] = None, primary_key: Optional[str] = None):
+    def __init__(
+        self,
+        filename: Path,
+        default_master: Optional[Path] = None,
+        primary_key: Optional[str] = None,
+        enforce_unique_key: bool = False,
+        unique_compound_indexes: Optional[List[Tuple[str, ...]]] = None,
+    ):
         self.filename = filename
         self.default_master = default_master
         self.primary_key = primary_key
+        self.enforce_unique_key = enforce_unique_key
+        self.unique_compound_indexes: List[Tuple[str, ...]] = [
+            tuple(fields) for fields in (unique_compound_indexes or []) if fields
+        ]
+        self._lock = threading.RLock()
         self._data: Dict[str, Dict[str, Any]] = {}
         self._load()
+
+    def _get_nested_field(self, doc: Dict[str, Any], field: str) -> Any:
+        curr: Any = doc
+        for part in field.split("."):
+            if isinstance(curr, dict) and part in curr:
+                curr = curr[part]
+            else:
+                return None
+        return curr
+
+    def _check_compound_uniques(self, doc: Dict[str, Any], ignore_key: Optional[str] = None) -> None:
+        for fields in self.unique_compound_indexes:
+            vals = tuple(self._get_nested_field(doc, f) for f in fields)
+            if any(v is None for v in vals):
+                continue
+            for existing_key, existing_doc in self._data.items():
+                if ignore_key is not None and existing_key == ignore_key:
+                    continue
+                if tuple(self._get_nested_field(existing_doc, f) for f in fields) == vals:
+                    raise DuplicateKeyError(
+                        f"Duplicate compound key {fields}={vals} in collection '{self.filename.name}'."
+                    )
 
     def _extract_doc_key(self, doc: Dict[str, Any], fallback_idx: Optional[int] = None) -> str:
         if self.primary_key and doc.get(self.primary_key) not in (None, ""):
@@ -136,10 +174,20 @@ class InMemoryMongoCollection:
             self._data = {}
 
     def _save(self):
+        tmp_path = None
         try:
-            with open(self.filename, "w", encoding="utf-8") as f:
+            self.filename.parent.mkdir(parents=True, exist_ok=True)
+            tmp_path = self.filename.parent / f".{self.filename.name}.{uuid.uuid4().hex}.tmp"
+            with open(tmp_path, "w", encoding="utf-8") as f:
                 json.dump(list(self._data.values()), f, indent=2, ensure_ascii=False)
+            os.replace(tmp_path, self.filename)
+            tmp_path = None
         except Exception as e:
+            if tmp_path is not None:
+                try:
+                    tmp_path.unlink(missing_ok=True)
+                except Exception:
+                    pass
             print(f"Warning: Failed to save store to {self.filename}: {e}")
 
     def _match_doc(self, doc: Dict[str, Any], query: Dict[str, Any]) -> bool:
@@ -167,6 +215,10 @@ class InMemoryMongoCollection:
                     break
 
             if not found:
+                if isinstance(v, dict) and "$exists" in v:
+                    if bool(v["$exists"]):
+                        return False
+                    continue
                 if v is None:
                     continue
                 return False
@@ -174,7 +226,10 @@ class InMemoryMongoCollection:
             # Evaluate Operators
             if isinstance(v, dict):
                 for op, op_val in v.items():
-                    if op == "$regex":
+                    if op == "$exists":
+                        if bool(op_val) is False:
+                            return False
+                    elif op == "$regex":
                         pattern = re.compile(str(op_val), re.IGNORECASE)
                         if not pattern.search(str(curr or "")):
                             return False
@@ -214,17 +269,63 @@ class InMemoryMongoCollection:
                     return False
         return True
 
+    def _apply_update_operators(self, target_doc: Dict[str, Any], update: Dict[str, Any]) -> bool:
+        modified = False
+        if "$set" in update and isinstance(update["$set"], dict):
+            for k, v in update["$set"].items():
+                parts = k.split(".")
+                target = target_doc
+                for part in parts[:-1]:
+                    if part not in target or not isinstance(target[part], dict):
+                        target[part] = {}
+                    target = target[part]
+                target[parts[-1]] = copy.deepcopy(v)
+            modified = True
+        if "$inc" in update and isinstance(update["$inc"], dict):
+            for k, delta in update["$inc"].items():
+                parts = k.split(".")
+                target = target_doc
+                for part in parts[:-1]:
+                    if part not in target or not isinstance(target[part], dict):
+                        target[part] = {}
+                    target = target[part]
+                curr_val = target.get(parts[-1], 0)
+                if curr_val is None:
+                    curr_val = 0
+                target[parts[-1]] = curr_val + delta
+            modified = True
+        return modified
+
+    @staticmethod
+    def _sort_key_value(doc: Dict[str, Any], field: str):
+        curr: Any = doc
+        for part in field.split("."):
+            if isinstance(curr, dict) and part in curr:
+                curr = curr[part]
+            else:
+                curr = None
+                break
+        if curr is None:
+            return (0, 0, 0.0, "")
+        if isinstance(curr, (int, float)) and not isinstance(curr, bool):
+            return (1, 0, float(curr), "")
+        return (1, 1, 0.0, str(curr))
+
     def find(self, query: Optional[Dict[str, Any]] = None, projection: Optional[Dict[str, Any]] = None):
         query = query or {}
-        results = [doc for doc in self._data.values() if self._match_doc(doc, query)]
-        
+        with self._lock:
+            results = [copy.deepcopy(doc) for doc in self._data.values() if self._match_doc(doc, query)]
+
         class Cursor:
             def __init__(self, items):
                 self._items = items
 
             def sort(self, key, direction=1):
                 reverse = direction < 0
-                self._items.sort(key=lambda x: x.get(key, 0), reverse=reverse)
+                self._items.sort(
+                    key=lambda x: InMemoryMongoCollection._sort_key_value(x, key),
+                    reverse=reverse,
+                )
                 return self
 
             def skip(self, n):
@@ -250,110 +351,163 @@ class InMemoryMongoCollection:
         return Cursor(results)
 
     def find_one(self, query: Dict[str, Any]):
-        for doc in self._data.values():
-            if self._match_doc(doc, query):
-                return doc
+        with self._lock:
+            for doc in self._data.values():
+                if self._match_doc(doc, query):
+                    return copy.deepcopy(doc)
         return None
 
     def insert_one(self, doc: Dict[str, Any]):
-        doc_copy = copy.deepcopy(doc)
-        key = self._extract_doc_key(doc_copy)
-        self._data[key] = doc_copy
-        self._save()
-        class Result:
-            inserted_id = key
-        return Result()
-
-    def insert_many(self, docs: List[Dict[str, Any]]):
-        keys: List[str] = []
-        for doc in docs:
+        with self._lock:
             doc_copy = copy.deepcopy(doc)
             key = self._extract_doc_key(doc_copy)
+            if self.enforce_unique_key and key in self._data:
+                raise DuplicateKeyError(f"Duplicate key '{key}' in collection '{self.filename.name}'.")
+            self._check_compound_uniques(doc_copy)
             self._data[key] = doc_copy
-            keys.append(key)
-        self._save()
-        class Result:
-            inserted_ids = keys
-        return Result()
+            self._save()
+            class Result:
+                inserted_id = key
+            return Result()
+
+    def insert_many(self, docs: List[Dict[str, Any]]):
+        with self._lock:
+            staged: List[Tuple[str, Dict[str, Any]]] = []
+            for doc in docs:
+                doc_copy = copy.deepcopy(doc)
+                key = self._extract_doc_key(doc_copy)
+                if self.enforce_unique_key and (key in self._data or any(sk == key for sk, _ in staged)):
+                    raise DuplicateKeyError(f"Duplicate key '{key}' in collection '{self.filename.name}'.")
+                self._check_compound_uniques(doc_copy)
+                staged.append((key, doc_copy))
+            for key, doc_copy in staged:
+                self._data[key] = doc_copy
+            self._save()
+            class Result:
+                inserted_ids = [key for key, _ in staged]
+            return Result()
 
     def update_one(self, query: Dict[str, Any], update: Dict[str, Any], upsert: bool = False):
-        doc = self.find_one(query)
-        if doc is not None:
-            modified = 0
-            if "$set" in update and isinstance(update["$set"], dict):
-                for k, v in update["$set"].items():
-                    parts = k.split(".")
-                    target = doc
-                    for part in parts[:-1]:
-                        if part not in target or not isinstance(target[part], dict):
-                            target[part] = {}
-                        target = target[part]
-                    target[parts[-1]] = copy.deepcopy(v)
-                modified = 1
-                self._save()
-            class Result:
-                matched_count = 1
-                modified_count = modified
-                upserted_id = None
-            return Result()
-        elif upsert:
-            new_doc: Dict[str, Any] = {}
-            if "$setOnInsert" in update and isinstance(update["$setOnInsert"], dict):
-                new_doc.update(copy.deepcopy(update["$setOnInsert"]))
-            if "$set" in update and isinstance(update["$set"], dict):
-                for k, v in update["$set"].items():
-                    parts = k.split(".")
-                    target = new_doc
-                    for part in parts[:-1]:
-                        if part not in target or not isinstance(target[part], dict):
-                            target[part] = {}
-                        target = target[part]
-                    target[parts[-1]] = copy.deepcopy(v)
-            ins = self.insert_one(new_doc)
+        with self._lock:
+            matched_key = None
+            doc = None
+            for k, candidate in self._data.items():
+                if self._match_doc(candidate, query):
+                    matched_key = k
+                    doc = candidate
+                    break
+            if doc is not None:
+                candidate_copy = copy.deepcopy(doc)
+                modified = 1 if self._apply_update_operators(candidate_copy, update) else 0
+                if modified:
+                    self._check_compound_uniques(candidate_copy, ignore_key=matched_key)
+                    self._data[matched_key] = candidate_copy
+                    self._save()
+                class Result:
+                    matched_count = 1
+                    modified_count = modified
+                    upserted_id = None
+                return Result()
+            elif upsert:
+                new_doc: Dict[str, Any] = {}
+                if "$setOnInsert" in update and isinstance(update["$setOnInsert"], dict):
+                    new_doc.update(copy.deepcopy(update["$setOnInsert"]))
+                self._apply_update_operators(new_doc, update)
+                ins = self.insert_one(new_doc)
+                class Result:
+                    matched_count = 0
+                    modified_count = 1
+                    upserted_id = ins.inserted_id
+                return Result()
             class Result:
                 matched_count = 0
-                modified_count = 1
-                upserted_id = ins.inserted_id
+                modified_count = 0
+                upserted_id = None
             return Result()
-        class Result:
-            matched_count = 0
-            modified_count = 0
-            upserted_id = None
-        return Result()
+
+    def find_one_and_update(
+        self,
+        query: Dict[str, Any],
+        update: Dict[str, Any],
+        upsert: bool = False,
+        return_document: Any = False,
+    ):
+        with self._lock:
+            matched_key = None
+            doc = None
+            for k, candidate in self._data.items():
+                if self._match_doc(candidate, query):
+                    matched_key = k
+                    doc = candidate
+                    break
+
+            if doc is not None:
+                before = copy.deepcopy(doc)
+                candidate_copy = copy.deepcopy(doc)
+                if self._apply_update_operators(candidate_copy, update):
+                    self._check_compound_uniques(candidate_copy, ignore_key=matched_key)
+                    self._data[matched_key] = candidate_copy
+                    self._save()
+                return copy.deepcopy(candidate_copy) if bool(return_document) else before
+
+            if upsert:
+                new_doc: Dict[str, Any] = {}
+                if self.primary_key and isinstance(query.get(self.primary_key), (str, int)):
+                    new_doc[self.primary_key] = query[self.primary_key]
+                if "$setOnInsert" in update and isinstance(update["$setOnInsert"], dict):
+                    new_doc.update(copy.deepcopy(update["$setOnInsert"]))
+                self._apply_update_operators(new_doc, update)
+                key = self._extract_doc_key(new_doc)
+                if self.enforce_unique_key and key in self._data:
+                    raise DuplicateKeyError(f"Duplicate key '{key}' during atomic upsert.")
+                self._check_compound_uniques(new_doc)
+                self._data[key] = copy.deepcopy(new_doc)
+                self._save()
+                return copy.deepcopy(new_doc) if bool(return_document) else None
+
+            return None
 
     def delete_one(self, query: Dict[str, Any]):
-        doc = self.find_one(query)
-        if doc is not None:
-            key = self._extract_doc_key(doc)
-            if key not in self._data:
-                for k, v in self._data.items():
-                    if v is doc:
-                        key = k
-                        break
-            if key in self._data:
-                del self._data[key]
-                self._save()
-                class Result:
-                    deleted_count = 1
-                return Result()
-        class Result:
-            deleted_count = 0
-        return Result()
+        with self._lock:
+            doc = None
+            for candidate in self._data.values():
+                if self._match_doc(candidate, query):
+                    doc = candidate
+                    break
+            if doc is not None:
+                key = self._extract_doc_key(doc)
+                if key not in self._data:
+                    for k, v in self._data.items():
+                        if v is doc:
+                            key = k
+                            break
+                if key in self._data:
+                    del self._data[key]
+                    self._save()
+                    class Result:
+                        deleted_count = 1
+                    return Result()
+            class Result:
+                deleted_count = 0
+            return Result()
 
     def delete_many(self, query: Dict[str, Any]):
-        keys_to_delete = [k for k, doc in self._data.items() if self._match_doc(doc, query)]
-        for k in keys_to_delete:
-            del self._data[k]
-        self._save()
-        class Result:
-            deleted_count = len(keys_to_delete)
-        return Result()
+        with self._lock:
+            keys_to_delete = [k for k, doc in self._data.items() if self._match_doc(doc, query)]
+            for k in keys_to_delete:
+                del self._data[k]
+            self._save()
+            class Result:
+                deleted_count = len(keys_to_delete)
+            return Result()
 
     def count_documents(self, query: Dict[str, Any]) -> int:
-        return len([doc for doc in self._data.values() if self._match_doc(doc, query)])
+        with self._lock:
+            return len([doc for doc in self._data.values() if self._match_doc(doc, query)])
 
     def distinct(self, key: str, query: Optional[Dict[str, Any]] = None) -> List[Any]:
-        docs = [doc for doc in self._data.values() if self._match_doc(doc, query or {})]
+        with self._lock:
+            docs = [doc for doc in self._data.values() if self._match_doc(doc, query or {})]
         vals = set()
         for doc in docs:
             curr = doc
@@ -370,9 +524,15 @@ class InMemoryMongoCollection:
                     vals.add(curr)
         return sorted(list(vals), key=lambda x: str(x))
 
-    def create_index(self, *args, **kwargs):
-        # In-memory indices are no-ops
-        pass
+    def create_index(self, keys, *args, **kwargs):
+        if kwargs.get("unique"):
+            if isinstance(keys, (list, tuple)) and len(keys) > 1:
+                fields = tuple(item[0] if isinstance(item, (list, tuple)) else str(item) for item in keys)
+                with self._lock:
+                    if fields not in self.unique_compound_indexes:
+                        self.unique_compound_indexes.append(fields)
+            elif isinstance(keys, str) and keys == self.primary_key:
+                self.enforce_unique_key = True
 
 
 class MongoDatabaseWrapper:
@@ -385,12 +545,21 @@ class MongoDatabaseWrapper:
         self._fallback_lic_info = InMemoryMongoCollection(FALLBACK_LIC_INFO_FILE, default_master=DATA_DIR / "lic_information.json")
         self._fallback_free_benefits = InMemoryMongoCollection(FALLBACK_FREE_BENEFITS_FILE, default_master=DATA_DIR / "free_benefits_master.json", primary_key="benefit_id")
         self._fallback_source_registry = InMemoryMongoCollection(FALLBACK_SOURCE_REGISTRY_FILE, primary_key="source_id")
-        self._fallback_source_snapshots = InMemoryMongoCollection(FALLBACK_SOURCE_SNAPSHOTS_FILE, primary_key="snapshot_id")
+        self._fallback_source_snapshots = InMemoryMongoCollection(
+            FALLBACK_SOURCE_SNAPSHOTS_FILE,
+            primary_key="snapshot_id",
+            enforce_unique_key=True,
+            unique_compound_indexes=[("source_id", "sha256_hash")],
+        )
         self._fallback_candidate_updates = InMemoryMongoCollection(FALLBACK_CANDIDATE_UPDATES_FILE, primary_key="candidate_id")
         self._fallback_scheme_versions = InMemoryMongoCollection(FALLBACK_SCHEME_VERSIONS_FILE, primary_key="version_id")
         self._fallback_collector_runs = InMemoryMongoCollection(FALLBACK_COLLECTOR_RUNS_FILE, primary_key="run_id")
         self._fallback_audit_logs = InMemoryMongoCollection(FALLBACK_AUDIT_LOGS_FILE, primary_key="audit_id")
-        self._fallback_collector_locks = InMemoryMongoCollection(FALLBACK_COLLECTOR_LOCKS_FILE, primary_key="lock_id")
+        self._fallback_collector_locks = InMemoryMongoCollection(
+            FALLBACK_COLLECTOR_LOCKS_FILE,
+            primary_key="lock_id",
+            enforce_unique_key=True,
+        )
         self._collection_map = {
             "schemes": self._fallback_schemes,
             "users": self._fallback_users,
@@ -416,13 +585,15 @@ class MongoDatabaseWrapper:
 
 
 def init_db():
-    global _mongo_client, _db, _use_fallback
+    global _mongo_client, _db, _use_fallback, _snapshot_unique_index_ready, _snapshot_unique_index_error
     mongo_uri = get_mongodb_uri()
     db_name = get_database_name()
 
     if not mongo_uri:
         print(f"Notice: MONGODB_URI not configured. Activating persistent zero-downtime database driver ({db_name}).")
         _use_fallback = True
+        _snapshot_unique_index_ready = False
+        _snapshot_unique_index_error = None
         _db = MongoDatabaseWrapper()
         return
 
@@ -450,6 +621,8 @@ def init_db():
         _mongo_client = client
         _db = client[db_name]
         _use_fallback = False
+        _snapshot_unique_index_ready = False
+        _snapshot_unique_index_error = None
         print(f"Connected successfully to MongoDB at {masked_uri}/{db_name}")
 
         # Setup Indexes for schemes
@@ -504,7 +677,20 @@ def init_db():
         snap_col = _db["source_snapshots"]
         snap_col.create_index("snapshot_id", unique=True)
         snap_col.create_index("source_id")
-        snap_col.create_index("content_hash")
+        snap_col.create_index("sha256_hash")
+        try:
+            snap_col.create_index([("source_id", 1), ("sha256_hash", 1)], unique=True, name="uniq_source_sha256")
+            _snapshot_unique_index_ready = True
+            _snapshot_unique_index_error = None
+        except Exception as idx_exc:
+            # Never disconnect MongoDB or auto-delete existing records if legacy duplicates prevent unique index creation.
+            _snapshot_unique_index_ready = False
+            _snapshot_unique_index_error = (
+                "MongoDB unique compound index 'uniq_source_sha256' on source_snapshots is unavailable "
+                f"({mask_mongo_uri(str(idx_exc))}). Review and resolve duplicate (source_id, sha256_hash) "
+                "records manually before enabling snapshot collection."
+            )
+            print(f"Error: {_snapshot_unique_index_error}")
 
         cand_col = _db["candidate_updates"]
         cand_col.create_index("candidate_id", unique=True)
@@ -529,7 +715,23 @@ def init_db():
         err_msg = mask_mongo_uri(str(e))
         print(f"MongoDB connection notice ({masked_uri}): {err_msg}. Activating persistent zero-downtime database driver.")
         _use_fallback = True
+        _snapshot_unique_index_ready = False
+        _snapshot_unique_index_error = None
         _db = MongoDatabaseWrapper()
+
+
+def is_mongodb_active() -> bool:
+    """Return True when real MongoDB is initialized and fallback driver is not active."""
+    return (not _use_fallback) and (_db is not None) and (not isinstance(_db, MongoDatabaseWrapper))
+
+
+def is_snapshot_unique_index_ready() -> bool:
+    """Return True only when real MongoDB verified unique index 'uniq_source_sha256'."""
+    return bool(_snapshot_unique_index_ready)
+
+
+def get_snapshot_unique_index_error() -> Optional[str]:
+    return _snapshot_unique_index_error
 
 
 def get_db():

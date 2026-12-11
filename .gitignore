@@ -50,3 +50,4 @@ backend/data/scheme_versions_store.json
 backend/data/collector_runs_store.json
 backend/data/audit_logs_store.json
 backend/data/collector_locks_store.json
+backend/data/snapshots/

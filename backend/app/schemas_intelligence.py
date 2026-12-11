@@ -78,7 +78,7 @@ class SourceAccessPolicy(BaseModel):
     verification_state: AccessVerificationState = AccessVerificationState.PENDING_ACCESS_CHECK
     robots_checked_at: Optional[str] = None
     crawl_allowed: bool = False
-    min_delay_seconds: int = Field(default=5, ge=1, le=3600)
+    min_delay_seconds: int = Field(default=5, ge=5, le=3600)
     requires_agreement: bool = False
     notes: Optional[str] = None
 
@@ -88,11 +88,15 @@ class SourceCollectionMetadata(BaseModel):
 
     checking_frequency_hours: int = Field(default=168, ge=1, le=8760)
     last_checked_at: Optional[str] = None
+    next_check_at: Optional[str] = None
+    backoff_until: Optional[str] = None
     last_successful_fetch_at: Optional[str] = None
     last_content_change_at: Optional[str] = None
     last_content_hash: Optional[str] = None
     etag: Optional[str] = None
     last_modified: Optional[str] = None
+    last_http_status: Optional[int] = None
+    last_collection_status: Optional[str] = None
     error_count: int = Field(default=0, ge=0)
     consecutive_failures: int = Field(default=0, ge=0)
     last_error: Optional[str] = None
@@ -116,11 +120,15 @@ class SourceRegistryEntry(BaseModel):
     discovery_origin: DiscoveryOrigin = DiscoveryOrigin.CATALOG_SEED
 
     last_checked_at: Optional[str] = None
+    next_check_at: Optional[str] = None
+    backoff_until: Optional[str] = None
     last_successful_fetch_at: Optional[str] = None
     last_content_change_at: Optional[str] = None
     last_content_hash: Optional[str] = None
     etag: Optional[str] = None
     last_modified: Optional[str] = None
+    last_http_status: Optional[int] = None
+    last_collection_status: Optional[str] = None
 
     source_status: SourceRegistryStatus = SourceRegistryStatus.PENDING_ACCESS_CHECK
     reliability_level: ReliabilityLevel = ReliabilityLevel.PRIMARY_MINISTRY
@@ -169,7 +177,7 @@ class SourceAccessPolicyUpdateRequest(BaseModel):
     verification_state: Optional[AccessVerificationState] = None
     robots_checked_at: Optional[str] = None
     crawl_allowed: Optional[bool] = None
-    min_delay_seconds: Optional[int] = Field(default=None, ge=1, le=3600)
+    min_delay_seconds: Optional[int] = Field(default=None, ge=5, le=3600)
     requires_agreement: Optional[bool] = None
     notes: Optional[str] = None
     enabled: Optional[bool] = None
@@ -215,9 +223,59 @@ class AuditLogEntry(BaseModel):
         "source_access_policy_updated",
         "source_seeded",
         "source_disabled",
+        "source_marked_manual_only",
+        "source_collection_updated",
+        "collector_run_completed",
     ]
-    target_type: Literal["source_registry", "scheme", "candidate_update"] = "source_registry"
+    target_type: Literal["source_registry", "scheme", "candidate_update", "collector_run"] = "source_registry"
     target_id: str
     timestamp: str
-    actor_type: Literal["admin_api", "system_seed", "automation_policy"] = "admin_api"
+    actor_type: Literal["admin_api", "system_seed", "automation_policy", "collector_worker"] = "admin_api"
     change_summary: Dict[str, Any] = Field(default_factory=dict)
+
+
+class SourceSnapshot(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    snapshot_id: str
+    source_id: str
+    source_url: str
+    final_url: str
+    fetched_at: str
+    http_status: int
+    content_type: str
+    content_length: int = Field(..., ge=0)
+    etag: Optional[str] = None
+    last_modified: Optional[str] = None
+    sha256_hash: str = Field(..., min_length=64, max_length=64)
+    storage_reference: Optional[str] = None
+    content_excerpt: Optional[str] = None
+    collection_status: Literal["collected", "deduplicated"] = "collected"
+    created_at: str
+
+
+class CollectorRun(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    run_id: str
+    started_at: str
+    finished_at: Optional[str] = None
+    status: Literal["running", "completed", "completed_with_errors", "skipped_locked", "failed"] = "running"
+    sources_attempted: int = Field(default=0, ge=0)
+    sources_collected: int = Field(default=0, ge=0)
+    sources_not_modified: int = Field(default=0, ge=0)
+    sources_skipped: int = Field(default=0, ge=0)
+    sources_failed: int = Field(default=0, ge=0)
+    snapshots_created: int = Field(default=0, ge=0)
+    snapshots_deduplicated: int = Field(default=0, ge=0)
+    errors: List[str] = Field(default_factory=list)
+
+
+class CollectorLock(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    lock_id: str
+    owner_token: str
+    acquired_at: str
+    expires_at: str
+    purpose: str = "collector_run"
