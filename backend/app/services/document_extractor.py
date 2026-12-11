@@ -863,6 +863,9 @@ def extract_snapshot_document(
         discovered_links=list(parsed.get("discovered_links") or [])[:MAX_DISCOVERED_URLS],
         extracted_signals=signals,
         error_message=parsed.get("error_message"),
+        last_observed_at=utc_now_iso(),
+        intelligence_processing_status="pending",
+        intelligence_completed_pairs=[],
         created_at=utc_now_iso(),
     ).model_dump(mode="json")
 
@@ -901,6 +904,97 @@ def extract_snapshot_document(
         ) from exc
 
     return {"created": True, "deduplicated": False, "extraction": sanitize_mongo_doc(extraction_doc)}
+
+
+def get_extraction_by_snapshot_id(
+    snapshot_id: str,
+    *,
+    extraction_col=None,
+) -> Optional[Dict[str, Any]]:
+    col = extraction_col if extraction_col is not None else get_extracted_documents_collection()
+    doc = col.find_one({"snapshot_id": snapshot_id})
+    return sanitize_mongo_doc(doc) if doc else None
+
+
+def get_latest_extracted_document(
+    source_id: str,
+    *,
+    exclude_snapshot_id: Optional[str] = None,
+    only_usable: bool = True,
+    extraction_col=None,
+) -> Optional[Dict[str, Any]]:
+    """
+    Retrieve the most recently observed extracted document for source_id, optionally
+    excluding current_snapshot_id and filtering to usable ('extracted') baselines.
+    """
+    col = extraction_col if extraction_col is not None else get_extracted_documents_collection()
+    query: Dict[str, Any] = {"source_id": source_id}
+    if only_usable:
+        query["extraction_status"] = ExtractionStatus.EXTRACTED.value
+    docs = [sanitize_mongo_doc(d) for d in col.find(query)]
+    if exclude_snapshot_id:
+        docs = [d for d in docs if d.get("snapshot_id") != exclude_snapshot_id]
+    if not docs:
+        return None
+    docs.sort(
+        key=lambda d: (
+            str(d.get("last_observed_at") or d.get("fetched_at") or ""),
+            str(d.get("fetched_at") or ""),
+            str(d.get("created_at") or ""),
+            str(d.get("extraction_id") or ""),
+        ),
+        reverse=True,
+    )
+    return docs[0]
+
+
+def mark_extraction_observed(
+    extraction_id: str,
+    *,
+    observed_at: Optional[str] = None,
+    extraction_col=None,
+) -> Optional[Dict[str, Any]]:
+    """Update last_observed_at on an existing ExtractedDocument (without mutating SourceSnapshot)."""
+    col = extraction_col if extraction_col is not None else get_extracted_documents_collection()
+    ts = observed_at or utc_now_iso()
+    col.update_one({"extraction_id": extraction_id}, {"$set": {"last_observed_at": ts}}, upsert=False)
+    updated = col.find_one({"extraction_id": extraction_id})
+    return sanitize_mongo_doc(updated) if updated else None
+
+
+def mark_extraction_intelligence_outcome(
+    extraction_id: str,
+    *,
+    processing_status: str,
+    comparison_pair_key: Optional[str] = None,
+    previous_snapshot_id: Optional[str] = None,
+    error_message: Optional[str] = None,
+    extraction_col=None,
+) -> Optional[Dict[str, Any]]:
+    """Record comparison-pair completion or failure checkpoint on ExtractedDocument."""
+    col = extraction_col if extraction_col is not None else get_extracted_documents_collection()
+    existing = col.find_one({"extraction_id": extraction_id})
+    if not existing:
+        return None
+    clean = sanitize_mongo_doc(existing)
+    now_iso = utc_now_iso()
+    completed_pairs = list(clean.get("intelligence_completed_pairs") or [])
+    if processing_status == "completed" and comparison_pair_key and comparison_pair_key not in completed_pairs:
+        completed_pairs.append(comparison_pair_key)
+
+    updates: Dict[str, Any] = {
+        "intelligence_processing_status": processing_status,
+        "intelligence_previous_snapshot_id": previous_snapshot_id,
+        "intelligence_completed_pairs": completed_pairs,
+        "intelligence_error": error_message,
+    }
+    if processing_status == "completed":
+        updates["intelligence_completed_at"] = now_iso
+        updates["intelligence_error"] = None
+
+    col.update_one({"extraction_id": extraction_id}, {"$set": updates}, upsert=False)
+    refreshed = col.find_one({"extraction_id": extraction_id})
+    return sanitize_mongo_doc(refreshed) if refreshed else sanitize_mongo_doc({**clean, **updates})
 
 
 if __name__ == "__main__":

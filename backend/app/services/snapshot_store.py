@@ -285,3 +285,34 @@ def save_snapshot(
             "sha256_hash": sha256_hash,
             "snapshot": sanitize_mongo_doc(record),
         }
+
+
+def get_latest_snapshot_for_source(
+    source_id: str,
+    *,
+    preferred_sha256: Optional[str] = None,
+    snapshot_col=None,
+) -> Optional[Dict[str, Any]]:
+    """
+    Read-only lookup of the latest immutable snapshot for source_id.
+    When preferred_sha256 (e.g. from source_registry.last_content_hash) is known,
+    prefer that matching snapshot so A -> B -> A content reverts still resolve A cleanly.
+    """
+    col = snapshot_col if snapshot_col is not None else get_source_snapshots_collection()
+    if preferred_sha256:
+        matched = col.find_one({"source_id": source_id, "sha256_hash": preferred_sha256})
+        if matched:
+            return sanitize_mongo_doc(matched)
+
+    docs = [sanitize_mongo_doc(d) for d in col.find({"source_id": source_id})]
+    if not docs:
+        return None
+    docs.sort(
+        key=lambda d: (
+            str(d.get("fetched_at") or ""),
+            str(d.get("created_at") or ""),
+            str(d.get("snapshot_id") or ""),
+        ),
+        reverse=True,
+    )
+    return docs[0]

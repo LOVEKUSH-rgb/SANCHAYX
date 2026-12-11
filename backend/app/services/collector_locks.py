@@ -60,6 +60,43 @@ def acquire_collector_lock(
     return CollectorLock(**clean_doc)
 
 
+def renew_collector_lock(
+    lock_id: str,
+    owner_token: str,
+    *,
+    ttl_seconds: int = 600,
+    lock_col=None,
+    now_dt: Optional[datetime.datetime] = None,
+) -> Optional[CollectorLock]:
+    """
+    Atomically renew an unexpired lease ONLY if currently held by owner_token.
+    Returns updated CollectorLock if still owned and unexpired, or None if lease was lost or expired.
+    """
+    if not owner_token or ttl_seconds < 1:
+        return None
+    col = lock_col if lock_col is not None else get_collector_locks_collection()
+    now = now_dt if now_dt is not None else datetime.datetime.now(datetime.timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=datetime.timezone.utc)
+    now_iso = now.isoformat()
+    new_expires_iso = (now + datetime.timedelta(seconds=ttl_seconds)).isoformat()
+
+    doc = col.find_one_and_update(
+        {
+            "lock_id": lock_id,
+            "owner_token": owner_token,
+            "expires_at": {"$gt": now_iso},
+        },
+        {"$set": {"expires_at": new_expires_iso}},
+        upsert=False,
+        return_document=ReturnDocument.AFTER,
+    )
+    if not doc or doc.get("owner_token") != owner_token:
+        return None
+    clean_doc = {k: v for k, v in doc.items() if k != "_id"}
+    return CollectorLock(**clean_doc)
+
+
 def release_collector_lock(
     lock_id: str,
     owner_token: str,

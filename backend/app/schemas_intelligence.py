@@ -229,6 +229,8 @@ class AuditLogEntry(BaseModel):
         "snapshot_extracted",
         "snapshot_diff_completed",
         "candidate_update_generated",
+        "intelligence_source_processed",
+        "intelligence_batch_completed",
     ]
     target_type: Literal[
         "source_registry",
@@ -237,6 +239,7 @@ class AuditLogEntry(BaseModel):
         "collector_run",
         "snapshot",
         "extracted_document",
+        "intelligence_run",
     ] = "source_registry"
     target_id: str
     timestamp: str
@@ -268,9 +271,19 @@ class CollectorRun(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     run_id: str
+    pipeline_mode: Literal["collection_only", "intelligence_pipeline"] = "collection_only"
+    dry_run: bool = False
     started_at: str
     finished_at: Optional[str] = None
-    status: Literal["running", "completed", "completed_with_errors", "skipped_locked", "failed"] = "running"
+    status: Literal[
+        "running",
+        "completed",
+        "completed_with_errors",
+        "completed_dry_run",
+        "skipped_locked",
+        "lease_lost",
+        "failed",
+    ] = "running"
     sources_attempted: int = Field(default=0, ge=0)
     sources_collected: int = Field(default=0, ge=0)
     sources_not_modified: int = Field(default=0, ge=0)
@@ -278,7 +291,73 @@ class CollectorRun(BaseModel):
     sources_failed: int = Field(default=0, ge=0)
     snapshots_created: int = Field(default=0, ge=0)
     snapshots_deduplicated: int = Field(default=0, ge=0)
+    sources_extracted: int = Field(default=0, ge=0)
+    extractions_failed: int = Field(default=0, ge=0)
+    scanned_pdfs_flagged: int = Field(default=0, ge=0)
+    sources_changed: int = Field(default=0, ge=0)
+    sources_unchanged: int = Field(default=0, ge=0)
+    baselines_established: int = Field(default=0, ge=0)
+    candidates_created: int = Field(default=0, ge=0)
+    candidates_deduplicated: int = Field(default=0, ge=0)
+    source_outcomes: List[Dict[str, Any]] = Field(default_factory=list)
     errors: List[str] = Field(default_factory=list)
+
+
+class SourceProcessingOutcome(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    source_id: str
+    dry_run: bool = False
+    collection_status: Literal[
+        "collected",
+        "deduplicated",
+        "not_modified",
+        "skipped_robots",
+        "skipped_source_locked",
+        "skipped_dry_run",
+        "blocked_forbidden",
+        "unavailable",
+        "rate_limited",
+        "failed",
+        "lease_lost",
+        "not_run",
+    ]
+    snapshot_status: Literal["created", "reused_existing", "none"] = "none"
+    extraction_status: Literal[
+        "extracted",
+        "reused_existing",
+        "scanned_pdf_no_text",
+        "empty_document",
+        "unsupported_format",
+        "extraction_failed",
+        "skipped_dry_run",
+        "not_run",
+    ] = "not_run"
+    change_detection_status: Literal[
+        "meaningful_change_detected",
+        "no_meaningful_change",
+        "baseline_recorded",
+        "skipped_non_extractable",
+        "skipped_dry_run",
+        "not_run",
+    ] = "not_run"
+    candidate_generation_status: Literal[
+        "candidates_created",
+        "deduplicated_only",
+        "no_candidates_needed",
+        "skipped_dry_run",
+        "failed",
+        "not_run",
+    ] = "not_run"
+    human_review_status: Literal["pending_review", "not_applicable"] = "not_applicable"
+    current_snapshot_id: Optional[str] = None
+    previous_snapshot_id: Optional[str] = None
+    extraction_id: Optional[str] = None
+    comparison_pair_key: Optional[str] = None
+    candidates_created: int = Field(default=0, ge=0)
+    candidates_deduplicated: int = Field(default=0, ge=0)
+    skipped_stages: List[str] = Field(default_factory=list)
+    error_message: Optional[str] = None
 
 
 class CollectorLock(BaseModel):
@@ -373,6 +452,12 @@ class ExtractedDocument(BaseModel):
     discovered_links: List[Dict[str, Any]] = Field(default_factory=list)
     extracted_signals: Dict[str, Any] = Field(default_factory=dict)
     error_message: Optional[str] = None
+    last_observed_at: Optional[str] = None
+    intelligence_processing_status: Literal["pending", "completed", "failed"] = "pending"
+    intelligence_completed_at: Optional[str] = None
+    intelligence_previous_snapshot_id: Optional[str] = None
+    intelligence_completed_pairs: List[str] = Field(default_factory=list)
+    intelligence_error: Optional[str] = None
     created_at: str
 
 

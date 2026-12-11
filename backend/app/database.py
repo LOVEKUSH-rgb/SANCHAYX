@@ -346,11 +346,18 @@ class InMemoryMongoCollection:
                 self._items = items
 
             def sort(self, key, direction=1):
-                reverse = direction < 0
-                self._items.sort(
-                    key=lambda x: InMemoryMongoCollection._sort_key_value(x, key),
-                    reverse=reverse,
-                )
+                if isinstance(key, (list, tuple)):
+                    for field_name, dir_val in reversed(key):
+                        self._items.sort(
+                            key=lambda x, f=field_name: InMemoryMongoCollection._sort_key_value(x, f),
+                            reverse=(dir_val < 0),
+                        )
+                else:
+                    reverse = direction < 0
+                    self._items.sort(
+                        key=lambda x: InMemoryMongoCollection._sort_key_value(x, key),
+                        reverse=reverse,
+                    )
                 return self
 
             def skip(self, n):
@@ -785,6 +792,7 @@ def init_db():
         snap_col.create_index("snapshot_id", unique=True)
         snap_col.create_index("source_id")
         snap_col.create_index("sha256_hash")
+        snap_col.create_index([("source_id", 1), ("fetched_at", -1), ("created_at", -1)])
         snap_ok, snap_err = _ensure_unique_index_safe(
             snap_col,
             [("source_id", 1), ("sha256_hash", 1)],
@@ -808,6 +816,8 @@ def init_db():
         ext_col.create_index("source_id")
         ext_col.create_index("normalized_text_hash")
         ext_col.create_index("extraction_status")
+        ext_col.create_index([("source_id", 1), ("extraction_status", 1), ("fetched_at", -1), ("created_at", -1)])
+        ext_col.create_index([("source_id", 1), ("intelligence_processing_status", 1)])
         ext_ok, ext_err = _ensure_unique_index_safe(
             ext_col,
             "snapshot_id",
