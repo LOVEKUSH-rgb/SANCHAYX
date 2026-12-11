@@ -136,6 +136,7 @@ class SourceRegistryEntry(BaseModel):
     error_count: int = Field(default=0, ge=0)
     consecutive_failures: int = Field(default=0, ge=0)
     last_error: Optional[str] = None
+    last_access_check: Optional[Dict[str, Any]] = None
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
 
@@ -182,6 +183,42 @@ class SourceAccessPolicyUpdateRequest(BaseModel):
     notes: Optional[str] = None
     enabled: Optional[bool] = None
     source_status: Optional[SourceRegistryStatus] = None
+    collection_method: Optional[CollectionMethod] = None
+    source_url: Optional[str] = None
+    associated_scheme_ids: Optional[List[str]] = None
+    access_check_metadata: Optional[Dict[str, Any]] = None
+
+
+class SourceAccessCheckRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    source_url_override: Optional[str] = None
+
+
+class AccessCheckPreflightResult(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    source_id: str
+    checked_url: str
+    final_url: Optional[str] = None
+    checked_at: str
+    technical_accessible: bool
+    robots_allowed: bool
+    robots_status_reason: str
+    crawl_delay_seconds: float = Field(default=5.0, ge=5.0)
+    content_type: Optional[str] = None
+    content_type_supported: bool
+    http_status: Optional[int] = None
+    redirect_count: int = Field(default=0, ge=0)
+    official_domain_valid: bool
+    is_official_gov_domain: bool
+    likely_js_spa_shell: bool = False
+    empty_response: bool = False
+    terms_review_required: Literal[True] = True
+    administrator_approval_required: Literal[True] = True
+    recommended_collection_method: Literal["manual_only", "http_html", "http_pdf"] = "manual_only"
+    warnings: List[str] = Field(default_factory=list)
+    errors: List[str] = Field(default_factory=list)
 
 
 class JurisdictionCoverageItem(BaseModel):
@@ -231,6 +268,9 @@ class AuditLogEntry(BaseModel):
         "candidate_update_generated",
         "intelligence_source_processed",
         "intelligence_batch_completed",
+        "source_access_checked",
+        "collector_run_reconciled",
+        "intelligence_manual_run_requested",
         "candidate_evidence_validated",
         "candidate_more_evidence_requested",
         "candidate_rejected",
@@ -291,8 +331,11 @@ class CollectorRun(BaseModel):
         "completed_dry_run",
         "skipped_locked",
         "lease_lost",
+        "interrupted_stale_lock",
         "failed",
     ] = "running"
+    reconciled_at: Optional[str] = None
+    reconcile_reason: Optional[str] = None
     sources_attempted: int = Field(default=0, ge=0)
     sources_collected: int = Field(default=0, ge=0)
     sources_not_modified: int = Field(default=0, ge=0)

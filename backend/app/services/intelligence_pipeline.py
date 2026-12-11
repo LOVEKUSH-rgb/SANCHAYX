@@ -1,7 +1,11 @@
 """Stage 2B.2b Automated Government Data Intelligence Pipeline Orchestrator."""
 
+import argparse
 import datetime
+import json
+import os
 import random
+import sys
 import time
 import uuid
 from pathlib import Path
@@ -19,6 +23,7 @@ from app.database import (
     get_extracted_docs_unique_index_error,
     get_extracted_documents_collection,
     get_free_benefits_collection,
+    get_scheme_versions_collection,
     get_schemes_collection,
     get_snapshot_unique_index_error,
     get_source_registry_collection,
@@ -26,7 +31,9 @@ from app.database import (
     is_candidate_updates_unique_index_ready,
     is_extracted_docs_unique_index_ready,
     is_mongodb_active,
+    is_scheme_versions_unique_index_ready,
     is_snapshot_unique_index_ready,
+    supports_mongo_transactions,
 )
 from app.schemas_intelligence import (
     CollectorRun,
@@ -46,8 +53,8 @@ from app.services.document_extractor import (
     mark_extraction_intelligence_outcome,
     mark_extraction_observed,
 )
-from app.services.serialization import sanitize_mongo_doc
-from app.services.snapshot_store import get_latest_snapshot_for_source
+from app.services.serialization import sanitize_mongo_doc, sanitize_mongo_value
+from app.services.snapshot_store import get_latest_snapshot_for_source, get_snapshot_dir
 from app.services.source_collector import (
     DomainRateLimiter,
     RobotsPolicyCache,
@@ -62,6 +69,7 @@ from app.services.source_registry import (
 
 DEFAULT_SOURCE_LOCK_TTL_SECONDS = 300
 DEFAULT_BATCH_LOCK_TTL_SECONDS = 600
+MAX_PIPELINE_BATCH_LIMIT = 25
 
 
 class IntelligencePipelineError(RuntimeError):
@@ -592,6 +600,15 @@ def run_intelligence_pipeline_batch(
             source_outcomes=outcomes,
         ).model_dump(mode="json")
 
+    if eff_runs.count_documents({"status": "running"}) > 0:
+        reconcile_stale_collector_runs(
+            lock_id=lock_id,
+            run_col=eff_runs,
+            lock_col=eff_locks,
+            audit_col=eff_audit,
+            now_dt=lock_now_fn(),
+        )
+
     batch_lease = acquire_collector_lock(
         lock_id=lock_id,
         ttl_seconds=ttl_seconds,
@@ -789,3 +806,350 @@ def run_intelligence_pipeline_batch(
         raise IntelligencePipelineError(err_note) from exc
 
     return sanitize_mongo_doc({**run_doc, **final_updates})
+
+
+def reconcile_stale_collector_runs(
+    *,
+    lock_id: str = "stage2b_collector_global",
+    run_col=None,
+    lock_col=None,
+    audit_col=None,
+    now_dt: Optional[datetime.datetime] = None,
+) -> Dict[str, Any]:
+    """
+    Reconcile abandoned CollectorRun records left in 'running' status after an expired batch lease.
+    Never interrupts runs while an unexpired global batch lock is active. Preserves all run history.
+    """
+    eff_runs = run_col if run_col is not None else get_collector_runs_collection()
+    eff_locks = lock_col if lock_col is not None else get_collector_locks_collection()
+    eff_aud = audit_col if audit_col is not None else get_audit_logs_collection()
+
+    now = now_dt if now_dt is not None else _default_utc_now()
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=datetime.timezone.utc)
+    now_iso = now.isoformat()
+
+    active_lock = eff_locks.find_one({"lock_id": lock_id})
+    if active_lock and str(active_lock.get("expires_at") or "") > now_iso:
+        return {
+            "reconciled_count": 0,
+            "skipped_active_lock": True,
+            "reconciled_run_ids": [],
+        }
+
+    stale_running = [sanitize_mongo_doc(d) for d in eff_runs.find({"status": "running"})]
+    reconciled_ids: List[str] = []
+    reason = f"Global lease '{lock_id}' was absent or expired at {now_iso} while run remained 'running'."
+
+    for run in stale_running:
+        rid = str(run.get("run_id") or "")
+        if not rid:
+            continue
+        # Re-verify lock is still expired right before each atomic conditional transition
+        cur_lock = eff_locks.find_one({"lock_id": lock_id})
+        if cur_lock and str(cur_lock.get("expires_at") or "") > now_iso:
+            break
+
+        res = eff_runs.update_one(
+            {"run_id": rid, "status": "running"},
+            {
+                "$set": {
+                    "status": "interrupted_stale_lock",
+                    "finished_at": run.get("finished_at") or now_iso,
+                    "reconciled_at": now_iso,
+                    "reconcile_reason": reason,
+                }
+            },
+            upsert=False,
+        )
+        if getattr(res, "modified_count", 0) == 1:
+            try:
+                record_audit_event(
+                    action="collector_run_reconciled",
+                    target_type="collector_run",
+                    target_id=rid,
+                    actor_type="automation_policy",
+                    change_summary={
+                        "previous_status": "running",
+                        "new_status": "interrupted_stale_lock",
+                        "reconciled_at": now_iso,
+                        "reconcile_reason": reason,
+                    },
+                    audit_col=eff_aud,
+                )
+                reconciled_ids.append(rid)
+            except Exception as exc:
+                try:
+                    eff_runs.update_one(
+                        {"run_id": rid, "reconciled_at": now_iso},
+                        {
+                            "$set": {
+                                "status": "running",
+                                "finished_at": run.get("finished_at"),
+                                "reconciled_at": run.get("reconciled_at"),
+                                "reconcile_reason": run.get("reconcile_reason"),
+                            }
+                        },
+                        upsert=False,
+                    )
+                except Exception:
+                    pass
+                raise IntelligencePipelineError(
+                    f"Audit persistence failed after reconciling stale run '{rid}': {exc}"
+                ) from exc
+
+    return {
+        "reconciled_count": len(reconciled_ids),
+        "skipped_active_lock": False,
+        "reconciled_run_ids": reconciled_ids,
+    }
+
+
+def list_intelligence_runs(
+    *,
+    limit: int = 25,
+    page: int = 1,
+    status: Optional[str] = None,
+    run_col=None,
+) -> Dict[str, Any]:
+    """Return bounded, paginated CollectorRun history newest-first."""
+    eff_runs = run_col if run_col is not None else get_collector_runs_collection()
+    query: Dict[str, Any] = {}
+    if status and status.lower() != "all":
+        query["status"] = status
+
+    total = eff_runs.count_documents(query)
+    safe_limit = max(1, min(limit, 100))
+    safe_page = max(1, page)
+    skip = (safe_page - 1) * safe_limit
+
+    try:
+        docs = [
+            sanitize_mongo_doc(d)
+            for d in eff_runs.find(query).sort([("started_at", -1), ("run_id", -1)]).skip(skip).limit(safe_limit)
+        ]
+    except Exception:
+        all_docs = [sanitize_mongo_doc(d) for d in eff_runs.find(query)]
+        all_docs.sort(key=lambda d: (str(d.get("started_at") or ""), str(d.get("run_id") or "")), reverse=True)
+        docs = all_docs[skip : skip + safe_limit]
+
+    total_pages = max(1, (total + safe_limit - 1) // safe_limit)
+    return {
+        "items": docs,
+        "total": total,
+        "page": safe_page,
+        "limit": safe_limit,
+        "total_pages": total_pages,
+    }
+
+
+def build_intelligence_health(
+    *,
+    registry_col=None,
+    snapshot_col=None,
+    extraction_col=None,
+    candidate_col=None,
+    version_col=None,
+    run_col=None,
+    lock_col=None,
+    snapshot_dir: Optional[Path] = None,
+    now_dt: Optional[datetime.datetime] = None,
+) -> Dict[str, Any]:
+    """
+    Compute operational health metrics using bounded counts/queries without exposing secrets.
+    Distinguishes unknown/unmeasurable metrics (None) cleanly from verified zero (0).
+    """
+    eff_reg = registry_col if registry_col is not None else get_source_registry_collection()
+    eff_snap = snapshot_col if snapshot_col is not None else get_source_snapshots_collection()
+    eff_ext = extraction_col if extraction_col is not None else get_extracted_documents_collection()
+    eff_cand = candidate_col if candidate_col is not None else get_candidate_updates_collection()
+    eff_ver = version_col if version_col is not None else get_scheme_versions_collection()
+    eff_runs = run_col if run_col is not None else get_collector_runs_collection()
+    eff_locks = lock_col if lock_col is not None else get_collector_locks_collection()
+
+    now = now_dt if now_dt is not None else _default_utc_now()
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=datetime.timezone.utc)
+    now_iso = now.isoformat()
+
+    recent_runs = list_intelligence_runs(limit=10, page=1, run_col=eff_runs)["items"]
+    latest_run = recent_runs[0] if recent_runs else None
+
+    active_locks = [
+        {
+            "lock_id": d.get("lock_id"),
+            "purpose": d.get("purpose"),
+            "acquired_at": d.get("acquired_at"),
+            "expires_at": d.get("expires_at"),
+        }
+        for d in (sanitize_mongo_doc(raw) for raw in eff_locks.find({"expires_at": {"$gt": now_iso}}))
+    ]
+
+    enabled_cnt = eff_reg.count_documents({"enabled": True})
+    disabled_cnt = eff_reg.count_documents({"enabled": False})
+    backed_off_cnt = eff_reg.count_documents({"backoff_until": {"$gt": now_iso}})
+    http_429_cnt = eff_reg.count_documents({"last_http_status": 429})
+    degraded_cnt = eff_reg.count_documents({"source_status": {"$in": ["degraded", "blocked"]}})
+    failures_cnt = eff_reg.count_documents({"consecutive_failures": {"$gt": 0}})
+
+    snaps_total = eff_snap.count_documents({})
+    ext_ok_cnt = eff_ext.count_documents({"extraction_status": ExtractionStatus.EXTRACTED.value})
+    ext_fail_cnt = eff_ext.count_documents(
+        {
+            "extraction_status": {
+                "$in": [
+                    ExtractionStatus.EXTRACTION_FAILED.value,
+                    ExtractionStatus.EMPTY_DOCUMENT.value,
+                    ExtractionStatus.UNSUPPORTED_FORMAT.value,
+                ]
+            }
+        }
+    )
+    ocr_cnt = eff_ext.count_documents({"needs_ocr_review": True})
+
+    # Bounded read-only artifact availability check over up to latest 50 snapshots with local storage_reference
+    snap_base = get_snapshot_dir(snapshot_dir)
+    missing_artifact_warnings: Optional[int] = None
+    dir_available = snap_base.exists() and snap_base.is_dir()
+    dir_writable = bool(dir_available and os.access(snap_base, os.W_OK))
+
+    if dir_available:
+        resolved_base = snap_base.resolve()
+        missing_cnt = 0
+        try:
+            sample_snaps = [
+                sanitize_mongo_doc(d)
+                for d in eff_snap.find({"storage_reference": {"$exists": True}}).sort([("fetched_at", -1)]).limit(50)
+            ]
+        except Exception:
+            sample_snaps = []
+        for sp in sample_snaps:
+            ref = sp.get("storage_reference")
+            if not isinstance(ref, str) or not ref.strip():
+                continue
+            cand_p = (resolved_base / ref).resolve()
+            if not cand_p.is_relative_to(resolved_base) or not cand_p.exists() or not cand_p.is_file():
+                missing_cnt += 1
+        missing_artifact_warnings = missing_cnt
+
+    mongo_active = is_mongodb_active()
+    tx_supported, tx_reason = supports_mongo_transactions() if mongo_active else (False, "In-memory/local fallback active (no MongoDB cluster).")
+
+    snap_idx_ok = True if not mongo_active else is_snapshot_unique_index_ready()
+    ext_idx_ok = True if not mongo_active else is_extracted_docs_unique_index_ready()
+    cand_idx_ok = True if not mongo_active else is_candidate_updates_unique_index_ready()
+    ver_idx_ok = True if not mongo_active else is_scheme_versions_unique_index_ready()
+
+    return sanitize_mongo_value(
+        {
+            "checked_at": now_iso,
+            "collection": {
+                "recent_runs": recent_runs,
+                "last_run_at": latest_run.get("started_at") if latest_run else None,
+                "last_run_status": latest_run.get("status") if latest_run else None,
+                "running_jobs_count": eff_runs.count_documents({"status": "running"}),
+                "interrupted_runs_count": eff_runs.count_documents({"status": "interrupted_stale_lock"}),
+                "failed_runs_count": eff_runs.count_documents({"status": {"$in": ["failed", "lease_lost"]}}),
+                "active_locks": active_locks,
+                "enabled_sources_count": enabled_cnt,
+                "disabled_sources_count": disabled_cnt,
+                "backed_off_sources_count": backed_off_cnt,
+                "http_429_sources_count": http_429_cnt,
+                "degraded_sources_count": degraded_cnt,
+                "sources_with_failures_count": failures_cnt,
+            },
+            "documents": {
+                "snapshots_total": snaps_total,
+                "latest_run_snapshots_deduplicated": latest_run.get("snapshots_deduplicated") if latest_run else None,
+                "extraction_successes": ext_ok_cnt,
+                "extraction_failures": ext_fail_cnt,
+                "ocr_review_required_count": ocr_cnt,
+                "missing_artifact_warnings": missing_artifact_warnings,
+            },
+            "candidate_workflow": {
+                "pending_review_count": eff_cand.count_documents(
+                    {
+                        "approval_status": "pending_review",
+                        "$or": [{"review_substatus": "awaiting_review"}, {"review_substatus": {"$exists": False}}],
+                    }
+                ),
+                "needs_more_evidence_count": eff_cand.count_documents(
+                    {"approval_status": "pending_review", "review_substatus": "needs_more_evidence"}
+                ),
+                "approved_count": eff_cand.count_documents({"approval_status": "approved"}),
+                "rejected_count": eff_cand.count_documents({"approval_status": "rejected"}),
+                "superseded_count": eff_cand.count_documents({"approval_status": "superseded"}),
+                "failed_application_recovery_count": eff_cand.count_documents(
+                    {"application_status": "application_failed_requires_recovery"}
+                ),
+                "versions_total": eff_ver.count_documents({}),
+            },
+            "system_readiness": {
+                "mongodb_active": mongo_active,
+                "transaction_supported": tx_supported,
+                "transaction_reason": tx_reason,
+                "unique_indexes_ready": {
+                    "source_snapshots": snap_idx_ok,
+                    "extracted_documents": ext_idx_ok,
+                    "candidate_updates": cand_idx_ok,
+                    "scheme_versions": ver_idx_ok,
+                },
+                "snapshot_storage": {
+                    "available": dir_available,
+                    "writable": dir_writable,
+                    "custom_dir_configured": bool((os.getenv("SANCHAY_SNAPSHOT_DIR") or "").strip()),
+                },
+                "collector_ready": bool(snap_idx_ok and ext_idx_ok and cand_idx_ok and dir_writable and enabled_cnt > 0),
+            },
+        }
+    )
+
+
+def _run_cli(argv: Optional[List[str]] = None) -> int:
+    """Safe bounded CLI runner for scheduled or manual operator invocation (defaults to dry-run)."""
+    parser = argparse.ArgumentParser(
+        prog="python -m app.services.intelligence_pipeline",
+        description="Run bounded Stage 2 Intelligence Pipeline batch (dry-run by default).",
+    )
+    parser.add_argument(
+        "--limit",
+        type=int,
+        default=5,
+        help=f"Maximum due approved sources to process (1..{MAX_PIPELINE_BATCH_LIMIT}).",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        default=False,
+        help="Run in strictly read-only dry-run mode (default unless --execute-live is specified).",
+    )
+    parser.add_argument(
+        "--execute-live",
+        action="store_true",
+        default=False,
+        help="Explicitly authorize non-dry-run batch execution across already-approved enabled sources.",
+    )
+    args = parser.parse_args(argv)
+
+    if args.dry_run and args.execute_live:
+        print(json.dumps({"error": "Conflicting flags: cannot combine --dry-run and --execute-live."}))
+        return 2
+    if args.limit < 1 or args.limit > MAX_PIPELINE_BATCH_LIMIT:
+        print(json.dumps({"error": f"Invalid --limit {args.limit}; must be between 1 and {MAX_PIPELINE_BATCH_LIMIT}."}))
+        return 2
+
+    eff_dry_run = not args.execute_live
+    try:
+        from app.database import init_db
+        if os.getenv("MONGODB_URI") or os.getenv("SANCHAY_CLI_INIT_DB", "true").lower() == "true":
+            init_db()
+        res = run_intelligence_pipeline_batch(limit=args.limit, dry_run=eff_dry_run)
+        print(json.dumps(sanitize_mongo_value(res), indent=2, default=str))
+        return 1 if res.get("status") in {"failed", "lease_lost"} else 0
+    except Exception as exc:
+        print(json.dumps({"error": str(exc)}))
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(_run_cli())

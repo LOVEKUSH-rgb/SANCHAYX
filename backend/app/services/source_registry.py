@@ -47,6 +47,7 @@ _FORBIDDEN_HOSTNAMES = {
 _FORBIDDEN_SUFFIXES = (".local", ".localhost", ".internal", ".arpa", ".home.arpa", ".lan")
 _SENSITIVE_AUDIT_KEYS = {"password", "secret", "token", "api_key", "x-admin-key", "authorization", "credentials"}
 _NON_STANDARD_IPV4_PART_RE = re.compile(r"^(?:0[xX][0-9a-fA-F]+|[0-9]+)$")
+ACCESS_CHECK_MAX_AGE_SECONDS = 7 * 24 * 3600  # 7 days max freshness for pre-flight access checks
 
 
 class AuditPersistenceError(RuntimeError):
@@ -463,6 +464,7 @@ def update_source_access_policy(
     col=None,
     audit_col=None,
     actor_type: str = "admin_api",
+    reviewer_id: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """Update access_policy / enabled / source_status with atomic transaction or rollback on audit failure."""
     registry_col = col if col is not None else get_source_registry_collection()
@@ -475,7 +477,15 @@ def update_source_access_policy(
     previous_snapshot = copy.deepcopy(
         {
             k: existing.get(k)
-            for k in ("access_policy", "enabled", "source_status", "updated_at")
+            for k in (
+                "access_policy",
+                "enabled",
+                "source_status",
+                "collection_method",
+                "source_url",
+                "associated_scheme_ids",
+                "updated_at",
+            )
             if k in existing
         }
     )
@@ -485,6 +495,80 @@ def update_source_access_policy(
     for key in ("verification_state", "robots_checked_at", "crawl_allowed", "min_delay_seconds", "requires_agreement", "notes"):
         if key in patch_dict:
             current_policy[key] = patch_dict[key]
+
+    next_url = str(clean_existing.get("source_url") or "")
+    existing_domain = str(clean_existing.get("official_domain") or "").strip().lower()
+    if "source_url" in patch_dict:
+        proposed_url = str(patch_dict["source_url"]).strip()
+        norm_url, _ = validate_and_normalize_source_url(proposed_url, existing_domain or None)
+        if next_url.lower().startswith("https://") and norm_url.lower().startswith("http://"):
+            raise ValueError("Cannot downgrade an existing HTTPS source_url to insecure HTTP.")
+        next_url = norm_url
+
+    next_method = str(
+        patch_dict.get("collection_method") or clean_existing.get("collection_method") or CollectionMethod.MANUAL_ONLY.value
+    ).lower()
+    if next_method not in {
+        CollectionMethod.MANUAL_ONLY.value,
+        CollectionMethod.HTTP_HTML.value,
+        CollectionMethod.HTTP_PDF.value,
+    }:
+        raise ValueError(
+            f"Unsupported Stage 2D collection_method transition '{next_method}'; allowed: manual_only, http_html, http_pdf."
+        )
+
+    prev_method = str(clean_existing.get("collection_method") or CollectionMethod.MANUAL_ONLY.value).lower()
+    if next_method != CollectionMethod.MANUAL_ONLY.value:
+        last_check = clean_existing.get("last_access_check") if isinstance(clean_existing.get("last_access_check"), dict) else None
+        if prev_method == CollectionMethod.MANUAL_ONLY.value or "collection_method" in patch_dict:
+            if not last_check:
+                raise ValueError(
+                    "Cannot transition source to an automated collection_method before running read-only access pre-flight."
+                )
+            checked_at_raw = str(last_check.get("checked_at") or "").strip()
+            try:
+                checked_dt = datetime.datetime.fromisoformat(checked_at_raw)
+                if checked_dt.tzinfo is None:
+                    checked_dt = checked_dt.replace(tzinfo=datetime.timezone.utc)
+            except Exception as exc:
+                raise ValueError("Access pre-flight timestamp is missing or malformed; run a fresh access check.") from exc
+            age_secs = (datetime.datetime.now(datetime.timezone.utc) - checked_dt).total_seconds()
+            if age_secs > ACCESS_CHECK_MAX_AGE_SECONDS or age_secs < -60:
+                raise ValueError(
+                    "Access pre-flight evidence has expired or is invalid (> 7 days old); run a fresh access check first."
+                )
+            if last_check.get("checked_url") != next_url:
+                raise ValueError(
+                    "Current source_url does not match last_access_check URL; run a fresh access pre-flight on this URL first."
+                )
+            if not last_check.get("technical_accessible") or not last_check.get("official_domain_valid"):
+                raise ValueError(
+                    "Access pre-flight did not verify technical accessibility and valid official domain."
+                )
+            if not last_check.get("robots_allowed"):
+                raise ValueError(
+                    "Cannot switch to automated collection while robots.txt blocks or failed verification."
+                )
+            if not last_check.get("content_type_supported"):
+                raise ValueError(
+                    "Cannot switch to automated collection because fetched content type is unsupported."
+                )
+            rec_method = str(last_check.get("recommended_collection_method") or "").lower()
+            if rec_method and rec_method != next_method:
+                raise ValueError(
+                    f"Access pre-flight recommended '{rec_method}', not '{next_method}'."
+                )
+            if (
+                current_policy.get("verification_state") != AccessVerificationState.APPROVED_FOR_COLLECTION.value
+                or current_policy.get("crawl_allowed") is not True
+            ):
+                raise ValueError(
+                    "Automated collection_method requires administrator authorization (verification_state='approved_for_collection' and crawl_allowed=True)."
+                )
+
+    next_assoc_ids = clean_existing.get("associated_scheme_ids") or []
+    if "associated_scheme_ids" in patch_dict:
+        next_assoc_ids = [str(s).strip() for s in (patch_dict["associated_scheme_ids"] or []) if isinstance(s, str) and s.strip()]
 
     next_enabled = patch_dict.get("enabled", clean_existing.get("enabled", False))
     next_status = patch_dict.get("source_status", clean_existing.get("source_status", SourceRegistryStatus.PENDING_ACCESS_CHECK.value))
@@ -501,8 +585,16 @@ def update_source_access_policy(
             )
         next_enabled = False
 
+    if next_enabled and next_method == CollectionMethod.MANUAL_ONLY.value:
+        if patch_dict.get("enabled") is True:
+            raise ValueError("Cannot enable automated collection while collection_method is 'manual_only'.")
+        next_enabled = False
+
     updated_candidate = {
         **clean_existing,
+        "source_url": next_url,
+        "collection_method": next_method,
+        "associated_scheme_ids": next_assoc_ids,
         "access_policy": current_policy,
         "enabled": bool(next_enabled),
         "source_status": next_status,
@@ -510,21 +602,33 @@ def update_source_access_policy(
     }
     validated = SourceRegistryEntry(**updated_candidate)
     updates_to_persist = {
+        "source_url": validated.source_url,
+        "collection_method": validated.collection_method.value,
+        "associated_scheme_ids": list(validated.associated_scheme_ids),
         "access_policy": validated.access_policy.model_dump(mode="json"),
         "enabled": validated.enabled,
         "source_status": validated.source_status.value,
         "updated_at": validated.updated_at,
     }
+    if "access_check_metadata" in patch_dict and isinstance(patch_dict["access_check_metadata"], dict):
+        updates_to_persist["access_check_metadata"] = _scrub_audit_payload(patch_dict["access_check_metadata"])
+
     audit_entry = _build_audit_entry(
         action="source_access_policy_updated",
         target_type="source_registry",
         target_id=source_id,
         actor_type=actor_type,
         change_summary={
-            "verification_state": validated.access_policy.verification_state.value,
-            "crawl_allowed": validated.access_policy.crawl_allowed,
-            "enabled": validated.enabled,
-            "source_status": validated.source_status.value,
+            "reviewed_by": reviewer_id,
+            "previous": previous_snapshot,
+            "updated": {
+                "verification_state": validated.access_policy.verification_state.value,
+                "crawl_allowed": validated.access_policy.crawl_allowed,
+                "collection_method": validated.collection_method.value,
+                "source_url": validated.source_url,
+                "enabled": validated.enabled,
+                "source_status": validated.source_status.value,
+            },
         },
     )
 

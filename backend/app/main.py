@@ -16,7 +16,8 @@ load_dotenv(override=False)
 
 
 from app.database import init_db, get_schemes_collection, get_lic_plans_collection, get_free_benefits_collection, get_source_registry_collection
-from app.routers import schemes, recommendations, compare, sakhi, admin, eligibility, auth, lic, free_benefits, pre_deployment_test, financial_journey, sources, candidates
+from app.routers import schemes, recommendations, compare, sakhi, admin, eligibility, auth, lic, free_benefits, pre_deployment_test, financial_journey, sources, candidates, intelligence
+from app.services.admin_auth import is_strict_admin_environment
 from seed_master import seed_master_schemes, MASTER_DATA_PATH
 from seed_lic import seed_lic_database
 from app.services.source_discovery import seed_source_registry_if_missing
@@ -34,11 +35,43 @@ app = FastAPI(
     redoc_url="/redoc"
 )
 
-# CORS Configuration
+def _resolve_cors_configuration():
+    raw_allowlist = (os.getenv("ALLOWED_CORS_ORIGINS") or "").strip()
+    if raw_allowlist:
+        origins = [o.strip().rstrip("/") for o in raw_allowlist.split(",") if o.strip()]
+        if origins:
+            allow_creds = "*" not in origins
+            return origins, allow_creds
+
+    origins = []
+    frontend_url = (os.getenv("FRONTEND_URL") or "").strip().rstrip("/")
+    if frontend_url:
+        origins.append(frontend_url)
+
+    if not is_strict_admin_environment():
+        for local_origin in (
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+            "http://localhost:3003",
+            "http://127.0.0.1:3003",
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+        ):
+            if local_origin not in origins:
+                origins.append(local_origin)
+        return origins, True
+
+    if origins:
+        return origins, True
+    # Preserve unconfigured deployments without violating CORS spec (no credentials with '*')
+    return ["*"], False
+
+
+_cors_origins, _cors_credentials = _resolve_cors_configuration()
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=_cors_origins,
+    allow_credentials=_cors_credentials,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -153,6 +186,7 @@ api_router.include_router(sakhi.router)
 api_router.include_router(admin.router)
 api_router.include_router(sources.router)
 api_router.include_router(candidates.router)
+api_router.include_router(intelligence.router)
 api_router.include_router(eligibility.router)
 api_router.include_router(auth.router)
 api_router.include_router(lic.router, prefix="/lic")
@@ -175,6 +209,7 @@ app.include_router(sakhi.router)
 app.include_router(admin.router)
 app.include_router(sources.router)
 app.include_router(candidates.router)
+app.include_router(intelligence.router)
 app.include_router(eligibility.router)
 app.include_router(auth.router)
 app.include_router(lic.router, prefix="/lic")

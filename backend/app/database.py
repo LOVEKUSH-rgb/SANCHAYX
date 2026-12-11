@@ -799,6 +799,8 @@ def init_db():
         src_col.create_index("source_status")
         src_col.create_index("source_type")
         src_col.create_index("official_domain")
+        src_col.create_index("backoff_until")
+        src_col.create_index("last_http_status")
 
         snap_col = _db["source_snapshots"]
         snap_col.create_index("snapshot_id", unique=True)
@@ -910,6 +912,8 @@ def init_db():
 
         run_col = _db["collector_runs"]
         run_col.create_index("run_id", unique=True)
+        run_col.create_index([("started_at", -1), ("run_id", -1)])
+        run_col.create_index("status")
 
         audit_col = _db["audit_logs"]
         audit_col.create_index("audit_id", unique=True)

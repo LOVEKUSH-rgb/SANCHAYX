@@ -2,15 +2,19 @@
 
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
+from starlette.concurrency import run_in_threadpool
 
 from app.database import get_audit_logs_collection
 from app.schemas_intelligence import (
+    ReviewerContext,
+    SourceAccessCheckRequest,
     SourceAccessPolicyUpdateRequest,
     SourceRegistryCreateRequest,
     SourceRegistrySummary,
 )
-from app.services.admin_auth import verify_admin_key
+from app.services.admin_auth import verify_admin_key, verify_admin_reviewer
 from app.services.serialization import sanitize_mongo_doc, sanitize_mongo_value
+from app.services.source_access_check import run_source_access_preflight
 from app.services.source_registry import (
     AuditPersistenceError,
     build_coverage_summary,
@@ -82,10 +86,44 @@ def admin_register_source(payload: SourceRegistryCreateRequest):
         raise HTTPException(status_code=status_code, detail=msg)
 
 
-@router.patch("/{source_id}/access-policy", response_model=Dict[str, Any])
-def admin_update_source_access_policy(source_id: str, patch: SourceAccessPolicyUpdateRequest):
+@router.post("/{source_id}/check-access", response_model=Dict[str, Any])
+async def admin_check_source_access(
+    source_id: str,
+    payload: Optional[SourceAccessCheckRequest] = None,
+    reviewer: ReviewerContext = Depends(verify_admin_reviewer),
+):
+    """Execute read-only SSRF-safe technical pre-flight check without altering approval or enabling source."""
+    override_url = payload.source_url_override if payload else None
     try:
-        updated = update_source_access_policy(source_id, patch, actor_type="admin_api")
+        result = await run_in_threadpool(
+            run_source_access_preflight,
+            source_id,
+            source_url_override=override_url,
+            actor_type="admin_api",
+            reviewer_id=reviewer.reviewer_id,
+        )
+        return sanitize_mongo_value({"success": True, "preflight": result})
+    except AuditPersistenceError as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+    except ValueError as exc:
+        msg = str(exc)
+        status_code = 404 if "not found" in msg.lower() else 400
+        raise HTTPException(status_code=status_code, detail=msg)
+
+
+@router.patch("/{source_id}/access-policy", response_model=Dict[str, Any])
+def admin_update_source_access_policy(
+    source_id: str,
+    patch: SourceAccessPolicyUpdateRequest,
+    reviewer: ReviewerContext = Depends(verify_admin_reviewer),
+):
+    try:
+        updated = update_source_access_policy(
+            source_id,
+            patch,
+            actor_type="admin_api",
+            reviewer_id=reviewer.reviewer_id,
+        )
     except AuditPersistenceError as exc:
         raise HTTPException(status_code=500, detail=str(exc))
     except ValueError as exc:

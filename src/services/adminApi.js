@@ -132,3 +132,17 @@ export async function fetchCandidateAuditLogs(adminKey, operatorLabel = '', limi
   });
   return handleAdminResponse(res);
 }
+
+export async function fetchIntelligenceHealth(adminKey, operatorLabel = '') {
+  const res = await fetch(`${API_BASE_URL}/api/admin/intelligence/health`, {
+    headers: buildAdminHeaders(adminKey, operatorLabel, false),
+  });
+  return handleAdminResponse(res);
+}
+
+export async function fetchIntelligenceRuns(adminKey, operatorLabel = '', limit = 15) {
+  const res = await fetch(`${API_BASE_URL}/api/admin/intelligence/runs?limit=${limit}`, {
+    headers: buildAdminHeaders(adminKey, operatorLabel, false),
+  });
+  return handleAdminResponse(res);
+}

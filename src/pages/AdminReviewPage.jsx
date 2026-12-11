@@ -25,7 +25,31 @@ import {
   supersedeAdminCandidate,
   fetchCandidateVersionHistory,
   fetchCandidateAuditLogs,
+  fetchIntelligenceHealth,
+  fetchIntelligenceRuns,
 } from '../services/adminApi';
+
+const PORTAL_ONLY_FIELD_PATHS = new Set([
+  'extraction.needs_ocr_review',
+  'extraction.status',
+  'external_links_observed',
+  'fees_or_charges',
+  'monetary_values_review',
+]);
+
+function formatAdminError(err) {
+  const status = err?.status;
+  const msg = err?.message || 'Unexpected server error';
+  if (status === 403) return `HTTP 403 — Admin authentication failure: ${msg}`;
+  if (status === 409) return `HTTP 409 — Conflict / stale candidate: ${msg}`;
+  if (status === 422) return `HTTP 422 — Validation failure: ${msg}`;
+  if (status === 503) return `HTTP 503 — Transaction unavailable: ${msg}`;
+  return status ? `HTTP ${status}: ${msg}` : msg;
+}
+
+function formatMetric(val) {
+  return val === null || val === undefined ? 'N/A (unknown)' : String(val);
+}
 
 const QUEUE_TABS = [
   { id: 'awaiting_review', label: 'Pending Review', approval_status: 'pending_review', review_substatus: 'awaiting_review' },
@@ -73,6 +97,9 @@ export const AdminReviewPage = () => {
 
   const [versions, setVersions] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
+  const [opsHealth, setOpsHealth] = useState(null);
+  const [opsRuns, setOpsRuns] = useState([]);
+  const [showOpsPanel, setShowOpsPanel] = useState(true);
   const [historyView, setHistoryView] = useState('candidate'); // 'candidate' | 'versions' | 'audits'
 
   // Decision inputs
@@ -91,7 +118,7 @@ export const AdminReviewPage = () => {
     const tab = QUEUE_TABS.find((t) => t.id === tabId) || QUEUE_TABS[0];
     setQueueLoading(true);
     try {
-      const [qRes, vRes, aRes] = await Promise.all([
+      const [qRes, vRes, aRes, hRes, rRes] = await Promise.all([
         fetchAdminCandidates(key, opLabel, {
           approval_status: tab.approval_status,
           review_substatus: tab.review_substatus,
@@ -101,17 +128,21 @@ export const AdminReviewPage = () => {
         }),
         fetchCandidateVersionHistory(key, opLabel, { limit: 25 }),
         fetchCandidateAuditLogs(key, opLabel, 30),
+        fetchIntelligenceHealth(key, opLabel),
+        fetchIntelligenceRuns(key, opLabel, 10),
       ]);
       setQueueData(qRes);
       setVersions(vRes || []);
       setAuditLogs(aRes || []);
+      setOpsHealth(hRes || null);
+      setOpsRuns(rRes?.items || []);
     } catch (err) {
       if (err.status === 403) {
         setIsUnlocked(false);
         setAdminKey('');
-        setAuthError(err.message || 'Invalid admin key.');
+        setAuthError(formatAdminError(err));
       } else {
-        setActionFeedback({ type: 'error', message: err.message });
+        setActionFeedback({ type: 'error', message: formatAdminError(err) });
       }
     } finally {
       setQueueLoading(false);
@@ -135,7 +166,13 @@ export const AdminReviewPage = () => {
       setClosedDate('');
       setTransitionNote('');
     } catch (err) {
-      setActionFeedback({ type: 'error', message: err.message });
+      if (err.status === 403) {
+        setIsUnlocked(false);
+        setAdminKey('');
+        setAuthError(formatAdminError(err));
+      } else {
+        setActionFeedback({ type: 'error', message: formatAdminError(err) });
+      }
     } finally {
       setDetailLoading(false);
     }
@@ -156,7 +193,7 @@ export const AdminReviewPage = () => {
       setAdminKeyInput('');
       setIsUnlocked(true);
     } catch (err) {
-      setAuthError(err.message || 'Authentication failed.');
+      setAuthError(formatAdminError(err));
     } finally {
       setUnlocking(false);
     }
@@ -260,10 +297,16 @@ export const AdminReviewPage = () => {
       await loadDetail(adminKey, operatorLabel, cid);
       await loadQueueAndHistory(adminKey, operatorLabel, activeTab, riskFilter, queueData.page || 1);
     } catch (err) {
-      setActionFeedback({
-        type: 'error',
-        message: err.status === 409 ? `Conflict (HTTP 409): ${err.message}` : err.message,
-      });
+      if (err.status === 403) {
+        setIsUnlocked(false);
+        setAdminKey('');
+        setAuthError(formatAdminError(err));
+      } else {
+        setActionFeedback({
+          type: 'error',
+          message: formatAdminError(err),
+        });
+      }
     } finally {
       setActionBusy(false);
     }
@@ -272,7 +315,22 @@ export const AdminReviewPage = () => {
   const cand = detail?.candidate;
   const val = detail?.validation;
   const isPending = cand?.approval_status === 'pending_review';
-  const isPortalOnly = cand && (!val?.catalog_mutation_allowed || cand.target_entity_type === 'portal_source' || !cand.scheme_id);
+  const fieldPath = String(cand?.field_path || '');
+  const isPortalOnly = Boolean(
+    cand &&
+      (cand.target_entity_type === 'portal_source' ||
+        !cand.scheme_id ||
+        PORTAL_ONLY_FIELD_PATHS.has(fieldPath) ||
+        fieldPath.endsWith('_unpaired_review')),
+  );
+  const isMappedCatalogBlocked = Boolean(
+    !isPortalOnly &&
+      val &&
+      (!val.technical_provenance_valid ||
+        !val.catalog_mutation_allowed ||
+        val.stale_detected ||
+        val.newer_snapshot_conflict),
+  );
 
   return (
     <div className="min-h-screen bg-[#F8FAF8] text-[#202B26] flex flex-col">
@@ -351,6 +409,114 @@ export const AdminReviewPage = () => {
           </div>
         ) : (
           <div className="space-y-6">
+            {/* Top-Level Operational Error / Status Feedback Banner */}
+            {actionFeedback && (
+              <div
+                role="alert"
+                className={`p-3.5 rounded-2xl text-xs border flex items-center justify-between gap-3 ${
+                  actionFeedback.type === 'success'
+                    ? 'bg-[#E7F1EB] border-[#176B50]/30 text-[#176B50]'
+                    : 'bg-red-50 border-red-200 text-red-700'
+                }`}
+              >
+                <span className="font-medium">{actionFeedback.message}</span>
+                <button
+                  type="button"
+                  onClick={() => setActionFeedback(null)}
+                  className="text-[11px] font-semibold underline shrink-0"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            {/* Compact Read-Only Operations Summary Panel */}
+            <div className="bg-white border border-[#E7ECE8] rounded-2xl p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#202B26]">
+                  <ShieldCheck className="w-4 h-4 text-[#176B50]" />
+                  Operations Summary (Read-Only Telemetry)
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowOpsPanel((prev) => !prev)}
+                  className="text-xs font-semibold text-[#176B50] hover:underline"
+                >
+                  {showOpsPanel ? 'Hide Summary' : 'Show Summary'}
+                </button>
+              </div>
+              {showOpsPanel && (
+                opsHealth ? (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+                      <div className="p-2.5 rounded-xl bg-[#FAFAFC] border border-[#E7ECE8]">
+                        <div className="text-[11px] text-[#66736C]">Sources (Enabled / Dis.)</div>
+                        <div className="font-bold text-[#202B26] mt-0.5">
+                          {formatMetric(opsHealth.collection?.enabled_sources_count)} / {formatMetric(opsHealth.collection?.disabled_sources_count)}
+                        </div>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-[#FAFAFC] border border-[#E7ECE8]">
+                        <div className="text-[11px] text-[#66736C]">Latest Collector Run</div>
+                        <div className="font-bold text-[#202B26] mt-0.5 truncate">
+                          {opsHealth.collection?.last_run_status || 'None yet'}
+                        </div>
+                        <div className="text-[10px] text-[#66736C]">
+                          Running: {formatMetric(opsHealth.collection?.running_jobs_count)} • Int/Fail: {formatMetric((opsHealth.collection?.interrupted_runs_count ?? 0) + (opsHealth.collection?.failed_runs_count ?? 0))}
+                        </div>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-[#FAFAFC] border border-[#E7ECE8]">
+                        <div className="text-[11px] text-[#66736C]">429 / Backoff Sources</div>
+                        <div className="font-bold text-[#202B26] mt-0.5">
+                          {formatMetric(opsHealth.collection?.http_429_sources_count)} / {formatMetric(opsHealth.collection?.backed_off_sources_count)}
+                        </div>
+                        <div className="text-[10px] text-[#66736C]">
+                          Degraded: {formatMetric(opsHealth.collection?.degraded_sources_count)}
+                        </div>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-[#FAFAFC] border border-[#E7ECE8]">
+                        <div className="text-[11px] text-[#66736C]">Snapshots / OCR / Miss.</div>
+                        <div className="font-bold text-[#202B26] mt-0.5">
+                          {formatMetric(opsHealth.documents?.snapshots_total)} / {formatMetric(opsHealth.documents?.ocr_review_required_count)} / {formatMetric(opsHealth.documents?.missing_artifact_warnings)}
+                        </div>
+                        <div className="text-[10px] text-[#66736C]">
+                          Extract OK/Fail: {formatMetric(opsHealth.documents?.extraction_successes)}/{formatMetric(opsHealth.documents?.extraction_failures)}
+                        </div>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-[#FAFAFC] border border-[#E7ECE8]">
+                        <div className="text-[11px] text-[#66736C]">Pending / Evidence / Rec.</div>
+                        <div className="font-bold text-[#176B50] mt-0.5">
+                          {formatMetric(opsHealth.candidate_workflow?.pending_review_count)} / {formatMetric(opsHealth.candidate_workflow?.needs_more_evidence_count)} / {formatMetric(opsHealth.candidate_workflow?.failed_application_recovery_count)}
+                        </div>
+                        <div className="text-[10px] text-[#66736C]">
+                          Versions: {formatMetric(opsHealth.candidate_workflow?.versions_total)}
+                        </div>
+                      </div>
+                      <div className={`p-2.5 rounded-xl border ${
+                        opsHealth.system_readiness?.transaction_supported
+                          ? 'bg-[#E7F1EB]/60 border-[#176B50]/25'
+                          : 'bg-amber-50 border-amber-200'
+                      }`}>
+                        <div className="text-[11px] text-[#66736C]">Mongo Transactions</div>
+                        <div className="font-bold text-[#202B26] mt-0.5">
+                          {opsHealth.system_readiness?.transaction_supported ? 'Ready (Replica Set)' : 'Unavailable / Fallback'}
+                        </div>
+                        <div className="text-[10px] text-[#66736C] truncate" title={opsHealth.system_readiness?.transaction_reason || ''}>
+                          {opsHealth.system_readiness?.mongodb_active ? 'Mongo Connected' : 'In-Memory Mode'}
+                        </div>
+                      </div>
+                    </div>
+                    {opsRuns.length > 0 && (
+                      <div className="text-[11px] text-[#66736C]">
+                        Recent runs: {opsRuns.slice(0, 3).map((r) => `${r.run_id} (${r.status})`).join(' • ')}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="text-xs text-[#66736C]">Operations health metrics unavailable.</div>
+                )
+              )}
+            </div>
+
             {/* Queue Controls */}
             <div className="bg-white border border-[#E7ECE8] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap gap-2">
@@ -714,6 +880,12 @@ export const AdminReviewPage = () => {
                           </div>
                         )}
 
+                        {isMappedCatalogBlocked && (
+                          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                            Catalog application is blocked ({val?.blocking_issues?.join('; ') || 'see validation issues above'}). Reject or mark superseded rather than approving.
+                          </div>
+                        )}
+
                         <div className="flex flex-wrap gap-2">
                           {isPortalOnly ? (
                             <button
@@ -727,7 +899,7 @@ export const AdminReviewPage = () => {
                           ) : (
                             <button
                               type="button"
-                              disabled={actionBusy || Boolean(val?.stale_detected || val?.newer_snapshot_conflict)}
+                              disabled={actionBusy || isMappedCatalogBlocked}
                               onClick={() => runDecisionAction('approve')}
                               className="px-4 py-2 rounded-xl bg-[#176B50] hover:bg-[#125540] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
                             >
