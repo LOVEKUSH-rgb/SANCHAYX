@@ -13,13 +13,32 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 root_env = BACKEND_DIR.parent / ".env"
 backend_env = BACKEND_DIR / ".env"
 
-# Cloud/System environment variables (e.g. Render dashboard) take highest priority.
-# Load root .env first, then backend .env as secondary, but NEVER override existing env vars.
-if root_env.exists():
-    load_dotenv(root_env, override=False)
-if backend_env.exists():
-    load_dotenv(backend_env, override=False)
-load_dotenv(override=False)
+
+def load_configured_env_file() -> Optional[Path]:
+    """Load explicit SANCHAY_ENV_FILE cleanly without mixing ordinary .env, or fall back to standard .env."""
+    explicit = (os.getenv("SANCHAY_ENV_FILE") or "").strip()
+    if explicit:
+        cand = Path(explicit)
+        if not cand.is_absolute():
+            rel_backend = BACKEND_DIR / cand
+            rel_root = BACKEND_DIR.parent / cand
+            cand = rel_backend if rel_backend.exists() else rel_root
+        if not cand.exists() or not cand.is_file():
+            raise FileNotFoundError(f"Configured SANCHAY_ENV_FILE does not exist: '{explicit}'")
+        load_dotenv(cand, override=False)
+        return cand
+
+    # Cloud/System environment variables (e.g. Render dashboard) take highest priority.
+    # Load root .env first, then backend .env as secondary, but NEVER override existing env vars.
+    if root_env.exists():
+        load_dotenv(root_env, override=False)
+    if backend_env.exists():
+        load_dotenv(backend_env, override=False)
+    load_dotenv(override=False)
+    return None
+
+
+load_configured_env_file()
 
 
 def get_mongodb_uri() -> Optional[str]:

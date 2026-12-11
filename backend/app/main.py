@@ -1,21 +1,10 @@
 import os
 from fastapi import FastAPI, APIRouter, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
-from pathlib import Path
-from dotenv import load_dotenv
 
-BACKEND_DIR = Path(__file__).resolve().parent.parent
-root_env = BACKEND_DIR.parent / ".env"
-backend_env = BACKEND_DIR / ".env"
+from app.database import init_db, get_schemes_collection, get_lic_plans_collection, get_free_benefits_collection, get_source_registry_collection, load_configured_env_file
 
-if root_env.exists():
-    load_dotenv(root_env, override=False)
-if backend_env.exists():
-    load_dotenv(backend_env, override=False)
-load_dotenv(override=False)
-
-
-from app.database import init_db, get_schemes_collection, get_lic_plans_collection, get_free_benefits_collection, get_source_registry_collection
+load_configured_env_file()
 from app.routers import schemes, recommendations, compare, sakhi, admin, eligibility, auth, lic, free_benefits, pre_deployment_test, financial_journey, sources, candidates, intelligence
 from app.services.admin_auth import is_strict_admin_environment
 from seed_master import seed_master_schemes, MASTER_DATA_PATH

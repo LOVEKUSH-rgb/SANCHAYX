@@ -45,6 +45,7 @@ def _mask_uri_safe(uri: str) -> str:
 
 
 def _validate_staging_environment() -> Tuple[str, str]:
+    db_mod.load_configured_env_file()
     enabled = (os.getenv("SANCHAY_ENABLE_STAGING_MONGO_TESTS") or "").strip().lower() == "true"
     authorized = (os.getenv("SANCHAY_STAGING_AUTHORIZED") or "").strip().lower() == "true"
     if not (enabled and authorized):
