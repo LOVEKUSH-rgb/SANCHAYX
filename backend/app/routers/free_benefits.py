@@ -36,6 +36,84 @@ def serialize_doc(doc: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     return clean
 
 
+def _extract_canonical_benefit_jurisdictions(doc: Dict[str, Any]):
+    """Resolve canonical state/UT and All India applicability conservatively without guessing."""
+    from app.services.jurisdictions import normalize_jurisdiction
+
+    canonical_states = set()
+    is_all_india = False
+
+    def _add(raw_val: Any):
+        nonlocal is_all_india
+        if not isinstance(raw_val, str) or not raw_val.strip():
+            return
+        canon = normalize_jurisdiction(raw_val.strip())
+        if not canon:
+            return
+        if canon == "All India":
+            is_all_india = True
+        else:
+            canonical_states.add(canon)
+
+    _add(doc.get("state"))
+    allowed = (doc.get("structured_eligibility") or {}).get("allowed_states")
+    if isinstance(allowed, list):
+        for st in allowed:
+            _add(st)
+
+    return is_all_india, canonical_states
+
+
+def _benefit_matches_state(doc: Dict[str, Any], target_state: str) -> bool:
+    """Include All India / Central benefits plus benefits matching the selected canonical State/UT."""
+    from app.services.jurisdictions import normalize_jurisdiction
+
+    canon_target = normalize_jurisdiction(target_state.strip())
+    if not canon_target:
+        # Unknown or ambiguous jurisdiction filter must not expose state-specific benefits arbitrarily
+        return False
+
+    is_all_india, canonical_states = _extract_canonical_benefit_jurisdictions(doc)
+    if canon_target == "All India":
+        return is_all_india
+    return is_all_india or (canon_target in canonical_states)
+
+
+def _benefit_matches_query(doc: Dict[str, Any], raw_q: str) -> bool:
+    """Token-aware keyword search with canonical state/UT alias awareness."""
+    from app.services.jurisdictions import normalize_jurisdiction
+
+    trimmed = raw_q.strip()
+    if not trimmed:
+        return True
+    tokens = [tok for tok in re.split(r"[\s\-_/]+", trimmed.lower()) if tok]
+    if not tokens:
+        return True
+
+    allowed = (doc.get("structured_eligibility") or {}).get("allowed_states")
+    allowed_str = " ".join(str(x) for x in allowed) if isinstance(allowed, list) else ""
+    searchable = " ".join([
+        str(doc.get("name", "")),
+        str(doc.get("benefit", "")),
+        str(doc.get("eligibility_text", "")),
+        str(doc.get("state", "")),
+        allowed_str,
+        str(doc.get("category", "")),
+        str(doc.get("benefit_type", "")),
+        str(doc.get("benefit_id", ""))
+    ]).lower()
+
+    if all(tok in searchable for tok in tokens):
+        return True
+
+    q_juris = normalize_jurisdiction(trimmed)
+    if q_juris and q_juris != "All India":
+        _, canonical_states = _extract_canonical_benefit_jurisdictions(doc)
+        return q_juris in canonical_states
+
+    return False
+
+
 @router.get("", response_model=List[Dict[str, Any]], summary="List & filter Free Benefits & Assistance")
 def list_free_benefits(
     state: Optional[str] = Query(None, description="Filter by State or 'All India'"),
@@ -50,31 +128,19 @@ def list_free_benefits(
     Returns free benefits matching specified filter parameters.
     By default returns active_listed programs; pass include_discontinued=true or status=discontinued for historical records.
     """
-    from app.services.jurisdictions import normalize_jurisdiction
     col = get_free_benefits_collection()
     query: Dict[str, Any] = {}
 
-    if isinstance(state, str) and state.strip().lower() != "all":
-        st_clean = normalize_jurisdiction(state.strip()) or state.strip()
-        if st_clean.lower() in ("all india", "central"):
-            query["$or"] = [{"state": "All India"}, {"level": "central"}]
-        else:
-            query["$or"] = [
-                {"state": {"$regex": f"^{re.escape(st_clean)}$", "$options": "i"}},
-                {"state": "All India"},
-                {"level": "central"}
-            ]
-
-    if isinstance(level, str) and level.strip().lower() != "all":
+    if isinstance(level, str) and level.strip() and level.strip().lower() != "all":
         query["level"] = {"$regex": f"^{re.escape(level.strip())}$", "$options": "i"}
 
-    if isinstance(category, str) and category.strip().lower() != "all":
+    if isinstance(category, str) and category.strip() and category.strip().lower() != "all":
         query["category"] = {"$regex": f"^{re.escape(category.strip())}$", "$options": "i"}
 
-    if isinstance(benefit_type, str) and benefit_type.strip().lower() != "all":
+    if isinstance(benefit_type, str) and benefit_type.strip() and benefit_type.strip().lower() != "all":
         query["benefit_type"] = {"$regex": f"^{re.escape(benefit_type.strip())}$", "$options": "i"}
 
-    if isinstance(status, str) and status.strip().lower() != "all":
+    if isinstance(status, str) and status.strip() and status.strip().lower() != "all":
         query["status"] = status.strip()
     elif not (isinstance(include_discontinued, bool) and include_discontinued):
         query["status"] = "active_listed"
@@ -82,23 +148,18 @@ def list_free_benefits(
     raw_docs = list(col.find(query))
     docs = [serialize_doc(d) for d in raw_docs if d]
 
+    if isinstance(state, str) and state.strip() and state.strip().lower() != "all":
+        docs = [d for d in docs if _benefit_matches_state(d, state)]
+        from app.services.jurisdictions import normalize_jurisdiction
+        canon_target = normalize_jurisdiction(state.strip())
+        if canon_target and canon_target != "All India":
+            docs.sort(
+                key=lambda d: 0 if canon_target in _extract_canonical_benefit_jurisdictions(d)[1] else 1
+            )
+
     # Search keyword filtering if query is provided
     if isinstance(q, str) and q.strip():
-        q_norm = q.strip().lower()
-        filtered = []
-        for d in docs:
-            searchable = " ".join([
-                str(d.get("name", "")),
-                str(d.get("benefit", "")),
-                str(d.get("eligibility_text", "")),
-                str(d.get("state", "")),
-                str(d.get("category", "")),
-                str(d.get("benefit_type", "")),
-                str(d.get("benefit_id", ""))
-            ]).lower()
-            if q_norm in searchable:
-                filtered.append(d)
-        return filtered
+        docs = [d for d in docs if _benefit_matches_query(d, q)]
 
     return docs
 

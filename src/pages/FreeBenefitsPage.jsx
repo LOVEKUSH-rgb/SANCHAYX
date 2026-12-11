@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from 'react';
-import { Sparkles, Search, Filter, ShieldCheck, CheckCircle2, Gift, Building2, MapPin, ExternalLink, ArrowRight, RefreshCw, SlidersHorizontal, Bookmark } from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Sparkles, Search, Filter, ShieldCheck, CheckCircle2, Gift, Building2, MapPin, ExternalLink, ArrowRight, RefreshCw, SlidersHorizontal, Bookmark, X } from 'lucide-react';
 import { Navbar } from '../components/layout/Navbar';
 import { Footer } from '../components/layout/Footer';
 import { SakhiFloatingButton } from '../components/assistant/SakhiFloatingButton';
 import { SakhiChatPanel } from '../components/assistant/SakhiChatPanel';
 import { getFreeBenefits } from '../services/api';
-import { FALLBACK_FREE_BENEFITS, filterLocalFreeBenefits } from '../data/freeBenefitsFallback';
+import { FALLBACK_FREE_BENEFITS, filterLocalFreeBenefits, benefitMatchesStateFilter, extractBenefitJurisdictions } from '../data/freeBenefitsFallback';
 import { INDIAN_STATES, INDIAN_UNION_TERRITORIES } from '../data/indiaJurisdictions';
 import { FreeBenefitDetailsModal } from '../components/free_benefits/FreeBenefitDetailsModal';
 import { FreeBenefitEligibilityModal } from '../components/free_benefits/FreeBenefitEligibilityModal';
@@ -13,29 +13,71 @@ import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { localizeFreeBenefit, getLocalizedCommonText, getLocalizedBenefitType } from '../utils/contentLocalizer';
 
+const STATE_NAMES = new Set(INDIAN_STATES.map((s) => s.name));
+const UT_NAMES = new Set(INDIAN_UNION_TERRITORIES.map((u) => u.name));
+
 export const FreeBenefitsPage = () => {
   const { t, currentLang } = useLanguage();
   const { savedPlanIds, addToMyPlans, removeFromMyPlans, isAuthenticated, openAuthModal } = useAuth();
   const [sakhiChatOpen, setSakhiChatOpen] = useState(false);
 
-  const [benefits, setBenefits] = useState(
-    FALLBACK_FREE_BENEFITS.filter(b => b.status === 'active_listed')
-  );
-  const [loading, setLoading] = useState(false);
+  const [benefits, setBenefits] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedLevel, setSelectedLevel] = useState('all');
   const [selectedState, setSelectedState] = useState('all');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedBenefitType, setSelectedBenefitType] = useState('all');
   const [activeOnly, setActiveOnly] = useState(true);
 
+  const requestIdRef = useRef(0);
+
   // Modals
   const [selectedBenefit, setSelectedBenefit] = useState(null);
   const [eligibilityBenefit, setEligibilityBenefit] = useState(null);
 
-  const fetchBenefits = async () => {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const handleLevelChange = (newLevel) => {
+    setSelectedLevel(newLevel);
+    if (newLevel === 'central') {
+      setSelectedState('all');
+    } else if (newLevel === 'state' && (UT_NAMES.has(selectedState) || selectedState === 'All India')) {
+      setSelectedState('all');
+    } else if (newLevel === 'ut' && (STATE_NAMES.has(selectedState) || selectedState === 'All India')) {
+      setSelectedState('all');
+    }
+  };
+
+  const handleStateChange = (newState) => {
+    setSelectedState(newState);
+    if (newState === 'all') return;
+    if (newState === 'All India') {
+      if (selectedLevel === 'state' || selectedLevel === 'ut') {
+        setSelectedLevel('all');
+      }
+      return;
+    }
+    if (selectedLevel === 'central') {
+      setSelectedLevel('all');
+    } else if (selectedLevel === 'ut' && STATE_NAMES.has(newState)) {
+      setSelectedLevel('all');
+    } else if (selectedLevel === 'state' && UT_NAMES.has(newState)) {
+      setSelectedLevel('all');
+    }
+  };
+
+  const fetchBenefits = useCallback(async (overrideSearch) => {
+    const reqId = ++requestIdRef.current;
+    const effectiveQuery = overrideSearch !== undefined ? overrideSearch : debouncedSearch;
     setLoading(true);
     const params = {
       level: selectedLevel !== 'all' ? selectedLevel : undefined,
@@ -44,35 +86,44 @@ export const FreeBenefitsPage = () => {
       benefit_type: selectedBenefitType !== 'all' ? selectedBenefitType : undefined,
       status: activeOnly ? 'active_listed' : undefined,
       include_discontinued: !activeOnly,
-      q: searchQuery.trim() || undefined
+      q: effectiveQuery.trim() || undefined
     };
 
     try {
       const data = await getFreeBenefits(params);
-      if (data && Array.isArray(data) && data.length > 0) {
-        setBenefits(data);
+      if (reqId !== requestIdRef.current) return;
+      if (Array.isArray(data)) {
+        const safeFiltered = selectedState !== 'all'
+          ? data.filter((b) => benefitMatchesStateFilter(b, selectedState))
+          : data;
+        setBenefits(safeFiltered);
       } else {
         setBenefits(filterLocalFreeBenefits(params));
       }
     } catch (err) {
+      if (reqId !== requestIdRef.current) return;
       console.warn('Free Benefits fetch notice, using verified local dataset:', err);
       setBenefits(filterLocalFreeBenefits(params));
     } finally {
-      setLoading(false);
+      if (reqId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
-  };
+  }, [selectedLevel, selectedState, selectedCategory, selectedBenefitType, activeOnly, debouncedSearch]);
 
   useEffect(() => {
     fetchBenefits();
-  }, [selectedLevel, selectedState, selectedCategory, selectedBenefitType, activeOnly]);
+  }, [fetchBenefits]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    fetchBenefits();
+    setDebouncedSearch(searchQuery);
+    fetchBenefits(searchQuery);
   };
 
   const handleResetFilters = () => {
     setSearchQuery('');
+    setDebouncedSearch('');
     setSelectedLevel('all');
     setSelectedState('all');
     setSelectedCategory('all');
@@ -115,8 +166,18 @@ export const FreeBenefitsPage = () => {
                   placeholder="Search by benefit name, free coaching, PMGKAY, state, or keywords..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-11 pr-4 py-3 rounded-2xl bg-[#060b08] border border-emerald-500/25 text-xs sm:text-sm font-medium text-white placeholder:text-slate-500 focus:border-emerald-400 focus:outline-hidden transition-colors"
+                  className="w-full pl-11 pr-10 py-3 rounded-2xl bg-[#060b08] border border-emerald-500/25 text-xs sm:text-sm font-medium text-white placeholder:text-slate-500 focus:border-emerald-400 focus:outline-hidden transition-colors"
                 />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear free benefits search"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-white transition-colors cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
               </div>
 
               <button
@@ -145,7 +206,7 @@ export const FreeBenefitsPage = () => {
                 </label>
                 <select
                   value={selectedLevel}
-                  onChange={(e) => setSelectedLevel(e.target.value)}
+                  onChange={(e) => handleLevelChange(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl bg-[#060b08] border border-emerald-500/25 font-bold text-white focus:border-emerald-400 focus:outline-hidden"
                 >
                   <option value="all" className="bg-[#0c1611] text-white">All Levels (Central + State + UT)</option>
@@ -162,7 +223,7 @@ export const FreeBenefitsPage = () => {
                 </label>
                 <select
                   value={selectedState}
-                  onChange={(e) => setSelectedState(e.target.value)}
+                  onChange={(e) => handleStateChange(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl bg-[#060b08] border border-emerald-500/25 font-bold text-white focus:border-emerald-400 focus:outline-hidden"
                 >
                   <option value="all" className="bg-[#0c1611] text-white">All States, UTs & Central</option>
@@ -235,9 +296,22 @@ export const FreeBenefitsPage = () => {
               </label>
 
               <span className="text-xs font-mono font-bold text-slate-400">
-                {activeOnly
-                  ? `${benefits.length} active benefit(s) found`
-                  : `${benefits.length} benefit(s) found (${benefits.filter((b) => b.status === 'discontinued').length} discontinued)`}
+                {(() => {
+                  const baseCount = activeOnly
+                    ? `${benefits.length} active benefit(s) found`
+                    : `${benefits.length} benefit(s) found (${benefits.filter((b) => b.status === 'discontinued').length} discontinued)`;
+                  if (selectedState === 'all' || selectedState === 'All India') {
+                    return baseCount;
+                  }
+                  const stateSpecificCount = benefits.filter((b) =>
+                    extractBenefitJurisdictions(b).canonicalStates.has(selectedState)
+                  ).length;
+                  const allIndiaCount = benefits.filter((b) =>
+                    !extractBenefitJurisdictions(b).canonicalStates.has(selectedState) &&
+                    extractBenefitJurisdictions(b).isAllIndia
+                  ).length;
+                  return `${baseCount} (${stateSpecificCount} ${selectedState} + ${allIndiaCount} All India)`;
+                })()}
               </span>
             </div>
 

@@ -6,7 +6,7 @@ export const isProductionDomain = () => {
 
 const getApiBaseUrl = () => {
   const isProd = isProductionDomain();
-  const envUrl = import.meta.env.VITE_API_URL;
+  const envUrl = import.meta.env?.VITE_API_URL;
   if (envUrl && envUrl.trim()) {
     const trimmed = envUrl.trim().replace(/\/+$/, '');
     if (isProd && (trimmed.includes('localhost') || trimmed.includes('127.0.0.1'))) {
@@ -21,9 +21,9 @@ const getApiBaseUrl = () => {
 };
 
 export const API_BASE_URL = getApiBaseUrl();
-import { calculateLocalRecommendations } from './clientEngine';
-import { FALLBACK_FREE_BENEFITS, filterLocalFreeBenefits } from '../data/freeBenefitsFallback';
-import { calculateFinancialHealth as calculateLocalFinancialHealth } from './financialCalculations';
+import { calculateLocalRecommendations } from './clientEngine.js';
+import { FALLBACK_FREE_BENEFITS, filterLocalFreeBenefits } from '../data/freeBenefitsFallback.js';
+import { calculateFinancialHealth as calculateLocalFinancialHealth } from './financialCalculations.js';
 
 /**
  * Health check to verify backend connectivity
@@ -50,7 +50,11 @@ export async function fetchSchemes(params = {}) {
       if (params.category && params.category !== 'all' && params.category !== 'ALL') query.append('category', params.category);
       if (params.search) query.append('search', params.search);
       if (params.goal && params.goal !== 'all') query.append('goal', params.goal);
+      if (params.level && params.level !== 'all') query.append('level', params.level);
       if (params.state && params.state !== 'all') query.append('state', params.state);
+      if (params.state_only) query.append('state_only', 'true');
+      if (params.include_legacy) query.append('include_legacy', 'true');
+      if (params.active_only !== undefined) query.append('active_only', String(params.active_only));
       if (params.verified !== undefined) query.append('verified', params.verified);
       if (params.page) query.append('page', params.page);
       if (params.limit) query.append('limit', params.limit);
@@ -144,53 +148,120 @@ export async function checkEligibility(schemeId, profile, goal = null) {
 /**
  * Post recommendation request to Deterministic Two-Stage Engine
  */
-export async function postRecommendation(profile, goal, preferences, categoryFilter = 'all', schemeIdFilter = null) {
+export async function postRecommendation(
+  profile = {},
+  goal = {},
+  preferences = {},
+  categoryFilter = 'all',
+  schemeIdFilter = null,
+  options = {}
+) {
+  const { timeoutMs = 10000, signal: externalSignal } = options;
+
+  // On remote static hosting without a configured backend URL, evaluate locally without hanging on SPA rewrites
+  if (
+    typeof window !== 'undefined' &&
+    isProductionDomain() &&
+    (!API_BASE_URL || API_BASE_URL.includes('127.0.0.1') || API_BASE_URL.includes('localhost'))
+  ) {
+    return calculateLocalRecommendations(profile, goal, preferences, categoryFilter, schemeIdFilter);
+  }
+
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      clearTimeout(timeoutId);
+      const cancelErr = new Error('Recommendation request was cancelled.');
+      cancelErr.name = 'AbortError';
+      throw cancelErr;
+    }
+    externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+
   try {
+    const safeProfile = profile || {};
+    const safeGoal = goal || {};
+    const safePreferences = preferences || {};
     const res = await fetch(`${API_BASE_URL}/api/recommendations`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
       body: JSON.stringify({
         profile: {
-          persona: profile.persona || profile.life_stage || 'young_professional',
-          life_stage: profile.persona || profile.lifeStage || 'young_professional',
-          saving_for: profile.savingFor || profile.saving_for || 'self',
-          age: profile.age !== undefined && profile.age !== null ? Number(profile.age) : null,
-          gender: profile.gender || 'all',
-          state: profile.state || null,
-          residency: profile.residency || profile.residency_status || 'Resident Indian',
-          residency_status: profile.residencyStatus || profile.residency_status || 'resident',
-          occupation: profile.occupation || 'salaried',
-          annual_income: profile.annual_income !== undefined ? Number(profile.annual_income) : (profile.income !== undefined ? Number(profile.income) : null),
-          income: profile.income !== undefined ? Number(profile.income) : null,
-          has_guardian: profile.has_guardian !== undefined ? profile.has_guardian : (profile.hasGuardian !== undefined ? profile.hasGuardian : null),
-          child_age: profile.child_age !== undefined ? Number(profile.child_age) : null,
-          has_disability: profile.has_disability || profile.hasDisability || false
+          persona: safeProfile.persona || safeProfile.life_stage || null,
+          life_stage: safeProfile.life_stage || safeProfile.persona || null,
+          saving_for: safeProfile.savingFor || safeProfile.saving_for || 'self',
+          age: safeProfile.age !== undefined && safeProfile.age !== null ? Number(safeProfile.age) : null,
+          gender: safeProfile.gender || 'all',
+          state: safeProfile.state || null,
+          residency: safeProfile.residency || safeProfile.residency_status || 'Resident Indian',
+          residency_status: safeProfile.residencyStatus || safeProfile.residency_status || 'resident',
+          occupation: safeProfile.occupation || null,
+          residence_type: safeProfile.residence_type || null,
+          social_category: safeProfile.social_category || safeProfile.caste || null,
+          marital_status: safeProfile.marital_status || null,
+          annual_income: safeProfile.annual_income !== undefined
+            ? Number(safeProfile.annual_income)
+            : (safeProfile.income !== undefined ? Number(safeProfile.income) : null),
+          income: safeProfile.income !== undefined ? Number(safeProfile.income) : null,
+          has_guardian: safeProfile.has_guardian !== undefined
+            ? safeProfile.has_guardian
+            : (safeProfile.hasGuardian !== undefined ? safeProfile.hasGuardian : null),
+          child_age: safeProfile.child_age !== undefined ? Number(safeProfile.child_age) : null,
+          has_disability: safeProfile.has_disability || safeProfile.hasDisability || false
         },
         goal: {
-          goal: goal.goal || goal.id || 'wealth'
+          goal: safeGoal.goal || safeGoal.id || 'wealth'
         },
         preferences: {
-          monthly_budget: Number(preferences.monthlyBudget || preferences.monthly_budget) || 2000,
-          horizon_years: Number(preferences.horizonYears || preferences.horizon_years) || 10,
-          liquidity_preference: preferences.liquidityNeed || preferences.liquidity_preference || 'medium',
-          tax_preference: preferences.taxPriority !== undefined ? preferences.taxPriority : true
+          monthly_budget: Number(safePreferences.monthlyBudget ?? safePreferences.monthly_budget ?? 2000) || 2000,
+          horizon_years: Number(safePreferences.horizonYears ?? safePreferences.horizon_years ?? 10) || 10,
+          liquidity_preference: safePreferences.liquidityNeed || safePreferences.liquidity_preference || 'medium',
+          tax_preference: safePreferences.taxPriority !== undefined ? safePreferences.taxPriority : true
         },
         category_filter: categoryFilter,
         scheme_id_filter: schemeIdFilter
       })
     });
-    if (res.ok) {
-      const data = await res.json();
-      if (data && ((data.recommendations && data.recommendations.length > 0) || data.recommendation_type === 'no_exact_match')) {
-        return data;
-      }
-    }
-  } catch (err) {
-    console.warn('Backend API unavailable, using deterministic local engine:', err);
-  }
 
-  // Graceful deterministic fallback
-  return calculateLocalRecommendations(profile, goal, preferences, categoryFilter, schemeIdFilter);
+    if (!res.ok) {
+      throw new Error(`Recommendation service failed (HTTP ${res.status}).`);
+    }
+
+    const contentType = res.headers?.get?.('content-type') || '';
+    if (contentType && !contentType.includes('application/json')) {
+      if (typeof window !== 'undefined' && isProductionDomain()) {
+        return calculateLocalRecommendations(safeProfile, safeGoal, safePreferences, categoryFilter, schemeIdFilter);
+      }
+      throw new Error('Unexpected non-JSON response from recommendation service.');
+    }
+
+    const data = await res.json();
+    if (!data || (!Array.isArray(data.recommendations) && data.recommendation_type !== 'no_exact_match')) {
+      throw new Error('Unexpected response format from recommendation service.');
+    }
+
+    return data;
+  } catch (err) {
+    if (timedOut) {
+      const timeoutErr = new Error('Recommendation request timed out. Please try again.');
+      timeoutErr.code = 'TIMEOUT';
+      throw timeoutErr;
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
+  }
 }
 
 /**
@@ -564,7 +635,8 @@ export async function getFreeBenefits(params = {}) {
     const res = await fetch(`${API_BASE_URL}/api/v1/free-benefits?${query.toString()}`);
     if (!res.ok) throw new Error(`Free Benefits API Error: ${res.statusText}`);
     const data = await res.json();
-    return Array.isArray(data) && data.length > 0 ? data : filterLocalFreeBenefits(params);
+    if (!Array.isArray(data)) throw new Error('Invalid Free Benefits API payload');
+    return data;
   } catch (err) {
     console.warn('Backend Free Benefits API unavailable, using verified local dataset:', err);
     return filterLocalFreeBenefits(params);

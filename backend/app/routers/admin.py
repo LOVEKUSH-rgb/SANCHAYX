@@ -84,7 +84,7 @@ def admin_batch_import_schemes(batch: SchemeImportBatch, authenticated: bool = D
     """
     Batch import structured JSON schemes through the scheme ingestion pipeline.
     """
-    raw_list = [s.model_dump() for s in batch.schemes]
+    raw_list = [s.model_dump() if hasattr(s, "model_dump") else dict(s) for s in batch.schemes]
     result = ingest_scheme_batch(raw_list, imported_by="admin_api")
 
     return AdminResponse(

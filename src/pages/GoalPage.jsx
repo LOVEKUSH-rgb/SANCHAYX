@@ -1,5 +1,12 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { LIFE_STAGE_PERSONAS } from '../data/mockSchemes';
+import {
+  filterCompatibleGoals,
+  getSavingFor,
+  getPersona,
+  resolvePreservedGoal,
+} from '../utils/goalCompatibility';
 import { Navbar } from '../components/layout/Navbar';
 import { Footer } from '../components/layout/Footer';
 import { SakhiFloatingButton } from '../components/assistant/SakhiFloatingButton';
@@ -39,20 +46,54 @@ const GOAL_CATEGORY_DEFAULTS = {
   business: { target: 1000000, years: 5, deposit: 50000 },
 };
 
+function safeParseJson(raw, fallback) {
+  if (!raw) return fallback;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : fallback;
+  } catch (_err) {
+    return fallback;
+  }
+}
+
 export const GoalPage = () => {
   const navigate = useNavigate();
   const { t } = useLanguage();
-  const savedGoal = JSON.parse(sessionStorage.getItem('sanchay_goal') || '{}');
-  const [selectedGoal, setSelectedGoal] = useState(savedGoal.goal || '');
+  const profileRaw = sessionStorage.getItem('sanchay_profile');
+  const currentProfile = useMemo(() => safeParseJson(profileRaw, null), [profileRaw]);
+
+  useEffect(() => {
+    if (!profileRaw || !currentProfile) {
+      const searchParams = new URLSearchParams(window.location.search);
+      const schemeId = searchParams.get('schemeId');
+      navigate('/profile' + (schemeId ? `?schemeId=${schemeId}` : ''), { replace: true });
+    }
+  }, [profileRaw, currentProfile, navigate]);
+
+  const savedGoal = safeParseJson(sessionStorage.getItem('sanchay_goal'), {});
+  const initialCompatibleGoal = resolvePreservedGoal(savedGoal.goal || '', currentProfile);
+  const [selectedGoal, setSelectedGoal] = useState(initialCompatibleGoal);
   const [errorMessage, setErrorMessage] = useState('');
   const [sakhiChatOpen, setSakhiChatOpen] = useState(false);
 
-  // Read separate goal simulation plan if previously stored
-  const savedGoalPlan = JSON.parse(sessionStorage.getItem('sanchay_goal_plan') || 'null');
-  const [activeGoalPlan, setActiveGoalPlan] = useState(savedGoalPlan);
-  const [showSimulator, setShowSimulator] = useState(() => !!savedGoalPlan);
+  useEffect(() => {
+    if (savedGoal.goal && !initialCompatibleGoal) {
+      sessionStorage.removeItem('sanchay_goal');
+    }
+  }, [savedGoal.goal, initialCompatibleGoal]);
 
-  const goals = [
+  // Read separate goal simulation plan if previously stored and still compatible
+  const savedGoalPlan = safeParseJson(sessionStorage.getItem('sanchay_goal_plan'), null);
+  const [activeGoalPlan, setActiveGoalPlan] = useState(() =>
+    savedGoalPlan && (!savedGoalPlan.goalCategory || savedGoalPlan.goalCategory === initialCompatibleGoal)
+      ? savedGoalPlan
+      : null
+  );
+  const [showSimulator, setShowSimulator] = useState(() =>
+    Boolean(savedGoalPlan && (!savedGoalPlan.goalCategory || savedGoalPlan.goalCategory === initialCompatibleGoal))
+  );
+
+  const baseGoals = useMemo(() => [
     { id: 'education', name: t('goals.education', 'Child Education'), desc: t('goals.educationDesc', 'Higher education & college tuition fund'), icon: GraduationCap },
     { id: 'retirement', name: t('goals.retirement', 'Retirement & Pension'), desc: t('goals.retirementDesc', 'Guaranteed monthly income post age 60'), icon: Landmark },
     { id: 'emergency', name: t('goals.emergency', 'Emergency Fund'), desc: t('goals.emergencyDesc', 'High liquidity safety buffer for unexpected needs'), icon: PiggyBank },
@@ -63,9 +104,17 @@ export const GoalPage = () => {
     { id: 'health', name: t('goals.health', 'Healthcare Assurance'), desc: t('goals.healthDesc', 'Sovereign protection against medical expenses'), icon: Activity },
     { id: 'housing', name: t('goals.housing', 'Home Ownership'), desc: t('goals.housingDesc', 'Pucca home construction & interest subsidy'), icon: Home },
     { id: 'business', name: t('goals.business', 'Business & Livelihood'), desc: t('goals.businessDesc', 'Collateral-free micro-loans & enterprise growth'), icon: Briefcase },
-  ];
+  ], [t]);
+
+  const goals = useMemo(
+    () => filterCompatibleGoals(baseGoals, currentProfile),
+    [baseGoals, currentProfile]
+  );
 
   const selectedGoalObj = goals.find(g => g.id === selectedGoal);
+  const profileSavingFor = getSavingFor(currentProfile);
+  const profilePersonaId = getPersona(currentProfile);
+  const profilePersonaTitle = LIFE_STAGE_PERSONAS.find(p => p.id === profilePersonaId)?.title || '';
 
   // Safely assemble goal context for Sakhi only when available and valid
   const goalPlanContext = useMemo(() => {
@@ -134,6 +183,13 @@ export const GoalPage = () => {
               <p className="text-xs sm:text-sm text-slate-400 mt-2 leading-relaxed">
                 {t('goals.subtitle', 'Choose the milestone you want to achieve. Sanchay will rank schemes that directly satisfy this objective.')}
               </p>
+              {currentProfile && (
+                <div className="mt-3 inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl bg-[#08120d] border border-emerald-500/20 text-[11px] font-mono text-slate-300">
+                  <span className="text-emerald-400 font-bold uppercase">Selected Profile:</span>
+                  <span>{profileSavingFor === 'minor' ? 'Minor / Child' : 'Myself / Family'}</span>
+                  {profilePersonaTitle && <span>• {profilePersonaTitle}</span>}
+                </div>
+              )}
             </div>
 
             {/* Goals Grid */}

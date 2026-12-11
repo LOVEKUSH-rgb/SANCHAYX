@@ -187,6 +187,81 @@ def test_sakhi_free_benefits_retrieval():
     assert "ASSAM-FREE-HEART-SURGERY" in assam_sources or "Assam" in chat_assam.answer or "heart" in chat_assam.answer.lower()
 
 
+def test_free_benefits_state_wise_filtering_canonical_and_conservative():
+    from app.services.jurisdictions import INDIAN_STATES, INDIAN_UNION_TERRITORIES
+    from app.routers.free_benefits import _benefit_matches_state
+
+    # 1. Rajasthan returns All India + Rajasthan benefits (excludes Maharashtra, Gujarat, Assam, etc.)
+    res_rj = client.get("/api/v1/free-benefits?state=Rajasthan")
+    assert res_rj.status_code == 200
+    rj_items = res_rj.json()
+    rj_ids = {d["benefit_id"] for d in rj_items}
+    assert {"RAJASTHAN-FREE-HOSTEL", "RAJASTHAN-SC-POSTMATRIC", "RAJASTHAN-EBC-POSTMATRIC"} <= rj_ids
+    assert "CENTRAL-PMGKAY" in rj_ids
+    assert {d["state"] for d in rj_items} == {"All India", "Rajasthan"}
+    # State-specific Rajasthan benefits are sorted ahead of All India Central schemes
+    assert [d["state"] for d in rj_items[:3]] == ["Rajasthan", "Rajasthan", "Rajasthan"]
+
+    # 2. Maharashtra returns All India + Maharashtra benefits only
+    res_mh = client.get("/api/v1/free-benefits?state=Maharashtra")
+    assert res_mh.status_code == 200
+    mh_items = res_mh.json()
+    mh_ids = {d["benefit_id"] for d in mh_items}
+    assert "MAHARASHTRA-PMS-VJNT" in mh_ids
+    assert "RAJASTHAN-FREE-HOSTEL" not in mh_ids
+    assert {d["state"] for d in mh_items} == {"All India", "Maharashtra"}
+
+    # 3. Delhi (and aliases like NCT of Delhi / IN-DL) returns All India + Delhi UT benefits
+    res_dl = client.get("/api/v1/free-benefits?state=Delhi")
+    assert res_dl.status_code == 200
+    dl_items = res_dl.json()
+    dl_ids = {d["benefit_id"] for d in dl_items}
+    assert {"DELHI-DHTESS", "DELHI-JBMPVY"} <= dl_ids
+    assert {d["state"] for d in dl_items} == {"All India", "Delhi"}
+
+    res_dl_alias = client.get("/api/v1/free-benefits?state=NCT%20of%20Delhi")
+    assert res_dl_alias.status_code == 200
+    assert {d["benefit_id"] for d in res_dl_alias.json()} == dl_ids
+
+    # 4. Verify all 28 States + 8 UTs never leak unrelated state benefits
+    all_jurisdictions = list(INDIAN_STATES) + list(INDIAN_UNION_TERRITORIES)
+    assert len(all_jurisdictions) == 36
+    for j_name in all_jurisdictions:
+        res_j = client.get(f"/api/v1/free-benefits?state={j_name}")
+        assert res_j.status_code == 200
+        j_items = res_j.json()
+        assert len(j_items) >= 10
+        assert all(d["state"] in ("All India", j_name) for d in j_items)
+
+    # 5. All India (Central) vs all
+    res_central = client.get("/api/v1/free-benefits?state=All%20India")
+    assert res_central.status_code == 200
+    assert all(d["state"] == "All India" for d in res_central.json())
+
+    res_all = client.get("/api/v1/free-benefits?state=all")
+    assert res_all.status_code == 200
+    assert len(res_all.json()) == 21
+
+    # 6. Search + state filter works together
+    res_search = client.get("/api/v1/free-benefits?state=Rajasthan&q=hostel")
+    assert res_search.status_code == 200
+    assert [d["benefit_id"] for d in res_search.json()] == ["RAJASTHAN-FREE-HOSTEL"]
+
+    # 7. Conservative handling of missing / ambiguous jurisdiction records
+    missing_doc = {"benefit_id": "X-MISSING", "level": "state", "state": ""}
+    ambiguous_doc = {
+        "benefit_id": "X-AMBIGUOUS",
+        "level": "state",
+        "state": "Regional / Multi-State",
+        "structured_eligibility": {"allowed_states": ["Unknown Zone"]},
+    }
+    for doc in (missing_doc, ambiguous_doc):
+        assert _benefit_matches_state(doc, "Rajasthan") is False
+        assert _benefit_matches_state(doc, "Maharashtra") is False
+        assert _benefit_matches_state(doc, "Delhi") is False
+        assert _benefit_matches_state(doc, "All India") is False
+
+
 if __name__ == "__main__":
     test_free_benefits_database_loading()
     test_free_benefits_api_endpoints()

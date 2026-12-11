@@ -1,3 +1,5 @@
+import { resolveCanonicalJurisdiction } from './indiaJurisdictions.js';
+
 /**
  * SANCHAY Master Free Benefits Fallback Dataset
  * Contains all 22 verified sovereign free benefits and direct assistance schemes.
@@ -627,15 +629,102 @@ export const FALLBACK_FREE_BENEFITS = [
   }
 ];
 
+export function extractBenefitJurisdictions(benefit) {
+  const canonicalStates = new Set();
+  let isAllIndia = false;
+
+  const addJurisdiction = (raw) => {
+    const canon = resolveCanonicalJurisdiction(raw);
+    if (!canon) return;
+    if (canon === 'All India') {
+      isAllIndia = true;
+    } else {
+      canonicalStates.add(canon);
+    }
+  };
+
+  addJurisdiction(benefit?.state);
+  const allowed = benefit?.structured_eligibility?.allowed_states;
+  if (Array.isArray(allowed)) {
+    for (const st of allowed) {
+      addJurisdiction(st);
+    }
+  }
+
+  return { isAllIndia, canonicalStates };
+}
+
+export function benefitMatchesStateFilter(benefit, rawState) {
+  if (!rawState || typeof rawState !== 'string') return true;
+  const trimmed = rawState.trim();
+  if (!trimmed || trimmed.toLowerCase() === 'all') return true;
+
+  const canonTarget = resolveCanonicalJurisdiction(trimmed);
+  if (!canonTarget) {
+    // Unknown or ambiguous requested jurisdiction filter returns no unverified matches
+    return false;
+  }
+
+  const { isAllIndia, canonicalStates } = extractBenefitJurisdictions(benefit);
+  if (canonTarget === 'All India') {
+    return isAllIndia;
+  }
+
+  // Benefits with missing/ambiguous jurisdiction metadata have isAllIndia=false and empty canonicalStates,
+  // so they are never misclassified as matching a specific state or UT.
+  return isAllIndia || canonicalStates.has(canonTarget);
+}
+
+function benefitMatchesSearchQuery(benefit, rawQuery) {
+  if (!rawQuery || typeof rawQuery !== 'string' || !rawQuery.trim()) return true;
+  const trimmed = rawQuery.trim();
+  const tokens = trimmed.toLowerCase().split(/[\s\-_/]+/).filter(Boolean);
+  if (tokens.length === 0) return true;
+
+  const allowedStates = Array.isArray(benefit?.structured_eligibility?.allowed_states)
+    ? benefit.structured_eligibility.allowed_states.join(' ')
+    : '';
+
+  const searchable = [
+    benefit?.name,
+    benefit?.benefit,
+    benefit?.eligibility_text,
+    benefit?.state,
+    allowedStates,
+    benefit?.category,
+    benefit?.benefit_type,
+    benefit?.benefit_id,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+
+  if (tokens.every((tok) => searchable.includes(tok))) {
+    return true;
+  }
+
+  const qJuris = resolveCanonicalJurisdiction(trimmed);
+  if (qJuris && qJuris !== 'All India') {
+    const { canonicalStates } = extractBenefitJurisdictions(benefit);
+    return canonicalStates.has(qJuris);
+  }
+
+  return false;
+}
+
 export function filterLocalFreeBenefits(params = {}) {
   let list = [...FALLBACK_FREE_BENEFITS];
 
-  if (params.state && params.state !== 'all' && params.state !== 'ALL') {
-    const stNorm = params.state.trim().toLowerCase();
-    list = list.filter(b => {
-      const bState = String(b.state || '').toLowerCase();
-      return bState === 'all india' || b.level === 'central' || bState.includes(stNorm) || stNorm.includes(bState);
-    });
+  if (params.state && String(params.state).trim() && String(params.state).trim().toLowerCase() !== 'all') {
+    list = list.filter((b) => benefitMatchesStateFilter(b, params.state));
+    const canonTarget = resolveCanonicalJurisdiction(String(params.state).trim());
+    if (canonTarget && canonTarget !== 'All India') {
+      list.sort((a, b) => {
+        const aStateMatch = extractBenefitJurisdictions(a).canonicalStates.has(canonTarget) ? 0 : 1;
+        const bStateMatch = extractBenefitJurisdictions(b).canonicalStates.has(canonTarget) ? 0 : 1;
+        return aStateMatch - bStateMatch;
+      });
+    }
   }
 
   if (params.level && params.level !== 'all' && params.level !== 'ALL') {
@@ -660,19 +749,7 @@ export function filterLocalFreeBenefits(params = {}) {
   }
 
   if (params.q && params.q.trim()) {
-    const qNorm = params.q.trim().toLowerCase();
-    list = list.filter(b => {
-      const searchable = [
-        b.name,
-        b.benefit,
-        b.eligibility_text,
-        b.state,
-        b.category,
-        b.benefit_type,
-        b.benefit_id
-      ].join(' ').toLowerCase();
-      return searchable.includes(qNorm);
-    });
+    list = list.filter((b) => benefitMatchesSearchQuery(b, params.q));
   }
 
   return list;

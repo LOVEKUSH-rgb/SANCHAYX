@@ -5,6 +5,7 @@ import { SakhiFloatingButton } from '../components/assistant/SakhiFloatingButton
 import { SakhiChatPanel } from '../components/assistant/SakhiChatPanel';
 import { LIFE_STAGE_PERSONAS } from '../data/mockSchemes';
 import { INDIAN_STATES, INDIAN_UNION_TERRITORIES } from '../data/indiaJurisdictions';
+import { isGoalCompatible } from '../utils/goalCompatibility';
 import { useProfileConfig } from '../hooks/useProfileConfig';
 import { Users, ArrowRight, ArrowLeft, CheckCircle2, AlertCircle } from 'lucide-react';
 import { Footer } from '../components/layout/Footer';
@@ -18,7 +19,14 @@ export const ProfilePage = () => {
   const searchParams = new URLSearchParams(location.search);
   const urlPersona = searchParams.get('persona');
 
-  const savedProfile = JSON.parse(sessionStorage.getItem('sanchay_profile') || '{}');
+  const savedProfile = (() => {
+    try {
+      const parsed = JSON.parse(sessionStorage.getItem('sanchay_profile') || '{}');
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (_err) {
+      return {};
+    }
+  })();
 
   // 1. URL Context > 2. Session Storage > 3. Neutral Default
   const defaultPersona = urlPersona || savedProfile.persona || savedProfile.life_stage || 'parents';
@@ -47,6 +55,10 @@ export const ProfilePage = () => {
   const [state, setState] = useState(savedProfile.state || 'All India / Central');
   const [annualIncome, setAnnualIncome] = useState(savedProfile.annual_income || savedProfile.income || 350000);
   const [occupation, setOccupation] = useState(savedProfile.occupation || 'salaried');
+  const [residenceType, setResidenceType] = useState(savedProfile.residence_type || 'all');
+  const [socialCategory, setSocialCategory] = useState(savedProfile.social_category || 'all');
+  const [maritalStatus, setMaritalStatus] = useState(savedProfile.marital_status || 'all');
+  const [hasDisability, setHasDisability] = useState(Boolean(savedProfile.has_disability));
   const [hasGuardian, setHasGuardian] = useState(savedProfile.has_guardian !== undefined ? savedProfile.has_guardian : true);
   const [childAge, setChildAge] = useState(savedProfile.child_age || 6);
   const [sakhiChatOpen, setSakhiChatOpen] = useState(false);
@@ -58,6 +70,7 @@ export const ProfilePage = () => {
     { id: 'farmer', label: currentLang === 'hi' ? 'किसान / कृषि (Farmer)' : currentLang === 'mr' ? 'शेतकरी / कृषी (Farmer)' : currentLang === 'bn' ? 'কৃষক / কৃষি (Farmer)' : currentLang === 'te' ? 'రైతు / వ్యవసాయం (Farmer)' : 'Farmer / Agriculturalist' },
     { id: 'business', label: currentLang === 'hi' ? 'स्वरोजगार / सूक्ष्म व्यवसाय (Self-Employed)' : currentLang === 'mr' ? 'स्वयंरोजगार / सूक्ष्म व्यवसाय' : currentLang === 'bn' ? 'স্বনির্ভর / ক্ষুদ্র ব্যবসা' : currentLang === 'te' ? 'స్వయం ఉపాధి / సూక్ష్మ వ్యాపారం' : 'Self-Employed / Micro Business' },
     { id: 'unorganized', label: currentLang === 'hi' ? 'असंगठित / गिग वर्कर (Gig Worker)' : currentLang === 'mr' ? 'असंघटित कामगार (Gig Worker)' : currentLang === 'bn' ? 'অসংগঠিত শ্রমিক (Gig Worker)' : currentLang === 'te' ? 'అసంఘటిత రంగ కార్మికులు' : 'Unorganised / Gig Worker' },
+    { id: 'unemployed', label: currentLang === 'hi' ? 'रोजगार की तलाश / बेरोजगार (Unemployed / Job Seeker)' : currentLang === 'mr' ? 'बेरोजगार / नोकरी शोधणारा (Job Seeker)' : currentLang === 'bn' ? 'চাকরিপ্রার্থী / বেকার (Job Seeker)' : currentLang === 'te' ? 'నిరుద్యోగి / ఉద్యోగ అన్వేషకుడు' : 'Unemployed / Job Seeker' },
     { id: 'homemaker', label: currentLang === 'hi' ? 'गृहणी (Homemaker)' : currentLang === 'mr' ? 'गृहिणी (Homemaker)' : currentLang === 'bn' ? 'গৃহিনী (Homemaker)' : currentLang === 'te' ? 'గృహిణి (Homemaker)' : 'Homemaker' },
     { id: 'retired', label: currentLang === 'hi' ? 'सेवानिवृत्त वरिष्ठ नागरिक (Retired)' : currentLang === 'mr' ? 'सेवानिवृत्त ज्येष्ठ नागरिक' : currentLang === 'bn' ? 'অবসরপ্রাপ্ত প্রবীণ' : currentLang === 'te' ? 'పదవీ విరమణ పొందిన సీనియర్' : 'Retired Senior' },
   ];
@@ -93,15 +106,25 @@ export const ProfilePage = () => {
       annual_income: Number(annualIncome),
       income: Number(annualIncome),
       occupation,
-      is_student: occupation === 'student' || selectedPersona === 'student',
-      is_farmer: occupation === 'farmer' || selectedPersona === 'farmers',
+      residence_type: residenceType !== 'all' ? residenceType : null,
+      social_category: socialCategory !== 'all' ? socialCategory : null,
+      marital_status: maritalStatus !== 'all' ? maritalStatus : null,
+      has_disability: Boolean(hasDisability),
+      is_student: occupation === 'student' || selectedPersona === 'students' || selectedPersona === 'student',
+      is_farmer: occupation === 'farmer' || selectedPersona === 'rural' || selectedPersona === 'farmers',
       is_senior: Number(age) >= 60 || selectedPersona === 'seniors',
       has_guardian: finalSavingFor === 'minor' ? hasGuardian : true,
       child_age: finalSavingFor === 'minor' ? Number(childAge) : null
     };
 
-    // If the fundamental context changed, invalidate downstream goal state
-    if (selectedPersona !== savedProfile.persona || finalSavingFor !== (savedProfile.saving_for || savedProfile.savingFor)) {
+    // Preserve previous compatible goal; clear downstream goal only if no longer compatible
+    try {
+      const existingGoal = JSON.parse(sessionStorage.getItem('sanchay_goal') || '{}');
+      if (existingGoal?.goal && !isGoalCompatible(existingGoal.goal, profileData)) {
+        sessionStorage.removeItem('sanchay_goal');
+        sessionStorage.removeItem('sanchay_goal_plan');
+      }
+    } catch (_err) {
       sessionStorage.removeItem('sanchay_goal');
     }
 
@@ -386,6 +409,71 @@ export const ProfilePage = () => {
                 />
               </div>
               )}
+
+              {/* Optional Residence Type */}
+              <div>
+                <label className="text-xs font-mono font-bold text-slate-300 uppercase tracking-wider block mb-1.5">
+                  {t('profile.residenceTypeLabel', 'Residence Type (Optional)')}
+                </label>
+                <select
+                  value={residenceType}
+                  onChange={(e) => setResidenceType(e.target.value)}
+                  className="w-full bg-[#060b08] border border-emerald-500/25 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-emerald-400 shadow-2xs cursor-pointer"
+                >
+                  <option value="all">Any / Not Specified</option>
+                  <option value="rural">Rural Area</option>
+                  <option value="urban">Urban / City Area</option>
+                </select>
+              </div>
+
+              {/* Optional Social Category */}
+              <div>
+                <label className="text-xs font-mono font-bold text-slate-300 uppercase tracking-wider block mb-1.5">
+                  {t('profile.socialCategoryLabel', 'Social Category (Optional)')}
+                </label>
+                <select
+                  value={socialCategory}
+                  onChange={(e) => setSocialCategory(e.target.value)}
+                  className="w-full bg-[#060b08] border border-emerald-500/25 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-emerald-400 shadow-2xs cursor-pointer"
+                >
+                  <option value="all">Prefer Not to Specify</option>
+                  <option value="general">General</option>
+                  <option value="sc">SC (Scheduled Caste)</option>
+                  <option value="st">ST (Scheduled Tribe)</option>
+                  <option value="obc">OBC</option>
+                  <option value="ews">EWS</option>
+                  <option value="minority">Minority</option>
+                </select>
+              </div>
+
+              {/* Optional Marital Status & Disability */}
+              <div>
+                <label className="text-xs font-mono font-bold text-slate-300 uppercase tracking-wider block mb-1.5">
+                  {t('profile.maritalStatusLabel', 'Marital Status (Optional)')}
+                </label>
+                <select
+                  value={maritalStatus}
+                  onChange={(e) => setMaritalStatus(e.target.value)}
+                  className="w-full bg-[#060b08] border border-emerald-500/25 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-emerald-400 shadow-2xs cursor-pointer"
+                >
+                  <option value="all">Prefer Not to Specify</option>
+                  <option value="single">Single</option>
+                  <option value="married">Married</option>
+                  <option value="widowed">Widowed</option>
+                </select>
+              </div>
+
+              <div className="sm:col-span-2 md:col-span-3 pt-2 border-t border-emerald-500/15">
+                <label className="inline-flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={hasDisability}
+                    onChange={(e) => setHasDisability(e.target.checked)}
+                    className="w-4 h-4 rounded text-emerald-600 border-emerald-500/30 bg-[#060b08] focus:ring-emerald-500"
+                  />
+                  <span>Applicant is a Person with Disability (Divyangjan / PwD)</span>
+                </label>
+              </div>
             </div>
 
             {/* Error banner if invalid */}

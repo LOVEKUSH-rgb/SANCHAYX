@@ -62,6 +62,9 @@ export const ALL_INDIA_JURISDICTIONS = [
 const ALIAS_MAP = {
   'all india / central': 'All India',
   'all india': 'All India',
+  'pan india': 'All India',
+  india: 'All India',
+  nationwide: 'All India',
   central: 'All India',
   'nct of delhi': 'Delhi',
   'new delhi': 'Delhi',
@@ -70,18 +73,31 @@ const ALIAS_MAP = {
   uttaranchal: 'Uttarakhand',
   'andaman and nicobar': 'Andaman and Nicobar Islands',
   'andaman & nicobar islands': 'Andaman and Nicobar Islands',
+  'andaman & nicobar': 'Andaman and Nicobar Islands',
   'dadra and nagar haveli': 'Dadra and Nagar Haveli and Daman and Diu',
   'daman and diu': 'Dadra and Nagar Haveli and Daman and Diu',
+  dnhdd: 'Dadra and Nagar Haveli and Daman and Diu',
   'jammu & kashmir': 'Jammu and Kashmir',
 };
 
-export function normalizeJurisdictionName(value) {
-  if (!value || typeof value !== 'string') return '';
+/**
+ * Strictly resolve a state/UT name, alias, or ISO code to a canonical jurisdiction name
+ * ('All India', 28 states, or 8 UTs). Returns null when missing or ambiguous.
+ */
+export function resolveCanonicalJurisdiction(value) {
+  if (!value || typeof value !== 'string') return null;
   const trimmed = value.trim();
+  if (!trimmed) return null;
   const lower = trimmed.toLowerCase();
   if (ALIAS_MAP[lower]) return ALIAS_MAP[lower];
   const direct = ALL_INDIA_JURISDICTIONS.find(
     (j) => j.name.toLowerCase() === lower || j.code.toLowerCase() === lower
   );
-  return direct ? direct.name : trimmed;
+  return direct ? direct.name : null;
+}
+
+export function normalizeJurisdictionName(value) {
+  if (!value || typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  return resolveCanonicalJurisdiction(trimmed) || trimmed;
 }

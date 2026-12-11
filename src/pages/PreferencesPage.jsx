@@ -1,14 +1,24 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Navbar } from '../components/layout/Navbar';
 import { Footer } from '../components/layout/Footer';
 import { SakhiFloatingButton } from '../components/assistant/SakhiFloatingButton';
 import { SakhiChatPanel } from '../components/assistant/SakhiChatPanel';
 import { postRecommendation } from '../services/api';
-import { Sliders, ArrowRight, ArrowLeft, Sparkles } from 'lucide-react';
+import { Sliders, ArrowRight, ArrowLeft, Sparkles, AlertTriangle, RefreshCw } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { FindMySchemesGateModal } from '../components/auth/FindMySchemesGateModal';
+
+function safeParseJson(raw, fallback) {
+  if (!raw) return fallback;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : fallback;
+  } catch (_err) {
+    return fallback;
+  }
+}
 
 export const PreferencesPage = () => {
   const navigate = useNavigate();
@@ -16,26 +26,81 @@ export const PreferencesPage = () => {
   const { canUseFindMySchemes, recordFindMySchemesUsage } = useAuth();
   const [isGateOpen, setIsGateOpen] = useState(false);
 
-  const savedPref = JSON.parse(sessionStorage.getItem('sanchay_preferences') || '{}');
+  const savedPref = safeParseJson(sessionStorage.getItem('sanchay_preferences'), {});
   const [monthlyBudget, setMonthlyBudget] = useState(savedPref.monthlyBudget || savedPref.monthly_budget || 2000);
   const [horizonYears, setHorizonYears] = useState(savedPref.horizonYears || savedPref.horizon_years || 10);
   const [liquidityNeed, setLiquidityNeed] = useState(savedPref.liquidityNeed || savedPref.liquidity_preference || 'medium');
   const [taxPriority, setTaxPriority] = useState(savedPref.taxPriority !== undefined ? savedPref.taxPriority : true);
   const [sakhiChatOpen, setSakhiChatOpen] = useState(false);
 
-  // Loading state with multi-step progressive messages
+  // Loading & error state with bounded execution and cleanup
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState(null);
   const [loadingStep, setLoadingStep] = useState(t('preferences.analyzing', 'Finding schemes that fit your goals...'));
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const timersRef = useRef([]);
+  const abortControllerRef = useRef(null);
+  const isMountedRef = useRef(true);
 
+  const clearScheduledTimers = () => {
+    timersRef.current.forEach((id) => clearTimeout(id));
+    timersRef.current = [];
+  };
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    const searchParams = new URLSearchParams(window.location.search);
+    const schemeId = searchParams.get('schemeId');
+    const suffix = schemeId ? `?schemeId=${schemeId}` : '';
+
+    const storedProfile = safeParseJson(sessionStorage.getItem('sanchay_profile'), null);
+    if (!storedProfile) {
+      navigate(`/profile${suffix}`, { replace: true });
+      return () => { isMountedRef.current = false; };
+    }
+    const storedGoal = safeParseJson(sessionStorage.getItem('sanchay_goal'), null);
+    if (!storedGoal?.goal && !schemeId) {
+      navigate(`/goal${suffix}`, { replace: true });
+      return () => { isMountedRef.current = false; };
+    }
+
+    return () => {
+      isMountedRef.current = false;
+      clearScheduledTimers();
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
+  }, [navigate]);
+
+  const handleCancelEvaluation = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    clearScheduledTimers();
+    setIsSubmitting(false);
+    setSubmitError('Scheme evaluation cancelled. Adjust your parameters or try again.');
+  };
+
+  const runEvaluation = async () => {
     if (!canUseFindMySchemes()) {
       setIsGateOpen(true);
       return;
     }
 
+    if (isSubmitting) return;
+
+    clearScheduledTimers();
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     recordFindMySchemesUsage();
+    setSubmitError(null);
+    setLoadingStep(t('preferences.analyzing', 'Finding schemes that fit your goals...'));
     setIsSubmitting(true);
 
     const prefData = {
@@ -48,34 +113,97 @@ export const PreferencesPage = () => {
       taxPriority,
       tax_preference: taxPriority
     };
-    sessionStorage.setItem('sanchay_preferences', JSON.stringify(prefData));
 
-    const profile = JSON.parse(sessionStorage.getItem('sanchay_profile') || '{"persona":"young_professional","age":25,"gender":"any","residency_status":"resident"}');
-    const goal = JSON.parse(sessionStorage.getItem('sanchay_goal') || '{"goal":"wealth"}');
-
-    // Multi-stage visual trust progress
-    setTimeout(() => setLoadingStep(currentLang === 'hi' ? 'आयु और निवास की वैधानिक पात्रता जांची जा रही है...' : 'Checking statutory age & residency eligibility...'), 400);
-    setTimeout(() => setLoadingStep(currentLang === 'hi' ? 'मासिक बजट और निवेश अवधि का मिलान हो रहा है...' : 'Matching your monthly budget & lock-in horizon...'), 900);
-    setTimeout(() => setLoadingStep(currentLang === 'hi' ? 'Fit Score के अनुसार शीर्ष योजनाओं की रैंकिंग जारी है...' : 'Ranking top verified options by Fit Score...'), 1400);
+    try {
+      sessionStorage.setItem('sanchay_preferences', JSON.stringify(prefData));
+      sessionStorage.removeItem('sanchay_recommendation_result');
+    } catch (_storageErr) {
+      // Continue cleanly even if sessionStorage quota is constrained
+    }
 
     const searchParams = new URLSearchParams(window.location.search);
     const schemeId = searchParams.get('schemeId');
-    const dest = '/recommendations' + (schemeId ? `?schemeId=${schemeId}` : '');
+    const suffix = schemeId ? `?schemeId=${schemeId}` : '';
+
+    const profile = safeParseJson(sessionStorage.getItem('sanchay_profile'), null);
+    const goal = safeParseJson(sessionStorage.getItem('sanchay_goal'), null);
+
+    if (!profile) {
+      clearScheduledTimers();
+      setIsSubmitting(false);
+      navigate(`/profile${suffix}`, { replace: true });
+      return;
+    }
+    if (!goal?.goal && !schemeId) {
+      clearScheduledTimers();
+      setIsSubmitting(false);
+      navigate(`/goal${suffix}`, { replace: true });
+      return;
+    }
+
+    timersRef.current.push(
+      setTimeout(() => {
+        if (isMountedRef.current) {
+          setLoadingStep(currentLang === 'hi' ? 'आयु और निवास की वैधानिक पात्रता जांची जा रही है...' : 'Checking statutory age & residency eligibility...');
+        }
+      }, 400),
+      setTimeout(() => {
+        if (isMountedRef.current) {
+          setLoadingStep(currentLang === 'hi' ? 'मासिक बजट और निवेश अवधि का मिलान हो रहा है...' : 'Matching your monthly budget & lock-in horizon...');
+        }
+      }, 900),
+      setTimeout(() => {
+        if (isMountedRef.current) {
+          setLoadingStep(currentLang === 'hi' ? 'Fit Score के अनुसार शीर्ष योजनाओं की रैंकिंग जारी है...' : 'Ranking top verified options by Fit Score...');
+        }
+      }, 1400)
+    );
+
+    const dest = '/recommendations' + suffix;
 
     try {
-      const res = await postRecommendation(profile, goal, prefData, 'all', schemeId);
-      sessionStorage.setItem('sanchay_recommendation_result', JSON.stringify(res));
-      setTimeout(() => {
-        setIsSubmitting(false);
-        navigate(dest);
-      }, 1800);
+      const res = await postRecommendation(profile, goal, prefData, 'all', schemeId, {
+        timeoutMs: 10000,
+        signal: controller.signal
+      });
+
+      if (controller.signal.aborted || !isMountedRef.current) return;
+
+      if (!res || (!Array.isArray(res.recommendations) && res.recommendation_type !== 'no_exact_match')) {
+        throw new Error('Unexpected response received while evaluating schemes.');
+      }
+
+      try {
+        sessionStorage.setItem('sanchay_recommendation_result', JSON.stringify(res));
+      } catch (_storageErr) {
+        // Navigation still proceeds cleanly
+      }
+
+      clearScheduledTimers();
+      setIsSubmitting(false);
+      navigate(dest);
     } catch (err) {
+      clearScheduledTimers();
+      if (!isMountedRef.current) return;
+
+      setIsSubmitting(false);
+      if (err?.name === 'AbortError' && err?.code !== 'TIMEOUT') {
+        return;
+      }
       console.warn('API error during recommendation calculation:', err);
-      setTimeout(() => {
-        setIsSubmitting(false);
-        navigate(dest);
-      }, 1800);
+      setSubmitError(
+        err?.message || 'Unable to reach the scheme recommendation service. Please check your connection and try again.'
+      );
+    } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
     }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    await runEvaluation();
   };
 
   return (
@@ -97,11 +225,43 @@ export const PreferencesPage = () => {
           <div className="w-64 h-1.5 bg-emerald-950 rounded-full overflow-hidden mt-6 border border-emerald-500/30">
             <div className="h-full bg-emerald-500 rounded-full animate-indeterminate" />
           </div>
+          <button
+            type="button"
+            onClick={handleCancelEvaluation}
+            className="mt-6 px-4 py-2 rounded-xl bg-[#0c1611] hover:bg-[#14251c] border border-emerald-500/30 text-xs font-mono font-bold uppercase tracking-wider text-slate-300 hover:text-white transition-colors cursor-pointer"
+          >
+            Cancel
+          </button>
         </div>
       )}
 
       <main className="flex-1 py-10 sm:py-16">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+
+          {submitError && (
+            <div
+              role="alert"
+              className="mb-6 p-4 rounded-2xl bg-red-950/70 border border-red-500/40 text-red-100 flex flex-wrap items-center justify-between gap-3"
+            >
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-xs font-mono font-bold uppercase tracking-wider text-red-300">
+                    Evaluation Failed
+                  </p>
+                  <p className="text-xs sm:text-sm text-red-100 mt-0.5">{submitError}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={runEvaluation}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Retry</span>
+              </button>
+            </div>
+          )}
           
           {/* Step Indicator Header */}
           <div className="mb-8">

@@ -1,4 +1,4 @@
-import { MOCK_SCHEMES } from '../data/mockSchemes';
+import { MOCK_SCHEMES } from '../data/mockSchemes.js';
 
 /**
  * Deterministic Client-side Scheme Fit & Recommendation Engine
@@ -91,13 +91,13 @@ export function calculateLocalRecommendations(profile = {}, goal = {}, preferenc
       failedCriteria.push(`Not eligible based on occupational criteria: Scheme explicitly excludes '${userOcc}' applicants.`);
     }
 
-    const reqOccs = (elig.occupation || []).map(o => String(o).toLowerCase().trim()).filter(o => !['any', 'all', ''].includes(o));
-    if (reqOccs.length > 0) {
+    const reqOccs = (elig.occupation || []).map(o => String(o).toLowerCase().trim()).filter(o => !['any', 'all', 'general_public', ''].includes(o));
+    if (reqOccs.length > 0 && userOcc) {
       if (!reqOccs.some(req => req.includes(userOcc) || userOcc.includes(req))) {
         // If occupation is salaried but scheme is for farmer/unorganised, give a clearer message
         if (isSalaried && (reqOccs.some(r => r.includes('farmer')) || reqOccs.some(r => r.includes('unorganised')))) {
           failedCriteria.push("Not eligible based on occupational criteria: Scheme is reserved for specific non-salaried occupations; formal salaried employees are ineligible.");
-        } else {
+        } else if (!(reqOccs.some(r => r.includes('student')) && (isMinor || userOcc === 'student' || userPersona === 'students'))) {
           failedCriteria.push(`Not eligible based on occupational criteria: Applicant's occupation does not match the required categories.`);
         }
       }

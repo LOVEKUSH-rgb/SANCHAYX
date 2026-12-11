@@ -1,7 +1,14 @@
 import React from 'react';
-import { X, Check, ShieldCheck, ExternalLink, PlusCircle, ArrowLeftRight, Bookmark, Calculator } from 'lucide-react';
+import { X, Check, ShieldCheck, ExternalLink, PlusCircle, ArrowLeftRight, Bookmark, Calculator, AlertTriangle, FileText, MapPin } from 'lucide-react';
 import { SchemeCalculatorModal } from '../calculator/SchemeCalculatorModal';
 import { getSchemeImage } from '../../data/schemeImages';
+import {
+  isHistoricalScheme,
+  getLifecycleLabel,
+  getJurisdictionDisplay,
+  getSchemeUrls,
+  getFreshnessTrustInfo,
+} from '../../utils/schemeMetadata';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
@@ -50,19 +57,25 @@ export const ProductDetailsModal = ({ item, onClose, onCompare }) => {
   const displayCategory = locItem.displayCategory || getLocalizedCategory(item.category, currentLang);
   const displayDesc = locItem.displayDescription || item.descriptionSimple || item.short_description || item.full_description || item.benefitsOverview;
   const imgData = getSchemeImage(schemeId, item.category, displayName);
-  const rawUrl = item.official_url || item.officialSourceUrl || item.verification?.official_url || 'https://india.gov.in';
-  const officialUrl = rawUrl.includes('wcd.nic.in/bbbp-schemes') 
-    ? 'https://wcd.nic.in' 
-    : (rawUrl.includes('pmkmy.gov.in/schemes') ? 'https://pmkmy.gov.in' : (rawUrl.startsWith('http') ? rawUrl : 'https://' + rawUrl));
+  const { officialInfoUrl, applicationUrl } = getSchemeUrls(item);
+  const jurisdiction = getJurisdictionDisplay(item);
   const authority = item.authority || item.officialAuthority || item.provider || 'Government of India';
-  const lastVerified = item.last_verified_date || item.lastVerifiedDate || (item.verification_status === 'review_required' ? 'Verification Pending' : 'Not recorded');
-  const isLegacyScheme = Boolean(item.legacy || item.active === false || item.lifecycle_status === 'closed_to_new_applicants' || item.lifecycle_status === 'superseded');
+  const isLegacyScheme = isHistoricalScheme(item);
+  const lifecycleLabel = getLifecycleLabel(item);
+  const trustInfo = getFreshnessTrustInfo(item);
+  const lastVerified = trustInfo.lastVerified || 'Verification date unavailable';
+  const requiredDocs = Array.isArray(item.required_documents)
+    ? item.required_documents.filter((d) => typeof d === 'string' && d.trim())
+    : [];
   const isReviewRequired = String(item.verification_status || '').toLowerCase() === 'review_required';
-  const lifecycleBannerText = item.transition_note || item.verification_note || (
-    isLegacyScheme
-      ? `Historical scheme (${String(item.lifecycle_status || 'legacy').replace(/_/g, ' ')})${item.superseded_by ? ` — superseded by ${item.superseded_by}` : ''}.`
-      : (isReviewRequired ? 'Details for the current cycle are marked Review Required pending official notification confirmation.' : null)
-  );
+  const closedDate = item.closed_date || item.status?.closed_date || null;
+  const supersededBy = item.superseded_by || item.status?.superseded_by || null;
+  const lifecycleBannerText = isLegacyScheme
+    ? (item.transition_note ||
+        `Historical scheme (${lifecycleLabel})${closedDate ? ` — closed ${closedDate}` : ''}${supersededBy ? ` — superseded by ${supersededBy}` : ''}. This scheme is not open for new applicants.`)
+    : (isReviewRequired
+        ? (item.verification_note || 'Details for the current cycle are marked Review Required pending official notification confirmation.')
+        : null);
   const fin = item.financial || {};
   const benefits = item.benefits || {};
 
@@ -145,9 +158,31 @@ export const ProductDetailsModal = ({ item, onClose, onCompare }) => {
               {displayCategory}
             </span>
 
-            <span className="px-2.5 py-0.5 rounded-full bg-[#176B50] text-white font-semibold text-[9px] uppercase tracking-wider flex items-center gap-1 shadow-2xs">
-              <Check className="w-3 h-3 stroke-[3]" />
-              <span>{isReviewRequired ? 'Review Required' : (isLegacyScheme ? 'Historical Record' : getLocalizedCommonText('verified_source', currentLang))}</span>
+            <span className="px-2.5 py-0.5 rounded-full bg-[#E7F1EB] border border-[#D5E4DC] text-[#176B50] font-semibold text-[10px] tracking-wider inline-flex items-center gap-1 shadow-2xs">
+              <MapPin className="w-3 h-3" />
+              <span>{jurisdiction.badgeLabel}</span>
+            </span>
+
+            {isLegacyScheme && (
+              <span className="px-2.5 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900 font-semibold text-[9px] uppercase tracking-wider inline-flex items-center gap-1 shadow-2xs">
+                <AlertTriangle className="w-3 h-3" />
+                <span>{lifecycleLabel}</span>
+              </span>
+            )}
+
+            <span
+              className={`px-2.5 py-0.5 rounded-full font-semibold text-[9px] uppercase tracking-wider flex items-center gap-1 shadow-2xs ${
+                trustInfo.tone === 'emerald'
+                  ? 'bg-[#176B50] text-white'
+                  : trustInfo.tone === 'amber'
+                    ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                    : trustInfo.tone === 'red'
+                      ? 'bg-red-100 text-red-800 border border-red-300'
+                      : 'bg-[#FAFAFC] text-[#66736C] border border-[#E7ECE8]'
+              }`}
+            >
+              {trustInfo.tone === 'emerald' && <Check className="w-3 h-3 stroke-[3]" />}
+              <span>{trustInfo.label}</span>
             </span>
           </div>
 
@@ -168,9 +203,26 @@ export const ProductDetailsModal = ({ item, onClose, onCompare }) => {
           {lifecycleBannerText && (
             <div className="mb-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed">
               <strong className="font-bold block mb-0.5">
-                {isLegacyScheme ? 'Lifecycle Notice (Historical Scheme)' : 'Verification Review Notice'}
+                {isLegacyScheme ? `Lifecycle Notice (${lifecycleLabel})` : 'Verification Review Notice'}
               </strong>
               <span>{lifecycleBannerText}</span>
+              {supersededBy && (
+                <span className="block mt-1 font-semibold">Successor Scheme ID: {supersededBy}</span>
+              )}
+              {isLegacyScheme && (
+                <span className="block mt-1 font-semibold">Applications closed — not accepting new applicants.</span>
+              )}
+            </div>
+          )}
+
+          {!isLegacyScheme && trustInfo.reason && (trustInfo.tone === 'amber' || trustInfo.tone === 'red') && (
+            <div className={`mb-4 p-3.5 rounded-xl border text-xs leading-relaxed ${
+              trustInfo.tone === 'red'
+                ? 'bg-red-50 border-red-200 text-red-900'
+                : 'bg-amber-50 border-amber-200 text-amber-900'
+            }`}>
+              <strong className="font-bold block mb-0.5">{trustInfo.label}</strong>
+              <span>{trustInfo.reason}</span>
             </div>
           )}
           
@@ -206,28 +258,84 @@ export const ProductDetailsModal = ({ item, onClose, onCompare }) => {
             </div>
           </Accordion>
 
-          <Accordion title="Official Source" defaultOpen={false}>
+          {requiredDocs.length > 0 && (
+            <Accordion title="Required Documents" defaultOpen={false}>
+              <ul className="space-y-1.5 text-xs text-[#202B26]">
+                {requiredDocs.map((docName, idx) => (
+                  <li key={idx} className="flex items-start gap-2">
+                    <FileText className="w-3.5 h-3.5 text-[#176B50] shrink-0 mt-0.5" />
+                    <span>{docName}</span>
+                  </li>
+                ))}
+              </ul>
+            </Accordion>
+          )}
+
+          <Accordion title="Official Source, Jurisdiction & Freshness" defaultOpen={false}>
             <div className="flex flex-col gap-2.5 text-xs">
+              <div className="flex items-center gap-2">
+                <MapPin className="w-4 h-4 text-[#176B50] shrink-0" />
+                <span className="font-bold text-[#202B26]">Jurisdiction &amp; Level:</span>
+                <span className="text-[#66736C]">{jurisdiction.fullLabel}</span>
+              </div>
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-[#176B50] shrink-0" />
                 <span className="font-bold text-[#202B26]">{t('featuredSchemes.authority', 'Authority')}:</span>
                 <span className="text-[#66736C]">{authority}</span>
               </div>
-              <div className="flex flex-col gap-1 text-[#66736C]">
-                <span className="font-bold text-[#202B26] font-sans">URL:</span>
-                <span className="truncate max-w-full block bg-[#FAFAFC] p-2 rounded-lg border border-[#E7ECE8] text-[#66736C]">{officialUrl}</span>
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-[#202B26]">Last Verified Date:</span>
+                <span className="text-[#66736C]">{lastVerified}</span>
+                <span className="text-[11px] font-semibold text-[#176B50]">({trustInfo.label})</span>
               </div>
-              {officialUrl && (
-                <a
-                  href={officialUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-3 inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#176B50] hover:bg-[#125540] text-white font-semibold text-xs uppercase tracking-wider transition-colors shadow-xs w-max cursor-pointer"
-                >
-                  <span>{t('featuredSchemes.officialPortal', 'Visit Official Details')}</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
+
+              {trustInfo.checkDisplay && (
+                <div className="p-2.5 rounded-xl bg-[#FAFAFC] border border-[#E7ECE8] text-[11px] text-[#66736C] space-y-0.5">
+                  <div>
+                    <strong className="text-[#202B26]">Automated Link Check:</strong>{' '}
+                    <span>{trustInfo.checkDisplay.note}</span>
+                  </div>
+                  {trustInfo.checkDisplay.lastCheckedAt && (
+                    <div>
+                      <strong className="text-[#202B26]">Last Checked:</strong>{' '}
+                      <span>{trustInfo.checkDisplay.lastCheckedAt}</span>
+                    </div>
+                  )}
+                </div>
               )}
+
+              {officialInfoUrl && (
+                <div className="flex flex-col gap-1 text-[#66736C]">
+                  <span className="font-bold text-[#202B26] font-sans">Official Information / Source URL:</span>
+                  <span className="truncate max-w-full block bg-[#FAFAFC] p-2 rounded-lg border border-[#E7ECE8] text-[#66736C]">{officialInfoUrl}</span>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2.5 mt-2">
+                {officialInfoUrl && (
+                  <a
+                    href={officialInfoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-[#FAFAFC] text-[#202B26] border border-[#E7ECE8] font-semibold text-xs uppercase tracking-wider transition-colors shadow-2xs w-max cursor-pointer"
+                  >
+                    <span>Official Information Page</span>
+                    <ExternalLink className="w-3.5 h-3.5 text-[#176B50]" />
+                  </a>
+                )}
+
+                {applicationUrl && !isLegacyScheme && (
+                  <a
+                    href={applicationUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#176B50] hover:bg-[#125540] text-white font-semibold text-xs uppercase tracking-wider transition-colors shadow-xs w-max cursor-pointer"
+                  >
+                    <span>Direct Application Portal</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+              </div>
             </div>
           </Accordion>
         </div>
