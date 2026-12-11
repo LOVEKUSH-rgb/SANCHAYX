@@ -182,12 +182,44 @@ def test_staging_replica_set_transactions_indexes_and_e2e_workflow(tmp_path, mon
             assert b2["change_detection_status"] == "meaningful_change_detected"
             assert b2["candidates_created"] >= 1
 
+            # Duplicate snapshot deduplication & non-binary PDF DB metadata invariant
+            pdf_bytes = b"%PDF-1.4\n%staging-test-binary\n"
+            res_pdf1 = snapshot_store.save_snapshot(
+                source_id=src_id,
+                source_url=test_source["source_url"],
+                final_url=test_source["source_url"],
+                http_status=200,
+                content_type="application/pdf",
+                content_bytes=pdf_bytes,
+                collection_method="http_pdf",
+                snapshot_col=snap,
+                snapshot_dir=snap_dir,
+            )
+            res_pdf2 = snapshot_store.save_snapshot(
+                source_id=src_id,
+                source_url=test_source["source_url"],
+                final_url=test_source["source_url"],
+                http_status=200,
+                content_type="application/pdf",
+                content_bytes=pdf_bytes,
+                collection_method="http_pdf",
+                snapshot_col=snap,
+                snapshot_dir=snap_dir,
+            )
+            assert res_pdf1["created"] is True
+            assert res_pdf2["created"] is False and res_pdf2["deduplicated"] is True
+            pdf_doc = snap.find_one({"snapshot_id": res_pdf1["snapshot"]["snapshot_id"]})
+            assert pdf_doc["content_excerpt"] is None
+            if pdf_doc.get("storage_reference"):
+                created_artifact_paths.append(snap_dir / pdf_doc["storage_reference"])
+
             # Track snapshot files for isolated cleanup and verify on-disk integrity
             for sdoc in snap.find({"source_id": src_id}):
                 ref = sdoc.get("storage_reference")
                 if ref:
                     artifact_path = snap_dir / ref
-                    created_artifact_paths.append(artifact_path)
+                    if artifact_path not in created_artifact_paths:
+                        created_artifact_paths.append(artifact_path)
                     assert artifact_path.is_file()
                     assert hashlib.sha256(artifact_path.read_bytes()).hexdigest() == sdoc["sha256_hash"]
 
@@ -248,9 +280,52 @@ def test_staging_replica_set_transactions_indexes_and_e2e_workflow(tmp_path, mon
             assert sorted(race_outcomes) == ["approved", "conflict"]
             assert sch.find_one({"scheme_id": sch_id})["benefits"]["amount"] == "Rs. 8,500/year"
             assert ver.count_documents({"candidate_id": cid}) == 1
+            assert aud.count_documents({"target_id": cid, "action": "candidate_approved"}) == 1
             pub_approved = public_client.get(f"/api/schemes/{sch_id}")
             assert pub_approved.status_code == 200
             assert pub_approved.json()["benefits"]["amount"] == "Rs. 8,500/year"
+
+            # Duplicate candidate approval fails cleanly with conflict and no extra SchemeVersion
+            with pytest.raises(candidate_review.CandidateConflictError):
+                candidate_review.approve_candidate(
+                    cid,
+                    CandidateApproveRequest(
+                        substantive_review_confirmed=True,
+                        review_notes="Duplicate approval attempt.",
+                    ),
+                    reviewer,
+                )
+            assert ver.count_documents({"candidate_id": cid}) == 1
+
+            # Conditional catalog update failure (catalog drifted concurrently) aborts transaction cleanly
+            drift_cid = f"{run_tag}_cand_drift"
+            drift_doc = dict(c_doc)
+            drift_doc.pop("_id", None)
+            drift_doc.update(
+                {
+                    "candidate_id": drift_cid,
+                    "candidate_key": hashlib.sha256(f"key_{drift_cid}".encode()).hexdigest(),
+                    "equivalence_key": hashlib.sha256(f"eq_{drift_cid}".encode()).hexdigest(),
+                    "approval_status": "pending_review",
+                    "application_status": "not_applied",
+                    "review_version": 0,
+                    "current_document_value": "Rs. 9,500/year",
+                    "approved_record_value": "Rs. 6,000/year",
+                }
+            )
+            cand.insert_one(drift_doc)
+            with pytest.raises(candidate_review.CandidateConflictError):
+                candidate_review.approve_candidate(
+                    drift_cid,
+                    CandidateApproveRequest(
+                        substantive_review_confirmed=True,
+                        review_notes="Expected live value differs from candidate approved_record_value.",
+                    ),
+                    reviewer,
+                )
+            assert cand.find_one({"candidate_id": drift_cid})["approval_status"] == "pending_review"
+            assert ver.count_documents({"candidate_id": drift_cid}) == 0
+            assert sch.find_one({"scheme_id": sch_id})["benefits"]["amount"] == "Rs. 8,500/year"
         finally:
             reg.delete_many({"source_id": src_id})
             snap.delete_many({"source_id": src_id})
@@ -277,7 +352,110 @@ def test_staging_standalone_mongo_fails_closed():
         pytest.skip("STAGING_STANDALONE_MONGODB_URI not configured.")
 
     client = MongoClient(standalone_uri, serverSelectionTimeoutMS=3000)
-    info = client.admin.command("hello")
-    assert not info.get("setName") and info.get("msg") != "isdbgrid"
-    ok, _reason = candidate_review._check_client_topology_transactions(client)
-    assert ok is False
+    try:
+        info = client.admin.command("hello")
+        assert not info.get("setName") and info.get("msg") != "isdbgrid"
+        ok, _reason = candidate_review._check_client_topology_transactions(client)
+        assert ok is False
+
+        # Verify catalog-mutating approval fails closed with TransactionUnavailableError (HTTP 503)
+        standalone_db = client["sanchay_staging_standalone_test"]
+        tag = f"standalone_{uuid.uuid4().hex[:8]}"
+        reg_col = standalone_db["source_registry"]
+        snap_col = standalone_db["source_snapshots"]
+        ext_col = standalone_db["extracted_documents"]
+        sch_col = standalone_db["schemes"]
+        cand_col = standalone_db["candidate_updates"]
+        ver_col = standalone_db["scheme_versions"]
+        aud_col = standalone_db["audit_logs"]
+        st_hash = hashlib.sha256(b"standalone-tx-fail-closed").hexdigest()
+        try:
+            reg_col.insert_one(
+                {
+                    "source_id": f"{tag}_s",
+                    "official_domain": "example.gov.in",
+                    "source_url": "https://example.gov.in/standalone",
+                }
+            )
+            snap_col.insert_one(
+                {
+                    "snapshot_id": f"{tag}_snap",
+                    "source_id": f"{tag}_s",
+                    "sha256_hash": st_hash,
+                    "fetched_at": "2026-12-11T00:00:00+00:00",
+                }
+            )
+            ext_col.insert_one(
+                {
+                    "extraction_id": f"{tag}_ext",
+                    "snapshot_id": f"{tag}_snap",
+                    "source_id": f"{tag}_s",
+                    "sha256_hash": st_hash,
+                }
+            )
+            sch_col.insert_one({"scheme_id": tag, "benefits": {"amount": "Rs. 1,000"}})
+            cand_col.insert_one(
+                {
+                    "candidate_id": f"{tag}_c",
+                    "candidate_key": hashlib.sha256(f"k_{tag}".encode()).hexdigest(),
+                    "equivalence_key": hashlib.sha256(f"e_{tag}".encode()).hexdigest(),
+                    "source_id": f"{tag}_s",
+                    "source_url": "https://example.gov.in/standalone",
+                    "final_url": "https://example.gov.in/standalone",
+                    "fetched_at": "2026-12-11T00:00:00+00:00",
+                    "current_snapshot_id": f"{tag}_snap",
+                    "current_content_hash": st_hash,
+                    "extraction_id": f"{tag}_ext",
+                    "target_entity_type": "scheme",
+                    "scheme_id": tag,
+                    "field_path": "benefits.amount",
+                    "change_type": "benefit_amount",
+                    "previous_document_value": "Rs. 1,000",
+                    "current_document_value": "Rs. 2,000",
+                    "approved_record_value": "Rs. 1,000",
+                    "evidence_spans": [
+                        {
+                            "snapshot_id": f"{tag}_snap",
+                            "source_id": f"{tag}_s",
+                            "source_url": "https://example.gov.in/standalone",
+                            "final_url": "https://example.gov.in/standalone",
+                            "fetched_at": "2026-12-11T00:00:00+00:00",
+                            "sha256_hash": st_hash,
+                            "extraction_id": f"{tag}_ext",
+                            "excerpt": "Standalone tx fail closed check Rs. 2,000.",
+                        }
+                    ],
+                    "risk_level": "high",
+                    "approval_status": "pending_review",
+                    "application_status": "not_applied",
+                    "review_version": 0,
+                    "created_at": "2026-12-11T00:00:00+00:00",
+                }
+            )
+            with pytest.raises(candidate_review.TransactionUnavailableError):
+                candidate_review.approve_candidate(
+                    f"{tag}_c",
+                    CandidateApproveRequest(
+                        substantive_review_confirmed=True,
+                        review_notes="Standalone must fail closed.",
+                    ),
+                    ReviewerContext(reviewer_id="staging-verifier-01"),
+                    candidate_col=cand_col,
+                    version_col=ver_col,
+                    registry_col=reg_col,
+                    snapshot_col=snap_col,
+                    extraction_col=ext_col,
+                    schemes_col=sch_col,
+                    audit_col=aud_col,
+                    mongo_client=client,
+                )
+        finally:
+            reg_col.delete_many({"source_id": f"{tag}_s"})
+            snap_col.delete_many({"snapshot_id": f"{tag}_snap"})
+            ext_col.delete_many({"extraction_id": f"{tag}_ext"})
+            sch_col.delete_many({"scheme_id": tag})
+            cand_col.delete_many({"candidate_id": f"{tag}_c"})
+            ver_col.delete_many({"scheme_id": tag})
+            aud_col.delete_many({"target_id": {"$in": [tag, f"{tag}_c"]}})
+    finally:
+        client.close()
