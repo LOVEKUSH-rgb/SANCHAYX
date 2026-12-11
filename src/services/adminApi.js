@@ -146,3 +146,41 @@ export async function fetchIntelligenceRuns(adminKey, operatorLabel = '', limit 
   });
   return handleAdminResponse(res);
 }
+
+export async function fetchAdminSources(adminKey, operatorLabel = '', params = {}) {
+  const query = new URLSearchParams();
+  if (params.jurisdiction) query.append('jurisdiction', params.jurisdiction);
+  if (params.level) query.append('level', params.level);
+  if (typeof params.enabled === 'boolean') query.append('enabled', String(params.enabled));
+  const qs = query.toString();
+  const res = await fetch(`${API_BASE_URL}/api/admin/sources${qs ? `?${qs}` : ''}`, {
+    headers: buildAdminHeaders(adminKey, operatorLabel, false),
+  });
+  return handleAdminResponse(res);
+}
+
+export async function checkAdminSourceAccess(adminKey, operatorLabel = '', sourceId) {
+  const res = await fetch(`${API_BASE_URL}/api/admin/sources/${encodeURIComponent(sourceId)}/check-access`, {
+    method: 'POST',
+    headers: buildAdminHeaders(adminKey, operatorLabel, true),
+    body: JSON.stringify({}),
+  });
+  return handleAdminResponse(res);
+}
+
+export async function updateAdminSourceAccessPolicy(adminKey, operatorLabel = '', sourceId, payload) {
+  const res = await fetch(`${API_BASE_URL}/api/admin/sources/${encodeURIComponent(sourceId)}/access-policy`, {
+    method: 'PATCH',
+    headers: buildAdminHeaders(adminKey, operatorLabel, true),
+    body: JSON.stringify(payload),
+  });
+  return handleAdminResponse(res);
+}
+
+export async function reconcileStaleRuns(adminKey, operatorLabel = '') {
+  const res = await fetch(`${API_BASE_URL}/api/admin/intelligence/reconcile-stale-runs`, {
+    method: 'POST',
+    headers: buildAdminHeaders(adminKey, operatorLabel, false),
+  });
+  return handleAdminResponse(res);
+}

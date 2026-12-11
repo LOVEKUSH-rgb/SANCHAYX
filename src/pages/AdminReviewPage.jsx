@@ -27,7 +27,16 @@ import {
   fetchCandidateAuditLogs,
   fetchIntelligenceHealth,
   fetchIntelligenceRuns,
+  fetchAdminSources,
+  checkAdminSourceAccess,
+  updateAdminSourceAccessPolicy,
+  reconcileStaleRuns,
 } from '../services/adminApi';
+
+const PILOT_SOURCE_IDS = new Set([
+  'src_in_www_nsiindia_gov_in_3bfea87eb5',
+  'src_in_www_nsiindia_gov_in_5ac9937645',
+]);
 
 const PORTAL_ONLY_FIELD_PATHS = new Set([
   'extraction.needs_ocr_review',
@@ -99,7 +108,12 @@ export const AdminReviewPage = () => {
   const [auditLogs, setAuditLogs] = useState([]);
   const [opsHealth, setOpsHealth] = useState(null);
   const [opsRuns, setOpsRuns] = useState([]);
+  const [pilotSources, setPilotSources] = useState([]);
   const [showOpsPanel, setShowOpsPanel] = useState(true);
+  const [showPilotPanel, setShowPilotPanel] = useState(true);
+  const [pilotBusyId, setPilotBusyId] = useState(null);
+  const [pilotConfirmTerms, setPilotConfirmTerms] = useState({});
+  const [pilotPolicyNotes, setPilotPolicyNotes] = useState({});
   const [historyView, setHistoryView] = useState('candidate'); // 'candidate' | 'versions' | 'audits'
 
   // Decision inputs
@@ -118,7 +132,7 @@ export const AdminReviewPage = () => {
     const tab = QUEUE_TABS.find((t) => t.id === tabId) || QUEUE_TABS[0];
     setQueueLoading(true);
     try {
-      const [qRes, vRes, aRes, hRes, rRes] = await Promise.all([
+      const [qRes, vRes, aRes, hRes, rRes, sRes] = await Promise.all([
         fetchAdminCandidates(key, opLabel, {
           approval_status: tab.approval_status,
           review_substatus: tab.review_substatus,
@@ -130,12 +144,15 @@ export const AdminReviewPage = () => {
         fetchCandidateAuditLogs(key, opLabel, 30),
         fetchIntelligenceHealth(key, opLabel),
         fetchIntelligenceRuns(key, opLabel, 10),
+        fetchAdminSources(key, opLabel, { level: 'central' }),
       ]);
       setQueueData(qRes);
       setVersions(vRes || []);
       setAuditLogs(aRes || []);
       setOpsHealth(hRes || null);
       setOpsRuns(rRes?.items || []);
+      const filteredPilots = (sRes || []).filter((s) => PILOT_SOURCE_IDS.has(s.source_id));
+      setPilotSources(filteredPilots);
     } catch (err) {
       if (err.status === 403) {
         setIsUnlocked(false);
@@ -309,6 +326,98 @@ export const AdminReviewPage = () => {
       }
     } finally {
       setActionBusy(false);
+    }
+  };
+
+  const handlePilotPreflight = async (sourceId) => {
+    setPilotBusyId(sourceId);
+    setActionFeedback(null);
+    try {
+      const res = await checkAdminSourceAccess(adminKey, operatorLabel, sourceId);
+      const pf = res?.preflight || {};
+      setActionFeedback({
+        type: pf.technical_accessible ? 'success' : 'error',
+        message: `Pre-flight check finished for ${sourceId}: accessible=${String(pf.technical_accessible)}, robots=${String(pf.robots_allowed)}, recommended=${pf.recommended_collection_method || 'manual_only'} (still disabled until explicit approval).`,
+      });
+      await loadQueueAndHistory(adminKey, operatorLabel, activeTab, riskFilter, queueData.page || 1);
+    } catch (err) {
+      if (err.status === 403) {
+        setIsUnlocked(false);
+        setAdminKey('');
+        setAuthError(formatAdminError(err));
+      } else {
+        setActionFeedback({ type: 'error', message: formatAdminError(err) });
+      }
+    } finally {
+      setPilotBusyId(null);
+    }
+  };
+
+  const handlePilotPolicyTransition = async (src, enableCollection) => {
+    const sid = src.source_id;
+    const notes = (pilotPolicyNotes[sid] || '').trim();
+    if (notes.length < 5) {
+      setActionFeedback({ type: 'error', message: 'Enter operator policy notes (>= 5 characters) before updating source policy.' });
+      return;
+    }
+    if (enableCollection && !pilotConfirmTerms[sid]) {
+      setActionFeedback({
+        type: 'error',
+        message: 'Confirm human review of official domain, robots.txt, HTML suitability, mapping, and terms before approving.',
+      });
+      return;
+    }
+
+    const recMethod = src.last_access_check?.recommended_collection_method || 'manual_only';
+    const minDelay = Math.max(5, Math.ceil(Number(src.last_access_check?.crawl_delay_seconds || 5)));
+
+    setPilotBusyId(sid);
+    setActionFeedback(null);
+    try {
+      await updateAdminSourceAccessPolicy(adminKey, operatorLabel, sid, {
+        verification_state: enableCollection ? 'approved_for_collection' : 'pending_access_check',
+        collection_method: enableCollection ? recMethod : 'manual_only',
+        crawl_allowed: Boolean(enableCollection),
+        min_delay_seconds: minDelay,
+        requires_agreement: false,
+        terms_reviewed: Boolean(enableCollection),
+        enabled: Boolean(enableCollection),
+        notes,
+      });
+      setActionFeedback({
+        type: 'success',
+        message: enableCollection
+          ? `Approved ${sid} for bounded ${recMethod} collection (server-attributed & audited).`
+          : `Returned ${sid} to disabled manual_only gate.`,
+      });
+      await loadQueueAndHistory(adminKey, operatorLabel, activeTab, riskFilter, queueData.page || 1);
+    } catch (err) {
+      if (err.status === 403) {
+        setIsUnlocked(false);
+        setAdminKey('');
+        setAuthError(formatAdminError(err));
+      } else {
+        setActionFeedback({ type: 'error', message: formatAdminError(err) });
+      }
+    } finally {
+      setPilotBusyId(null);
+    }
+  };
+
+  const handleReconcileStaleRuns = async () => {
+    setPilotBusyId('__reconcile__');
+    setActionFeedback(null);
+    try {
+      const res = await reconcileStaleRuns(adminKey, operatorLabel);
+      setActionFeedback({
+        type: 'success',
+        message: `Stale collector run reconciliation complete (reconciled=${res?.reconciled_count ?? 0}).`,
+      });
+      await loadQueueAndHistory(adminKey, operatorLabel, activeTab, riskFilter, queueData.page || 1);
+    } catch (err) {
+      setActionFeedback({ type: 'error', message: formatAdminError(err) });
+    } finally {
+      setPilotBusyId(null);
     }
   };
 
@@ -505,14 +614,141 @@ export const AdminReviewPage = () => {
                         </div>
                       </div>
                     </div>
-                    {opsRuns.length > 0 && (
-                      <div className="text-[11px] text-[#66736C]">
-                        Recent runs: {opsRuns.slice(0, 3).map((r) => `${r.run_id} (${r.status})`).join(' • ')}
-                      </div>
-                    )}
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#66736C]">
+                      <span>
+                        {opsRuns.length > 0
+                          ? `Recent runs: ${opsRuns.slice(0, 3).map((r) => `${r.run_id} (${r.status})`).join(' • ')}`
+                          : 'No collector runs recorded yet.'}
+                        {' '}• Active locks: {formatMetric(opsHealth.collection?.active_locks?.length ?? 0)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleReconcileStaleRuns}
+                        disabled={pilotBusyId === '__reconcile__'}
+                        className="px-2.5 py-1 rounded-lg border border-[#E7ECE8] bg-[#FAFAFC] hover:bg-white text-[11px] font-semibold text-[#202B26] disabled:opacity-50"
+                      >
+                        {pilotBusyId === '__reconcile__' ? 'Reconciling...' : 'Reconcile Stale Runs'}
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <div className="text-xs text-[#66736C]">Operations health metrics unavailable.</div>
+                )
+              )}
+            </div>
+
+            {/* Controlled Pilot Source Pre-Flight & Human Policy Gate (PPF & SSY only) */}
+            <div className="bg-white border border-[#E7ECE8] rounded-2xl p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#202B26]">
+                  <Lock className="w-4 h-4 text-[#176B50]" />
+                  Controlled Pilot Source Gate (PPF &amp; SSY Only)
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowPilotPanel((prev) => !prev)}
+                  className="text-xs font-semibold text-[#176B50] hover:underline"
+                >
+                  {showPilotPanel ? 'Hide Pilot Gate' : 'Show Pilot Gate'}
+                </button>
+              </div>
+              {showPilotPanel && (
+                pilotSources.length === 0 ? (
+                  <div className="text-xs text-[#66736C]">No PPF/SSY pilot sources loaded in current registry view.</div>
+                ) : (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    {pilotSources.map((src) => {
+                      const sid = src.source_id;
+                      const pf = src.last_access_check || null;
+                      const isBusy = pilotBusyId === sid;
+                      const canApproveMethod = pf && pf.recommended_collection_method && pf.recommended_collection_method !== 'manual_only';
+                      return (
+                        <div key={sid} className="p-3.5 rounded-xl bg-[#FAFAFC] border border-[#E7ECE8] space-y-2.5 text-xs">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <div className="font-bold text-[#202B26]">{src.source_name || sid}</div>
+                              <div className="text-[11px] font-mono text-[#66736C] break-all">{sid}</div>
+                              <div className="text-[11px] text-[#66736C]">
+                                Mapped scheme: <span className="font-mono font-semibold">{(src.associated_scheme_ids || []).join(', ') || 'None'}</span>
+                              </div>
+                            </div>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                              src.enabled ? 'bg-[#E7F1EB] text-[#176B50] border-[#176B50]/30' : 'bg-amber-50 text-amber-800 border-amber-200'
+                            }`}>
+                              {src.enabled ? 'Enabled' : 'Disabled'}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[#66736C] break-all">
+                            URL: <span className="font-mono">{src.source_url}</span>
+                          </div>
+                          <div className="text-[11px] text-[#66736C]">
+                            State: <strong>{src.access_policy?.verification_state || 'pending_access_check'}</strong> • Method:{' '}
+                            <strong>{src.collection_method || 'manual_only'}</strong> • Last HTTP: <strong>{src.last_http_status ?? 'N/A'}</strong>
+                          </div>
+                          {pf && (
+                            <div className="p-2 rounded-lg bg-white border border-[#E7ECE8] text-[11px] space-y-0.5">
+                              <div>
+                                Pre-Flight ({pf.checked_at}): accessible=<strong>{String(pf.technical_accessible)}</strong>,
+                                {' '}domain=<strong>{String(pf.official_domain_valid)}</strong>,
+                                {' '}robots=<strong>{String(pf.robots_allowed)}</strong>
+                              </div>
+                              <div>
+                                Content-Type: <strong>{pf.content_type || 'unknown'}</strong> • SPA shell: <strong>{String(pf.likely_js_spa_shell)}</strong> • Recommended: <strong>{pf.recommended_collection_method}</strong>
+                              </div>
+                            </div>
+                          )}
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handlePilotPreflight(sid)}
+                              disabled={isBusy}
+                              className="px-3 py-1.5 rounded-lg border border-[#176B50] text-[#176B50] hover:bg-[#E7F1EB] font-semibold disabled:opacity-50"
+                            >
+                              {isBusy ? 'Checking...' : 'Run Read-Only Pre-Flight'}
+                            </button>
+                            {src.enabled && (
+                              <button
+                                type="button"
+                                onClick={() => handlePilotPolicyTransition(src, false)}
+                                disabled={isBusy}
+                                className="px-3 py-1.5 rounded-lg border border-red-300 text-red-700 hover:bg-red-50 font-semibold disabled:opacity-50"
+                              >
+                                Disable / Revert to manual_only
+                              </button>
+                            )}
+                          </div>
+                          {!src.enabled && (
+                            <div className="pt-2 border-t border-[#E7ECE8] space-y-2">
+                              <input
+                                type="text"
+                                value={pilotPolicyNotes[sid] || ''}
+                                onChange={(e) => setPilotPolicyNotes((prev) => ({ ...prev, [sid]: e.target.value }))}
+                                placeholder="Policy review notes (min 5 chars, terms & mapping verified)"
+                                className="w-full px-2.5 py-1.5 rounded-lg border border-[#E7ECE8] bg-white text-[11px]"
+                              />
+                              <label className="flex items-start gap-2 text-[11px] text-[#202B26] cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(pilotConfirmTerms[sid])}
+                                  onChange={(e) => setPilotConfirmTerms((prev) => ({ ...prev, [sid]: e.target.checked }))}
+                                  className="mt-0.5"
+                                />
+                                <span>I verified official domain, robots.txt, HTML suitability, scheme mapping, and terms.</span>
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() => handlePilotPolicyTransition(src, true)}
+                                disabled={isBusy || !canApproveMethod}
+                                className="px-3 py-1.5 rounded-lg bg-[#176B50] text-white font-semibold hover:bg-[#125540] disabled:opacity-50"
+                              >
+                                Approve Source Policy ({pf?.recommended_collection_method || 'run pre-flight first'})
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 )
               )}
             </div>

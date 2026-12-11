@@ -14,12 +14,29 @@ _DEV_TEST_FALLBACK_KEY = "sanchay_admin_secret_key_2026"
 _MIN_ADMIN_KEY_LENGTH = 16
 _DISALLOWED_PROD_KEYS = {
     _DEV_TEST_FALLBACK_KEY,
+    "sanchay_dev_admin_key",
     "changeme",
     "change-me",
     "admin",
     "secret",
     "password",
 }
+_DISALLOWED_STRICT_SUBSTRINGS = (
+    "changeme",
+    "change-me",
+    "placeholder",
+    "dev_admin_key",
+    "replace-with",
+)
+
+
+def _is_disallowed_strict_key(key: str) -> bool:
+    low = (key or "").strip().lower()
+    if low in _DISALLOWED_PROD_KEYS:
+        return True
+    if low.startswith("<") and low.endswith(">"):
+        return True
+    return any(tok in low for tok in _DISALLOWED_STRICT_SUBSTRINGS)
 _PROD_ENV_VALUES = {"production", "prod", "staging", "live"}
 _TRUTHY_VALUES = {"1", "true", "yes"}
 
@@ -57,7 +74,7 @@ def _resolve_validated_admin_key(x_admin_key: Optional[str]) -> str:
                 status_code=403,
                 detail="Unauthorized: Admin authentication is not securely configured.",
             )
-        if strict_mode and configured_key.lower() in _DISALLOWED_PROD_KEYS:
+        if strict_mode and _is_disallowed_strict_key(configured_key):
             raise HTTPException(
                 status_code=403,
                 detail="Unauthorized: Admin authentication is not securely configured.",
