@@ -226,8 +226,18 @@ class AuditLogEntry(BaseModel):
         "source_marked_manual_only",
         "source_collection_updated",
         "collector_run_completed",
+        "snapshot_extracted",
+        "snapshot_diff_completed",
+        "candidate_update_generated",
     ]
-    target_type: Literal["source_registry", "scheme", "candidate_update", "collector_run"] = "source_registry"
+    target_type: Literal[
+        "source_registry",
+        "scheme",
+        "candidate_update",
+        "collector_run",
+        "snapshot",
+        "extracted_document",
+    ] = "source_registry"
     target_id: str
     timestamp: str
     actor_type: Literal["admin_api", "system_seed", "automation_policy", "collector_worker"] = "admin_api"
@@ -279,3 +289,151 @@ class CollectorLock(BaseModel):
     acquired_at: str
     expires_at: str
     purpose: str = "collector_run"
+
+
+class DocumentPipelineStage(str, Enum):
+    COLLECTED = "collected"
+    EXTRACTED = "extracted"
+    CHANGE_DETECTED = "change_detected"
+    CANDIDATE_GENERATED = "candidate_generated"
+    EVIDENCE_VALIDATED = "evidence_validated"
+    APPROVED = "approved"
+    PUBLISHED = "published"
+
+
+class ExtractionStatus(str, Enum):
+    EXTRACTED = "extracted"
+    SCANNED_PDF_NO_TEXT = "scanned_pdf_no_text"
+    EMPTY_DOCUMENT = "empty_document"
+    UNSUPPORTED_FORMAT = "unsupported_format"
+    EXTRACTION_FAILED = "extraction_failed"
+
+
+class CandidateChangeType(str, Enum):
+    SCHEME_NAME_DESCRIPTION = "scheme_name_description"
+    BENEFIT_AMOUNT = "benefit_amount"
+    ELIGIBILITY_AGE = "eligibility_age"
+    ELIGIBILITY_INCOME = "eligibility_income"
+    ELIGIBILITY_CRITERIA = "eligibility_criteria"
+    REQUIRED_DOCUMENTS = "required_documents"
+    APPLICATION_URL = "application_url"
+    APPLICATION_PROCEDURE = "application_procedure"
+    DEADLINE_DATE = "deadline_date"
+    LIFECYCLE_STATUS = "lifecycle_status"
+    PORTAL_CONTENT_CHANGE = "portal_content_change"
+
+
+class CandidateRiskLevel(str, Enum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+
+class ExtractedSection(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    section_id: str
+    heading: Optional[str] = None
+    page_number: Optional[int] = Field(default=None, ge=1)
+    text: str
+    char_count: int = Field(..., ge=0)
+    truncated: bool = False
+
+
+class ExtractedDocument(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    extraction_id: str
+    snapshot_id: str
+    source_id: str
+    source_url: str
+    final_url: str
+    fetched_at: str
+    content_type: str
+    sha256_hash: str = Field(..., min_length=64, max_length=64)
+    extractor_name: str
+    extractor_version: str
+    extraction_status: ExtractionStatus
+    pipeline_stage: Literal["extracted"] = "extracted"
+    needs_ocr_review: bool = False
+    detected_scripts: List[str] = Field(default_factory=list)
+    title: Optional[str] = None
+    page_count: Optional[int] = Field(default=None, ge=0)
+    extracted_char_count: int = Field(default=0, ge=0)
+    normalized_text: str = ""
+    normalized_text_hash: str = Field(..., min_length=64, max_length=64)
+    text_truncated: bool = False
+    sections_truncated: bool = False
+    signals_truncated: bool = False
+    truncated_signal_categories: List[str] = Field(default_factory=list)
+    truncation_reason: Optional[str] = None
+    sections: List[ExtractedSection] = Field(default_factory=list)
+    discovered_urls: List[str] = Field(default_factory=list)
+    discovered_links: List[Dict[str, Any]] = Field(default_factory=list)
+    extracted_signals: Dict[str, Any] = Field(default_factory=dict)
+    error_message: Optional[str] = None
+    created_at: str
+
+
+class EvidenceSpan(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    snapshot_id: str
+    source_id: str
+    source_url: str
+    final_url: str
+    fetched_at: str
+    sha256_hash: str = Field(..., min_length=64, max_length=64)
+    extraction_id: str
+    page_number: Optional[int] = Field(default=None, ge=1)
+    section_heading: Optional[str] = None
+    excerpt: str
+    previous_excerpt: Optional[str] = None
+    excerpt_truncated: bool = False
+    matched_pattern: Optional[str] = None
+
+
+class SnapshotDiffSummary(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    source_id: str
+    previous_snapshot_id: Optional[str] = None
+    current_snapshot_id: str
+    pipeline_stage: Literal["extracted", "change_detected"] = "extracted"
+    has_meaningful_change: bool = False
+    change_reason: str
+    detected_changes: List[Dict[str, Any]] = Field(default_factory=list)
+
+
+class CandidateUpdate(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    candidate_id: str
+    candidate_key: str = Field(..., min_length=64, max_length=64)
+    equivalence_key: str = Field(..., min_length=64, max_length=64)
+    source_id: str
+    source_url: str
+    final_url: str
+    fetched_at: str
+    previous_snapshot_id: Optional[str] = None
+    current_snapshot_id: str
+    current_content_hash: str = Field(..., min_length=64, max_length=64)
+    extraction_id: str
+    target_entity_type: Literal["scheme", "free_benefit", "portal_source"]
+    scheme_id: Optional[str] = None
+    jurisdiction: SourceJurisdiction
+    reliability_level: ReliabilityLevel
+    change_type: CandidateChangeType
+    field_path: str
+    previous_document_value: Any = None
+    current_document_value: Any = None
+    approved_record_value: Any = None
+    evidence_spans: List[EvidenceSpan] = Field(..., min_length=1)
+    confidence_score: float = Field(..., ge=0.0, le=1.0)
+    uncertainty_reasons: List[str] = Field(default_factory=list)
+    risk_level: CandidateRiskLevel
+    requires_human_review: Literal[True] = True
+    pipeline_stage: Literal["candidate_generated"] = "candidate_generated"
+    approval_status: Literal["pending_review"] = "pending_review"
+    created_at: str

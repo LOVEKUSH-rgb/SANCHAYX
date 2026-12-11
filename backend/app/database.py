@@ -62,6 +62,7 @@ FALLBACK_LIC_INFO_FILE = DATA_DIR / "lic_information_store.json"
 FALLBACK_FREE_BENEFITS_FILE = DATA_DIR / "free_benefits_store.json"
 FALLBACK_SOURCE_REGISTRY_FILE = DATA_DIR / "source_registry_store.json"
 FALLBACK_SOURCE_SNAPSHOTS_FILE = DATA_DIR / "source_snapshots_store.json"
+FALLBACK_EXTRACTED_DOCS_FILE = DATA_DIR / "extracted_documents_store.json"
 FALLBACK_CANDIDATE_UPDATES_FILE = DATA_DIR / "candidate_updates_store.json"
 FALLBACK_SCHEME_VERSIONS_FILE = DATA_DIR / "scheme_versions_store.json"
 FALLBACK_COLLECTOR_RUNS_FILE = DATA_DIR / "collector_runs_store.json"
@@ -71,6 +72,7 @@ FALLBACK_COLLECTOR_LOCKS_FILE = DATA_DIR / "collector_locks_store.json"
 _PRIMARY_KEY_ORDER: Tuple[str, ...] = (
     "source_id",
     "snapshot_id",
+    "extraction_id",
     "candidate_id",
     "version_id",
     "run_id",
@@ -88,6 +90,10 @@ _db = None
 _use_fallback = False
 _snapshot_unique_index_ready = False
 _snapshot_unique_index_error: Optional[str] = None
+_extracted_docs_unique_index_ready = False
+_extracted_docs_unique_index_error: Optional[str] = None
+_candidate_updates_unique_index_ready = False
+_candidate_updates_unique_index_error: Optional[str] = None
 
 
 class InMemoryMongoCollection:
@@ -103,6 +109,7 @@ class InMemoryMongoCollection:
         primary_key: Optional[str] = None,
         enforce_unique_key: bool = False,
         unique_compound_indexes: Optional[List[Tuple[str, ...]]] = None,
+        partial_unique_indexes: Optional[List[Tuple[Tuple[str, ...], Dict[str, Any]]]] = None,
     ):
         self.filename = filename
         self.default_master = default_master
@@ -110,6 +117,9 @@ class InMemoryMongoCollection:
         self.enforce_unique_key = enforce_unique_key
         self.unique_compound_indexes: List[Tuple[str, ...]] = [
             tuple(fields) for fields in (unique_compound_indexes or []) if fields
+        ]
+        self.partial_unique_indexes: List[Tuple[Tuple[str, ...], Dict[str, Any]]] = [
+            (tuple(fields), dict(cond)) for fields, cond in (partial_unique_indexes or []) if fields
         ]
         self._lock = threading.RLock()
         self._data: Dict[str, Dict[str, Any]] = {}
@@ -135,6 +145,21 @@ class InMemoryMongoCollection:
                 if tuple(self._get_nested_field(existing_doc, f) for f in fields) == vals:
                     raise DuplicateKeyError(
                         f"Duplicate compound key {fields}={vals} in collection '{self.filename.name}'."
+                    )
+        for fields, cond in self.partial_unique_indexes:
+            if not self._match_doc(doc, cond):
+                continue
+            vals = tuple(self._get_nested_field(doc, f) for f in fields)
+            if any(v is None for v in vals):
+                continue
+            for existing_key, existing_doc in self._data.items():
+                if ignore_key is not None and existing_key == ignore_key:
+                    continue
+                if not self._match_doc(existing_doc, cond):
+                    continue
+                if tuple(self._get_nested_field(existing_doc, f) for f in fields) == vals:
+                    raise DuplicateKeyError(
+                        f"Duplicate partial unique key {fields}={vals} matching {cond} in '{self.filename.name}'."
                     )
 
     def _extract_doc_key(self, doc: Dict[str, Any], fallback_idx: Optional[int] = None) -> str:
@@ -526,13 +551,18 @@ class InMemoryMongoCollection:
 
     def create_index(self, keys, *args, **kwargs):
         if kwargs.get("unique"):
-            if isinstance(keys, (list, tuple)) and len(keys) > 1:
+            if isinstance(keys, (list, tuple)) and len(keys) >= 1:
                 fields = tuple(item[0] if isinstance(item, (list, tuple)) else str(item) for item in keys)
                 with self._lock:
                     if fields not in self.unique_compound_indexes:
                         self.unique_compound_indexes.append(fields)
-            elif isinstance(keys, str) and keys == self.primary_key:
-                self.enforce_unique_key = True
+            elif isinstance(keys, str):
+                if keys == self.primary_key:
+                    self.enforce_unique_key = True
+                else:
+                    with self._lock:
+                        if (keys,) not in self.unique_compound_indexes:
+                            self.unique_compound_indexes.append((keys,))
 
 
 class MongoDatabaseWrapper:
@@ -551,7 +581,19 @@ class MongoDatabaseWrapper:
             enforce_unique_key=True,
             unique_compound_indexes=[("source_id", "sha256_hash")],
         )
-        self._fallback_candidate_updates = InMemoryMongoCollection(FALLBACK_CANDIDATE_UPDATES_FILE, primary_key="candidate_id")
+        self._fallback_extracted_documents = InMemoryMongoCollection(
+            FALLBACK_EXTRACTED_DOCS_FILE,
+            primary_key="extraction_id",
+            enforce_unique_key=True,
+            unique_compound_indexes=[("snapshot_id",)],
+        )
+        self._fallback_candidate_updates = InMemoryMongoCollection(
+            FALLBACK_CANDIDATE_UPDATES_FILE,
+            primary_key="candidate_id",
+            enforce_unique_key=True,
+            unique_compound_indexes=[("candidate_key",)],
+            partial_unique_indexes=[(("equivalence_key",), {"approval_status": "pending_review"})],
+        )
         self._fallback_scheme_versions = InMemoryMongoCollection(FALLBACK_SCHEME_VERSIONS_FILE, primary_key="version_id")
         self._fallback_collector_runs = InMemoryMongoCollection(FALLBACK_COLLECTOR_RUNS_FILE, primary_key="run_id")
         self._fallback_audit_logs = InMemoryMongoCollection(FALLBACK_AUDIT_LOGS_FILE, primary_key="audit_id")
@@ -568,6 +610,7 @@ class MongoDatabaseWrapper:
             "free_benefits": self._fallback_free_benefits,
             "source_registry": self._fallback_source_registry,
             "source_snapshots": self._fallback_source_snapshots,
+            "extracted_documents": self._fallback_extracted_documents,
             "candidate_updates": self._fallback_candidate_updates,
             "scheme_versions": self._fallback_scheme_versions,
             "collector_runs": self._fallback_collector_runs,
@@ -584,8 +627,64 @@ class MongoDatabaseWrapper:
         return self.get_collection(name)
 
 
+def _detect_existing_duplicates(
+    col: Any,
+    fields: Tuple[str, ...],
+    match_filter: Optional[Dict[str, Any]] = None,
+) -> Optional[str]:
+    """
+    Non-destructive check for pre-existing duplicate key values before unique index creation.
+    Returns an actionable error summary if duplicates exist OR if aggregation fails unexpectedly.
+    """
+    if not hasattr(col, "aggregate"):
+        return None
+    try:
+        base_match: Dict[str, Any] = {f: {"$exists": True, "$ne": None} for f in fields}
+        if match_filter:
+            base_match.update(match_filter)
+        pipeline = [
+            {"$match": base_match},
+            {"$group": {"_id": {f: f"${f}" for f in fields}, "cnt": {"$sum": 1}}},
+            {"$match": {"cnt": {"$gt": 1}}},
+            {"$limit": 1},
+        ]
+        dups = list(col.aggregate(pipeline))
+        if dups:
+            return f"Duplicate values already exist for {fields}: {dups[0].get('_id')}"
+    except Exception as exc:
+        return f"Duplicate pre-check aggregation failed for {fields}: {mask_mongo_uri(str(exc))}"
+    return None
+
+
+def _ensure_unique_index_safe(
+    col: Any,
+    keys: Any,
+    *,
+    fields: Tuple[str, ...],
+    name: Optional[str] = None,
+    partial_filter: Optional[Dict[str, Any]] = None,
+    match_filter: Optional[Dict[str, Any]] = None,
+) -> Tuple[bool, Optional[str]]:
+    dup_msg = _detect_existing_duplicates(col, fields, match_filter=match_filter or partial_filter)
+    if dup_msg:
+        return False, dup_msg
+    try:
+        kwargs: Dict[str, Any] = {"unique": True}
+        if name:
+            kwargs["name"] = name
+        if partial_filter:
+            kwargs["partialFilterExpression"] = partial_filter
+        col.create_index(keys, **kwargs)
+        return True, None
+    except Exception as exc:
+        return False, mask_mongo_uri(str(exc))
+
+
 def init_db():
-    global _mongo_client, _db, _use_fallback, _snapshot_unique_index_ready, _snapshot_unique_index_error
+    global _mongo_client, _db, _use_fallback
+    global _snapshot_unique_index_ready, _snapshot_unique_index_error
+    global _extracted_docs_unique_index_ready, _extracted_docs_unique_index_error
+    global _candidate_updates_unique_index_ready, _candidate_updates_unique_index_error
     mongo_uri = get_mongodb_uri()
     db_name = get_database_name()
 
@@ -594,6 +693,10 @@ def init_db():
         _use_fallback = True
         _snapshot_unique_index_ready = False
         _snapshot_unique_index_error = None
+        _extracted_docs_unique_index_ready = False
+        _extracted_docs_unique_index_error = None
+        _candidate_updates_unique_index_ready = False
+        _candidate_updates_unique_index_error = None
         _db = MongoDatabaseWrapper()
         return
 
@@ -623,6 +726,10 @@ def init_db():
         _use_fallback = False
         _snapshot_unique_index_ready = False
         _snapshot_unique_index_error = None
+        _extracted_docs_unique_index_ready = False
+        _extracted_docs_unique_index_error = None
+        _candidate_updates_unique_index_ready = False
+        _candidate_updates_unique_index_error = None
         print(f"Connected successfully to MongoDB at {masked_uri}/{db_name}")
 
         # Setup Indexes for schemes
@@ -678,24 +785,81 @@ def init_db():
         snap_col.create_index("snapshot_id", unique=True)
         snap_col.create_index("source_id")
         snap_col.create_index("sha256_hash")
-        try:
-            snap_col.create_index([("source_id", 1), ("sha256_hash", 1)], unique=True, name="uniq_source_sha256")
+        snap_ok, snap_err = _ensure_unique_index_safe(
+            snap_col,
+            [("source_id", 1), ("sha256_hash", 1)],
+            fields=("source_id", "sha256_hash"),
+            name="uniq_source_sha256",
+        )
+        if snap_ok:
             _snapshot_unique_index_ready = True
             _snapshot_unique_index_error = None
-        except Exception as idx_exc:
-            # Never disconnect MongoDB or auto-delete existing records if legacy duplicates prevent unique index creation.
+        else:
             _snapshot_unique_index_ready = False
             _snapshot_unique_index_error = (
                 "MongoDB unique compound index 'uniq_source_sha256' on source_snapshots is unavailable "
-                f"({mask_mongo_uri(str(idx_exc))}). Review and resolve duplicate (source_id, sha256_hash) "
+                f"({snap_err}). Review and resolve duplicate (source_id, sha256_hash) "
                 "records manually before enabling snapshot collection."
             )
             print(f"Error: {_snapshot_unique_index_error}")
+
+        ext_col = _db["extracted_documents"]
+        ext_col.create_index("extraction_id", unique=True)
+        ext_col.create_index("source_id")
+        ext_col.create_index("normalized_text_hash")
+        ext_col.create_index("extraction_status")
+        ext_ok, ext_err = _ensure_unique_index_safe(
+            ext_col,
+            "snapshot_id",
+            fields=("snapshot_id",),
+            name="uniq_extracted_snapshot_id",
+        )
+        if ext_ok:
+            _extracted_docs_unique_index_ready = True
+            _extracted_docs_unique_index_error = None
+        else:
+            _extracted_docs_unique_index_ready = False
+            _extracted_docs_unique_index_error = (
+                "MongoDB unique index 'uniq_extracted_snapshot_id' on extracted_documents is unavailable "
+                f"({ext_err}). Review and resolve duplicate snapshot_id extraction records manually before proceeding."
+            )
+            print(f"Error: {_extracted_docs_unique_index_error}")
 
         cand_col = _db["candidate_updates"]
         cand_col.create_index("candidate_id", unique=True)
         cand_col.create_index("scheme_id")
         cand_col.create_index("approval_status")
+        cand_col.create_index("source_id")
+        cand_col.create_index("current_snapshot_id")
+        cand_col.create_index("equivalence_key")
+        cand_ok, cand_err = _ensure_unique_index_safe(
+            cand_col,
+            "candidate_key",
+            fields=("candidate_key",),
+            name="uniq_candidate_key",
+            partial_filter={"candidate_key": {"$type": "string"}},
+            match_filter={"candidate_key": {"$type": "string"}},
+        )
+        eq_ok, eq_err = _ensure_unique_index_safe(
+            cand_col,
+            "equivalence_key",
+            fields=("equivalence_key",),
+            name="uniq_pending_equivalence",
+            partial_filter={"approval_status": "pending_review", "equivalence_key": {"$type": "string"}},
+            match_filter={"approval_status": "pending_review", "equivalence_key": {"$type": "string"}},
+        )
+        if cand_ok and eq_ok:
+            _candidate_updates_unique_index_ready = True
+            _candidate_updates_unique_index_error = None
+        else:
+            err_parts = [p for p in (cand_err, eq_err) if p]
+            _candidate_updates_unique_index_ready = False
+            _candidate_updates_unique_index_error = (
+                "MongoDB required unique indexes ('uniq_candidate_key' / 'uniq_pending_equivalence') on "
+                f"candidate_updates are unavailable ({'; '.join(err_parts)}). "
+                "Review and resolve duplicate candidate records manually before generating candidates."
+            )
+            print(f"Error: {_candidate_updates_unique_index_error}")
 
         ver_col = _db["scheme_versions"]
         ver_col.create_index("version_id", unique=True)
@@ -717,6 +881,10 @@ def init_db():
         _use_fallback = True
         _snapshot_unique_index_ready = False
         _snapshot_unique_index_error = None
+        _extracted_docs_unique_index_ready = False
+        _extracted_docs_unique_index_error = None
+        _candidate_updates_unique_index_ready = False
+        _candidate_updates_unique_index_error = None
         _db = MongoDatabaseWrapper()
 
 
@@ -732,6 +900,24 @@ def is_snapshot_unique_index_ready() -> bool:
 
 def get_snapshot_unique_index_error() -> Optional[str]:
     return _snapshot_unique_index_error
+
+
+def is_extracted_docs_unique_index_ready() -> bool:
+    """Return True only when real MongoDB verified unique index 'uniq_extracted_snapshot_id'."""
+    return bool(_extracted_docs_unique_index_ready)
+
+
+def get_extracted_docs_unique_index_error() -> Optional[str]:
+    return _extracted_docs_unique_index_error
+
+
+def is_candidate_updates_unique_index_ready() -> bool:
+    """Return True only when real MongoDB verified unique index 'uniq_candidate_key'."""
+    return bool(_candidate_updates_unique_index_ready)
+
+
+def get_candidate_updates_unique_index_error() -> Optional[str]:
+    return _candidate_updates_unique_index_error
 
 
 def get_db():
@@ -779,6 +965,11 @@ def get_source_registry_collection():
 def get_source_snapshots_collection():
     db = get_db()
     return db["source_snapshots"]
+
+
+def get_extracted_documents_collection():
+    db = get_db()
+    return db["extracted_documents"]
 
 
 def get_candidate_updates_collection():
