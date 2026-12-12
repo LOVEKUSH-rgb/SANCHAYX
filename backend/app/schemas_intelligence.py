@@ -503,6 +503,9 @@ class ExtractedDocument(BaseModel):
     discovered_urls: List[str] = Field(default_factory=list)
     discovered_links: List[Dict[str, Any]] = Field(default_factory=list)
     extracted_signals: Dict[str, Any] = Field(default_factory=dict)
+    normalized_summary: Dict[str, Any] = Field(default_factory=dict)
+    extraction_quality_score: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+    extraction_warnings: List[str] = Field(default_factory=list)
     error_message: Optional[str] = None
     last_observed_at: Optional[str] = None
     intelligence_processing_status: Literal["pending", "completed", "failed"] = "pending"

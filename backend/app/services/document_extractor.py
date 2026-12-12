@@ -30,6 +30,7 @@ from app.schemas_intelligence import (
     ExtractedSection,
     ExtractionStatus,
 )
+from app.services.jurisdictions import CANONICAL_JURISDICTION_NAMES, CENTRAL_JURISDICTION
 from app.services.serialization import sanitize_mongo_doc
 from app.services.snapshot_store import MAX_HTML_BYTES, MAX_PDF_BYTES, get_snapshot_dir
 from app.services.source_registry import (
@@ -40,7 +41,7 @@ from app.services.source_registry import (
 )
 
 EXTRACTOR_NAME = "sanchay-deterministic-extractor"
-EXTRACTOR_VERSION = "2B.2a-1.1"
+EXTRACTOR_VERSION = "2H.1.0"
 
 # Explicit resource limits matching Stage 2B.1 artifact limits and bounded DB storage.
 MAX_PDF_PAGES = 100
@@ -97,6 +98,28 @@ _INCOME_CONTEXT_RE = re.compile(
 )
 _APPLY_LINK_CUE_RE = re.compile(
     r"(?:apply|application|register|registration|enrol|enroll|portal|guideline|notification|circular|scheme|\.pdf(?:\?|$))",
+    re.IGNORECASE,
+)
+_DEPARTMENT_RE = re.compile(
+    r"(?:\b(?:Ministry|Department)\s+of\s+[A-Z][A-Za-z&\-\s]{2,55}?(?=\s*(?:,|;|\.|across\b|under\b|scheme\b|portal\b|in\b|for\b|$))|\b(?:National\s+Savings\s+Institute|NSI|PFRDA|EPFO|NABARD|SIDBI|NSDC)\b|\bGovernment\s+of\s+(?:India|"
+    + "|".join(re.escape(name) for name in CANONICAL_JURISDICTION_NAMES)
+    + r")\b)",
+)
+_CENTRAL_GEO_RE = re.compile(
+    r"\b(?:All\s+India|Pan[\s-]+India|across\s+India|Central\s+Government|Government\s+of\s+India|Resident\s+Indian)\b",
+    re.IGNORECASE,
+)
+_STATE_GEO_RE = re.compile(
+    r"\b(" + "|".join(re.escape(name) for name in sorted(CANONICAL_JURISDICTION_NAMES, key=len, reverse=True)) + r")\b",
+    re.IGNORECASE,
+)
+_STATE_GEO_CANONICAL_MAP = {name.lower(): name for name in CANONICAL_JURISDICTION_NAMES}
+_ELIGIBILITY_LINE_RE = re.compile(
+    r"\b(?:eligib(?:le|ility)|who\s+can\s+apply|applicable\s+to|applicant\s+(?:must|should)|citizen\s+of\s+india|resident\s+indian|girl\s+child|senior\s+citizen|small\s+and\s+marginal\s+farmers?|below\s+poverty\s+line|bpl\s+famil(?:y|ies)|not\s+eligible|inapplicabl(?:e|ility)|exclu(?:ded|sion))\b",
+    re.IGNORECASE,
+)
+_PROCESS_LINE_RE = re.compile(
+    r"\b(?:how\s+to\s+apply|application\s+process|apply\s+online|submit\s+(?:the\s+)?(?:application|form)|authorized\s+bank|post\s+office|nearest\s+(?:branch|csc|kendra)|e-?kyc|enrol(?:l)?ment\s+process|online\s+registration|official\s+portal)\b",
     re.IGNORECASE,
 )
 _DOCUMENT_KEYWORDS = (
@@ -231,6 +254,10 @@ def _extract_signals_from_sections(
     deadlines: List[Dict[str, Any]] = []
     lifecycle_cues: List[Dict[str, Any]] = []
     documents: List[Dict[str, Any]] = []
+    departments: List[Dict[str, Any]] = []
+    jurisdictions: List[Dict[str, Any]] = []
+    eligibility_criteria: List[Dict[str, Any]] = []
+    application_process: List[Dict[str, Any]] = []
     truncated_categories: List[str] = []
 
     def _mark_truncated(cat_name: str):
@@ -312,6 +339,86 @@ def _extract_signals_from_sections(
             else:
                 _append_bounded(ambiguous_amounts, "ambiguous_amounts", item)
 
+        seen_depts = set()
+        for dm in _DEPARTMENT_RE.finditer(text):
+            dept_val = re.sub(r"\s+", " ", dm.group(0)).strip(" ,.;:")
+            if len(dept_val) >= 3 and dept_val.lower() not in seen_depts:
+                seen_depts.add(dept_val.lower())
+                start = max(0, dm.start() - 80)
+                end = min(len(text), dm.end() + 140)
+                _append_bounded(
+                    departments,
+                    "departments",
+                    {
+                        "value": dept_val,
+                        "excerpt": text[start:end].strip(),
+                        "page_number": sec.get("page_number"),
+                        "section_heading": sec.get("heading"),
+                    },
+                )
+
+        seen_geos = set()
+        if _CENTRAL_GEO_RE.search(text):
+            m_cen = _CENTRAL_GEO_RE.search(text)
+            if m_cen and "all india" not in seen_geos:
+                seen_geos.add("all india")
+                start = max(0, m_cen.start() - 80)
+                end = min(len(text), m_cen.end() + 140)
+                _append_bounded(
+                    jurisdictions,
+                    "jurisdictions",
+                    {
+                        "value": CENTRAL_JURISDICTION["name"],
+                        "excerpt": text[start:end].strip(),
+                        "page_number": sec.get("page_number"),
+                        "section_heading": sec.get("heading"),
+                    },
+                )
+        for gm in _STATE_GEO_RE.finditer(text):
+            canon_geo = _STATE_GEO_CANONICAL_MAP.get(gm.group(1).lower())
+            if canon_geo and canon_geo.lower() not in seen_geos:
+                seen_geos.add(canon_geo.lower())
+                start = max(0, gm.start() - 80)
+                end = min(len(text), gm.end() + 140)
+                _append_bounded(
+                    jurisdictions,
+                    "jurisdictions",
+                    {
+                        "value": canon_geo,
+                        "excerpt": text[start:end].strip(),
+                        "page_number": sec.get("page_number"),
+                        "section_heading": sec.get("heading"),
+                    },
+                )
+
+        for raw_line in text.splitlines():
+            clean_line = raw_line.strip()
+            if len(clean_line) < 12:
+                continue
+            bounded_line = clean_line[:240]
+            if _ELIGIBILITY_LINE_RE.search(clean_line):
+                _append_bounded(
+                    eligibility_criteria,
+                    "eligibility_criteria",
+                    {
+                        "value": bounded_line,
+                        "excerpt": clean_line[:320],
+                        "page_number": sec.get("page_number"),
+                        "section_heading": sec.get("heading"),
+                    },
+                )
+            if _PROCESS_LINE_RE.search(clean_line):
+                _append_bounded(
+                    application_process,
+                    "application_process",
+                    {
+                        "value": bounded_line,
+                        "excerpt": clean_line[:320],
+                        "page_number": sec.get("page_number"),
+                        "section_heading": sec.get("heading"),
+                    },
+                )
+
         low_sec = text.lower()
         for doc_kw in _DOCUMENT_KEYWORDS:
             if doc_kw.lower() in low_sec and doc_kw not in seen_docs:
@@ -339,9 +446,122 @@ def _extract_signals_from_sections(
         "deadlines": deadlines,
         "lifecycle_cues": lifecycle_cues,
         "documents": documents,
+        "departments": departments,
+        "jurisdictions": jurisdictions,
+        "eligibility_criteria": eligibility_criteria,
+        "application_process": application_process,
         "signals_truncated": len(truncated_categories) > 0,
         "truncated_signal_categories": truncated_categories,
     }
+
+
+def _build_normalized_scheme_summary(
+    *,
+    title: Optional[str],
+    sections: List[Dict[str, Any]],
+    signals: Dict[str, Any],
+    discovered_links: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """Compile normalized scheme fields strictly from extracted evidence without fabrication."""
+    scheme_name = title
+    if not scheme_name and sections:
+        scheme_name = sections[0].get("heading")
+
+    def _vals(key: str, limit: int = 10) -> List[str]:
+        out: List[str] = []
+        seen = set()
+        for item in signals.get(key) or []:
+            val = str(item.get("value") or "").strip()
+            if val and val.lower() not in seen:
+                seen.add(val.lower())
+                out.append(val)
+            if len(out) >= limit:
+                break
+        return out
+
+    depts = _vals("departments", 5)
+    official_urls: List[str] = []
+    seen_urls = set()
+    for lk in discovered_links or []:
+        url_val = str(lk.get("url") or "").strip()
+        if url_val and lk.get("is_official_domain") and url_val not in seen_urls:
+            seen_urls.add(url_val)
+            official_urls.append(url_val)
+            if len(official_urls) >= 10:
+                break
+
+    return {
+        "scheme_name": scheme_name,
+        "department": depts[0] if depts else None,
+        "departments": depts,
+        "eligibility_criteria": _vals("eligibility_criteria", 10),
+        "age_restrictions": _vals("ages", 10),
+        "income_restrictions": _vals("incomes", 10),
+        "benefits": _vals("amounts", 10),
+        "required_documents": _vals("documents", 15),
+        "application_process": _vals("application_process", 10),
+        "official_application_urls": official_urls,
+        "start_end_dates": _vals("deadlines", 10),
+        "scheme_status": _vals("lifecycle_cues", 5),
+        "geographic_applicability": _vals("jurisdictions", 10),
+    }
+
+
+def _assess_extraction_quality(
+    *,
+    extraction_status: str,
+    sections: List[Dict[str, Any]],
+    stored_text: str,
+    signals: Dict[str, Any],
+    scripts: List[str],
+    needs_ocr_review: bool,
+    text_truncated: bool,
+    sections_truncated: bool,
+    signals_truncated: bool,
+) -> Tuple[float, List[str]]:
+    """Compute deterministic extraction confidence/quality indicator and review warnings."""
+    warnings: List[str] = []
+    if extraction_status != ExtractionStatus.EXTRACTED.value:
+        if needs_ocr_review or extraction_status == ExtractionStatus.SCANNED_PDF_NO_TEXT.value:
+            warnings.append("scanned_pdf_requires_ocr_review")
+            return 0.25, warnings
+        warnings.append(f"non_extractable_{extraction_status}")
+        return 0.0, warnings
+
+    score = 0.45
+    if len(stored_text) >= 120 and len(sections) >= 1:
+        score += 0.15
+    structured_hits = sum(
+        1
+        for key in (
+            "amounts",
+            "ages",
+            "incomes",
+            "deadlines",
+            "lifecycle_cues",
+            "documents",
+            "departments",
+            "jurisdictions",
+            "eligibility_criteria",
+            "application_process",
+        )
+        if signals.get(key)
+    )
+    score += min(0.35, structured_hits * 0.06)
+    if structured_hits == 0:
+        warnings.append("low_structured_signal_density")
+
+    if text_truncated or sections_truncated:
+        warnings.append("document_truncated_at_storage_bounds")
+        score -= 0.10
+    if signals_truncated:
+        warnings.append("signal_extraction_truncated")
+        score -= 0.05
+    if any(s != "Latin" for s in scripts):
+        warnings.append("non_latin_content_requires_manual_translation_review")
+        score -= 0.10
+
+    return round(max(0.05, min(1.0, score)), 2), list(dict.fromkeys(warnings))
 
 
 def _bound_sections_and_text(
@@ -820,6 +1040,10 @@ def extract_snapshot_document(
             "deadlines": [],
             "lifecycle_cues": [],
             "documents": [],
+            "departments": [],
+            "jurisdictions": [],
+            "eligibility_criteria": [],
+            "application_process": [],
             "signals_truncated": False,
             "truncated_signal_categories": [],
         }
@@ -829,6 +1053,24 @@ def extract_snapshot_document(
         sig_note = f"Per-category signal limit ({MAX_SIGNALS_PER_CATEGORY}) reached for: {', '.join(trunc_sig_cats)}."
         trunc_reason = f"{trunc_reason}; {sig_note}" if trunc_reason else sig_note
     scripts = _detect_scripts(" ".join(s["text"][:4000] for s in raw_sections[:10])) if raw_sections else []
+    bounded_links = list(parsed.get("discovered_links") or [])[:MAX_DISCOVERED_URLS]
+    normalized_summary = _build_normalized_scheme_summary(
+        title=parsed.get("title"),
+        sections=bounded_sections,
+        signals=signals,
+        discovered_links=bounded_links,
+    )
+    quality_score, quality_warnings = _assess_extraction_quality(
+        extraction_status=str(parsed["extraction_status"]),
+        sections=bounded_sections,
+        stored_text=stored_text,
+        signals=signals,
+        scripts=scripts,
+        needs_ocr_review=bool(parsed.get("needs_ocr_review", False)),
+        text_truncated=text_trunc,
+        sections_truncated=sec_trunc,
+        signals_truncated=signals_trunc,
+    )
 
     if not sha256_hash and payload_bytes is not None:
         sha256_hash = hashlib.sha256(payload_bytes).hexdigest()
@@ -860,8 +1102,11 @@ def extract_snapshot_document(
         truncation_reason=trunc_reason,
         sections=[ExtractedSection(**s) for s in bounded_sections],
         discovered_urls=list(parsed.get("discovered_urls") or [])[:MAX_DISCOVERED_URLS],
-        discovered_links=list(parsed.get("discovered_links") or [])[:MAX_DISCOVERED_URLS],
+        discovered_links=bounded_links,
         extracted_signals=signals,
+        normalized_summary=normalized_summary,
+        extraction_quality_score=quality_score,
+        extraction_warnings=quality_warnings,
         error_message=parsed.get("error_message"),
         last_observed_at=utc_now_iso(),
         intelligence_processing_status="pending",
