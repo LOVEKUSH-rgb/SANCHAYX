@@ -1,25 +1,14 @@
-import os
-from fastapi import APIRouter, HTTPException, Header, Depends
-from typing import List, Optional
+from fastapi import APIRouter, HTTPException, Depends
+from typing import List
 from dotenv import load_dotenv
 from app.database import get_schemes_collection
 from app.schemas import SchemeSchema, SchemeImportBatch, AdminResponse
+from app.services.admin_auth import verify_admin_key
 from app.services.scheme_ingestion import ingest_scheme_batch
 
 load_dotenv()
 
-ADMIN_API_KEY = os.getenv("ADMIN_API_KEY", "sanchay_admin_secret_key_2026")
-
 router = APIRouter(prefix="/admin", tags=["Admin & Scheme Data Management"])
-
-
-def verify_admin_key(x_admin_key: Optional[str] = Header(None)):
-    if not x_admin_key or x_admin_key != ADMIN_API_KEY:
-        raise HTTPException(
-            status_code=403,
-            detail="Unauthorized: Valid X-Admin-Key header required for admin operations."
-        )
-    return True
 
 
 @router.get("/schemes", response_model=List[SchemeSchema])
@@ -84,7 +73,7 @@ def admin_batch_import_schemes(batch: SchemeImportBatch, authenticated: bool = D
     """
     Batch import structured JSON schemes through the scheme ingestion pipeline.
     """
-    raw_list = [s.model_dump() for s in batch.schemes]
+    raw_list = [s.model_dump() if hasattr(s, "model_dump") else dict(s) for s in batch.schemes]
     result = ingest_scheme_batch(raw_list, imported_by="admin_api")
 
     return AdminResponse(

@@ -4,6 +4,7 @@ from typing import List, Optional, Dict, Any
 from app.database import get_schemes_collection
 from app.schemas import SchemeSchema
 from app.services.scheme_search import search_schemes
+from app.services.serialization import sanitize_mongo_value
 
 router = APIRouter(prefix="/schemes", tags=["Schemes & Catalog"])
 
@@ -29,18 +30,26 @@ def get_all_schemes(
     category: Optional[str] = Query(None, description="Filter by category (SAVINGS, PENSION, INSURANCE, etc.)"),
     search: Optional[str] = Query(None, description="Search query across name, description, benefits, keywords"),
     goal: Optional[str] = Query(None, description="Filter by goal"),
-    state: Optional[str] = Query(None, description="Filter by state"),
+    state: Optional[str] = Query(None, description="Filter by canonical State, UT, or All India"),
+    level: Optional[str] = Query(None, description="Filter by jurisdiction level: central, state, ut"),
+    state_only: bool = Query(False, description="When true, exclude Central schemes (return State/UT-specific schemes only)"),
     verified: Optional[bool] = Query(None, description="Filter by verification status"),
     active_only: bool = Query(True, description="Filter for currently active applicable schemes"),
     include_legacy: bool = Query(False, description="Include historical closed/superseded schemes with lifecycle notices"),
+    compact: bool = Query(False, description="Omit duplicate raw scheme doc from list response for faster catalog loads"),
     page: int = Query(1, ge=1),
     limit: int = Query(300, ge=1, le=1000)
 ):
+    if level and level.strip().lower() not in {"all", "central", "state", "ut"}:
+        raise HTTPException(status_code=400, detail="Invalid level; expected one of central, state, ut.")
+
     results, _ = search_schemes(
         category=category,
         search=search,
         goal=goal,
         state=state,
+        level=level,
+        state_only=state_only,
         verified=verified,
         active_only=active_only,
         include_legacy=include_legacy,
@@ -81,7 +90,7 @@ def get_all_schemes(
 
         interest_display = fin.get("interest_rate") or ben.get("amount") or ben.get("interest_rate") or (f"₹{ben.get('monthly_pension_after_60'):,}/mo Pension" if ben.get("monthly_pension_after_60") else None) or "Statutory Defined Benefit"
 
-        clean_list.append({
+        entry = {
             "scheme_id": s.get("scheme_id", s.get("id")),
             "id": s.get("scheme_id", s.get("id")),
             "name": name_en,
@@ -99,6 +108,7 @@ def get_all_schemes(
             "life_stages": s.get("life_stages", []),
             "goals": s.get("goals", []),
             "tags": s.get("tags", []),
+            "keywords": (s.get("search") or {}).get("keywords") or s.get("keywords", []),
             "authority": authority_val,
             "ministry": ownership.get("ministry") or authority_val,
             "department": ownership.get("department"),
@@ -106,6 +116,9 @@ def get_all_schemes(
             "level": ownership.get("level"),
             "official_url": official_url_val,
             "officialSourceUrl": official_url_val,
+            "application_url": s.get("application_url"),
+            "required_documents": s.get("required_documents") or [],
+            "freshness": s.get("freshness"),
             "verified": is_verified_bool,
             "verification_status": ver_status_raw,
             "verification_note": ver.get("verification_note"),
@@ -141,8 +154,10 @@ def get_all_schemes(
             },
             "eligibility": elig,
             "liquidity": s.get("liquidity") or {"level": "medium", "withdrawal_rules": str(s.get("withdrawal_rules") or "")},
-            "raw": s
-        })
+        }
+        if not compact:
+            entry["raw"] = s
+        clean_list.append(sanitize_mongo_value(entry))
 
     return clean_list
 
@@ -288,7 +303,7 @@ def get_scheme_by_id(scheme_id: str):
 
     interest_display = fin.get("interest_rate") or ben.get("amount") or ben.get("interest_rate") or (f"₹{ben.get('monthly_pension_after_60'):,}/mo Pension" if ben.get("monthly_pension_after_60") else None) or "Statutory Defined Benefit"
 
-    return {
+    return sanitize_mongo_value({
         "scheme_id": s.get("scheme_id", s.get("id")),
         "id": s.get("scheme_id", s.get("id")),
         "name": name_en,
@@ -306,6 +321,7 @@ def get_scheme_by_id(scheme_id: str):
         "life_stages": s.get("life_stages", []),
         "goals": s.get("goals", []),
         "tags": s.get("tags", []),
+        "keywords": (s.get("search") or {}).get("keywords") or s.get("keywords", []),
         "authority": authority_val,
         "ministry": ownership.get("ministry") or authority_val,
         "department": ownership.get("department"),
@@ -313,6 +329,9 @@ def get_scheme_by_id(scheme_id: str):
         "level": ownership.get("level"),
         "official_url": official_url_val,
         "officialSourceUrl": official_url_val,
+        "application_url": s.get("application_url"),
+        "required_documents": s.get("required_documents") or [],
+        "freshness": s.get("freshness"),
         "verified": is_verified_bool,
         "verification_status": ver_status_raw,
         "verification_note": ver.get("verification_note"),
@@ -349,4 +368,4 @@ def get_scheme_by_id(scheme_id: str):
         "eligibility": elig,
         "liquidity": s.get("liquidity") or {"level": "medium", "withdrawal_rules": str(s.get("withdrawal_rules") or "")},
         "raw": s
-    }
+    })

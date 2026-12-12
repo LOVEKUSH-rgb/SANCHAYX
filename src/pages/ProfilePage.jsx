@@ -5,6 +5,16 @@ import { SakhiFloatingButton } from '../components/assistant/SakhiFloatingButton
 import { SakhiChatPanel } from '../components/assistant/SakhiChatPanel';
 import { LIFE_STAGE_PERSONAS } from '../data/mockSchemes';
 import { INDIAN_STATES, INDIAN_UNION_TERRITORIES } from '../data/indiaJurisdictions';
+import {
+  isGoalCompatible,
+  reconcileGoalsForProfile,
+  getSuggestedOccupationForLifeStage,
+  getLifeStagesForBeneficiary,
+  resolveInitialProfileSelections,
+  transitionBeneficiarySelection,
+  resolveLifeStageForBeneficiary,
+  isMinorBeneficiary,
+} from '../utils/goalCompatibility';
 import { useProfileConfig } from '../hooks/useProfileConfig';
 import { Users, ArrowRight, ArrowLeft, CheckCircle2, AlertCircle } from 'lucide-react';
 import { Footer } from '../components/layout/Footer';
@@ -18,37 +28,66 @@ export const ProfilePage = () => {
   const searchParams = new URLSearchParams(location.search);
   const urlPersona = searchParams.get('persona');
 
-  const savedProfile = JSON.parse(sessionStorage.getItem('sanchay_profile') || '{}');
-
-  // 1. URL Context > 2. Session Storage > 3. Neutral Default
-  const defaultPersona = urlPersona || savedProfile.persona || savedProfile.life_stage || 'parents';
-  
-  let defaultSavingFor = 'self';
-  if (urlPersona) {
-    // If we have a saved session for THIS EXACT persona, preserve the explicit choice (handles Back/Refresh)
-    if (savedProfile.persona === urlPersona && (savedProfile.saving_for || savedProfile.savingFor)) {
-      defaultSavingFor = savedProfile.saving_for || savedProfile.savingFor;
-    } else {
-      // New journey or different category context. Do NOT inherit stale state.
-      defaultSavingFor = (urlPersona === 'parents') ? 'minor' : 'self';
+  const savedProfile = (() => {
+    try {
+      const parsed = JSON.parse(sessionStorage.getItem('sanchay_profile') || '{}');
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (_err) {
+      return {};
     }
-  } else if (savedProfile.saving_for || savedProfile.savingFor) {
-    // No URL constraint, inherit any existing session
-    defaultSavingFor = savedProfile.saving_for || savedProfile.savingFor;
-  }
+  })();
+
+  const initialSelection = resolveInitialProfileSelections({ urlPersona, savedProfile });
 
   const profileConfig = useProfileConfig(searchParams);
 
-  const [savingFor, setSavingFor] = useState(defaultSavingFor);
-  const [selectedPersona, setSelectedPersona] = useState(defaultPersona);
+  const [savingFor, setSavingFor] = useState(initialSelection.savingFor);
+  const [selectedPersona, setSelectedPersona] = useState(initialSelection.selectedPersona);
+  const [adultPersona, setAdultPersona] = useState(initialSelection.adultPersona);
+  const [minorPersona, setMinorPersona] = useState(initialSelection.minorPersona);
   const [age, setAge] = useState(savedProfile.age !== undefined ? savedProfile.age : 25);
   const [gender, setGender] = useState(savedProfile.gender || 'all');
   const [residencyStatus, setResidencyStatus] = useState(savedProfile.residency_status || savedProfile.residencyStatus || 'resident');
   const [state, setState] = useState(savedProfile.state || 'All India / Central');
   const [annualIncome, setAnnualIncome] = useState(savedProfile.annual_income || savedProfile.income || 350000);
   const [occupation, setOccupation] = useState(savedProfile.occupation || 'salaried');
-  const [hasGuardian, setHasGuardian] = useState(savedProfile.has_guardian !== undefined ? savedProfile.has_guardian : true);
-  const [childAge, setChildAge] = useState(savedProfile.child_age || 6);
+  const [residenceType, setResidenceType] = useState(savedProfile.residence_type || 'all');
+  const [socialCategory, setSocialCategory] = useState(savedProfile.social_category || 'all');
+  const [maritalStatus, setMaritalStatus] = useState(savedProfile.marital_status || 'all');
+  const [hasDisability, setHasDisability] = useState(Boolean(savedProfile.has_disability));
+  const [hasGuardian, setHasGuardian] = useState(initialSelection.hasGuardian);
+  const [childAge, setChildAge] = useState(initialSelection.childAge);
+  const [occupationTouched, setOccupationTouched] = useState(false);
+
+  const visibleLifeStages = getLifeStagesForBeneficiary(savingFor);
+
+  const handleSelectSavingFor = (nextSavingFor) => {
+    const nextState = transitionBeneficiarySelection({
+      currentSavingFor: savingFor,
+      nextSavingFor,
+      selectedPersona,
+      adultPersona,
+      minorPersona,
+      childAge,
+    });
+    setSavingFor(nextState.savingFor);
+    setAdultPersona(nextState.adultPersona);
+    setMinorPersona(nextState.minorPersona);
+    setSelectedPersona(nextState.selectedPersona);
+  };
+
+  const handleSelectLifeStage = (stageId) => {
+    const resolved = resolveLifeStageForBeneficiary(stageId, savingFor, childAge);
+    setSelectedPersona(resolved);
+    if (isMinorBeneficiary(savingFor)) {
+      setMinorPersona(resolved);
+    } else {
+      setAdultPersona(resolved);
+      if (!occupationTouched) {
+        setOccupation(getSuggestedOccupationForLifeStage(resolved, occupation));
+      }
+    }
+  };
   const [sakhiChatOpen, setSakhiChatOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -58,6 +97,7 @@ export const ProfilePage = () => {
     { id: 'farmer', label: currentLang === 'hi' ? 'किसान / कृषि (Farmer)' : currentLang === 'mr' ? 'शेतकरी / कृषी (Farmer)' : currentLang === 'bn' ? 'কৃষক / কৃষি (Farmer)' : currentLang === 'te' ? 'రైతు / వ్యవసాయం (Farmer)' : 'Farmer / Agriculturalist' },
     { id: 'business', label: currentLang === 'hi' ? 'स्वरोजगार / सूक्ष्म व्यवसाय (Self-Employed)' : currentLang === 'mr' ? 'स्वयंरोजगार / सूक्ष्म व्यवसाय' : currentLang === 'bn' ? 'স্বনির্ভর / ক্ষুদ্র ব্যবসা' : currentLang === 'te' ? 'స్వయం ఉపాధి / సూక్ష్మ వ్యాపారం' : 'Self-Employed / Micro Business' },
     { id: 'unorganized', label: currentLang === 'hi' ? 'असंगठित / गिग वर्कर (Gig Worker)' : currentLang === 'mr' ? 'असंघटित कामगार (Gig Worker)' : currentLang === 'bn' ? 'অসংগঠিত শ্রমিক (Gig Worker)' : currentLang === 'te' ? 'అసంఘటిత రంగ కార్మికులు' : 'Unorganised / Gig Worker' },
+    { id: 'unemployed', label: currentLang === 'hi' ? 'रोजगार की तलाश / बेरोजगार (Unemployed / Job Seeker)' : currentLang === 'mr' ? 'बेरोजगार / नोकरी शोधणारा (Job Seeker)' : currentLang === 'bn' ? 'চাকরিপ্রার্থী / বেকার (Job Seeker)' : currentLang === 'te' ? 'నిరుద్యోగి / ఉద్యోగ అన్వేషకుడు' : 'Unemployed / Job Seeker' },
     { id: 'homemaker', label: currentLang === 'hi' ? 'गृहणी (Homemaker)' : currentLang === 'mr' ? 'गृहिणी (Homemaker)' : currentLang === 'bn' ? 'গৃহিনী (Homemaker)' : currentLang === 'te' ? 'గృహిణి (Homemaker)' : 'Homemaker' },
     { id: 'retired', label: currentLang === 'hi' ? 'सेवानिवृत्त वरिष्ठ नागरिक (Retired)' : currentLang === 'mr' ? 'सेवानिवृत्त ज्येष्ठ नागरिक' : currentLang === 'bn' ? 'অবসরপ্রাপ্ত প্রবীণ' : currentLang === 'te' ? 'పదవీ విరమణ పొందిన సీనియర్' : 'Retired Senior' },
   ];
@@ -79,10 +119,13 @@ export const ProfilePage = () => {
     
     // Normalize hidden state to prevent stale data leakage
     const finalSavingFor = profileConfig.showSavingFor ? savingFor : 'self';
-    
+    const isMinorMode = isMinorBeneficiary(finalSavingFor);
+    const activeLifeStage = resolveLifeStageForBeneficiary(selectedPersona, finalSavingFor, childAge);
+    const adultOccLower = String(occupation || '').toLowerCase().trim();
+
     const profileData = {
-      persona: selectedPersona,
-      life_stage: selectedPersona,
+      persona: activeLifeStage,
+      life_stage: activeLifeStage,
       saving_for: finalSavingFor,
       savingFor: finalSavingFor,
       age: Number(age),
@@ -93,15 +136,55 @@ export const ProfilePage = () => {
       annual_income: Number(annualIncome),
       income: Number(annualIncome),
       occupation,
-      is_student: occupation === 'student' || selectedPersona === 'student',
-      is_farmer: occupation === 'farmer' || selectedPersona === 'farmers',
-      is_senior: Number(age) >= 60 || selectedPersona === 'seniors',
-      has_guardian: finalSavingFor === 'minor' ? hasGuardian : true,
-      child_age: finalSavingFor === 'minor' ? Number(childAge) : null
+      residence_type: residenceType !== 'all' ? residenceType : null,
+      social_category: socialCategory !== 'all' ? socialCategory : null,
+      marital_status: maritalStatus !== 'all' ? maritalStatus : null,
+      has_disability: Boolean(hasDisability),
+      is_student: isMinorMode
+        ? (activeLifeStage === 'school_child' || activeLifeStage === 'teen_student')
+        : (
+          adultOccLower === 'student'
+          || (
+            (activeLifeStage === 'students' || activeLifeStage === 'student')
+            && !['salaried', 'farmer', 'retired', 'homemaker', 'unemployed'].includes(adultOccLower)
+          )
+        ),
+      is_unemployed: !isMinorMode && (adultOccLower === 'unemployed' || activeLifeStage === 'unemployed'),
+      is_farmer: !isMinorMode && (adultOccLower === 'farmer' || activeLifeStage === 'rural' || activeLifeStage === 'farmers'),
+      is_senior: !isMinorMode && (Number(age) >= 60 || activeLifeStage === 'seniors'),
+      has_guardian: isMinorMode ? hasGuardian : true,
+      child_age: isMinorMode ? Number(childAge) : null
     };
 
-    // If the fundamental context changed, invalidate downstream goal state
-    if (selectedPersona !== savedProfile.persona || finalSavingFor !== (savedProfile.saving_for || savedProfile.savingFor)) {
+    // Preserve previous compatible primary & secondary goals; remove only invalid selections
+    try {
+      const existingGoal = JSON.parse(sessionStorage.getItem('sanchay_goal') || '{}');
+      if (existingGoal?.goal || Array.isArray(existingGoal?.other_goals)) {
+        const reconciled = reconcileGoalsForProfile(
+          {
+            primaryGoal: existingGoal.goal || '',
+            otherGoals: existingGoal.other_goals || existingGoal.secondary_goals || [],
+          },
+          profileData
+        );
+        if (!reconciled.primaryGoal && reconciled.otherGoals.length === 0) {
+          sessionStorage.removeItem('sanchay_goal');
+          sessionStorage.removeItem('sanchay_goal_plan');
+        } else {
+          if (!reconciled.primaryGoal) {
+            sessionStorage.removeItem('sanchay_goal_plan');
+          }
+          sessionStorage.setItem(
+            'sanchay_goal',
+            JSON.stringify({
+              goal: reconciled.primaryGoal,
+              other_goals: reconciled.otherGoals,
+              removed_goals: reconciled.removedGoals,
+            })
+          );
+        }
+      }
+    } catch (_err) {
       sessionStorage.removeItem('sanchay_goal');
     }
 
@@ -159,7 +242,7 @@ export const ProfilePage = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
-                  onClick={() => setSavingFor('self')}
+                  onClick={() => handleSelectSavingFor('self')}
                   className={`p-4 rounded-xl border text-left font-bold text-sm transition-all flex items-center justify-between cursor-pointer ${
                     savingFor === 'self'
                       ? 'bg-emerald-950/80 border-emerald-500 text-white shadow-xs ring-2 ring-emerald-500/20'
@@ -175,7 +258,7 @@ export const ProfilePage = () => {
 
                 <button
                   type="button"
-                  onClick={() => setSavingFor('minor')}
+                  onClick={() => handleSelectSavingFor('minor')}
                   className={`p-4 rounded-xl border text-left font-bold text-sm transition-all flex items-center justify-between cursor-pointer ${
                     savingFor === 'minor'
                       ? 'bg-emerald-950/80 border-emerald-500 text-white shadow-xs ring-2 ring-emerald-500/20'
@@ -237,20 +320,22 @@ export const ProfilePage = () => {
             </div>
             )}
 
-            {/* Life Stage Persona Selection */}
+            {/* Life Stage Persona Selection (adapts cleanly to selected beneficiary) */}
             {profileConfig.showPersona && (
             <div>
               <label className="text-xs font-mono font-bold text-slate-300 uppercase tracking-wider block mb-3">
-                {t('profile.personaLabel', 'Select Life Stage')}
+                {isMinorBeneficiary(savingFor)
+                  ? t('profile.childPersonaLabel', 'Select Child Life Stage')
+                  : t('profile.personaLabel', 'Select Life Stage')}
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                {LIFE_STAGE_PERSONAS.map((p) => {
+                {visibleLifeStages.map((p) => {
                   const isSelected = selectedPersona === p.id;
                   return (
                     <button
                       type="button"
                       key={p.id}
-                      onClick={() => setSelectedPersona(p.id)}
+                      onClick={() => handleSelectLifeStage(p.id)}
                       className={`p-4 rounded-2xl text-left border transition-all duration-200 flex flex-col justify-between cursor-pointer ${
                         isSelected
                           ? 'border-emerald-500 bg-emerald-950/60 shadow-xs ring-2 ring-emerald-500/20'
@@ -360,7 +445,10 @@ export const ProfilePage = () => {
                 </label>
                 <select
                   value={occupation}
-                  onChange={(e) => setOccupation(e.target.value)}
+                  onChange={(e) => {
+                    setOccupationTouched(true);
+                    setOccupation(e.target.value);
+                  }}
                   className="w-full bg-[#060b08] border border-emerald-500/25 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-emerald-400 shadow-2xs cursor-pointer"
                 >
                   {occupationsList.map(o => (
@@ -386,6 +474,71 @@ export const ProfilePage = () => {
                 />
               </div>
               )}
+
+              {/* Optional Residence Type */}
+              <div>
+                <label className="text-xs font-mono font-bold text-slate-300 uppercase tracking-wider block mb-1.5">
+                  {t('profile.residenceTypeLabel', 'Residence Type (Optional)')}
+                </label>
+                <select
+                  value={residenceType}
+                  onChange={(e) => setResidenceType(e.target.value)}
+                  className="w-full bg-[#060b08] border border-emerald-500/25 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-emerald-400 shadow-2xs cursor-pointer"
+                >
+                  <option value="all">Any / Not Specified</option>
+                  <option value="rural">Rural Area</option>
+                  <option value="urban">Urban / City Area</option>
+                </select>
+              </div>
+
+              {/* Optional Social Category */}
+              <div>
+                <label className="text-xs font-mono font-bold text-slate-300 uppercase tracking-wider block mb-1.5">
+                  {t('profile.socialCategoryLabel', 'Social Category (Optional)')}
+                </label>
+                <select
+                  value={socialCategory}
+                  onChange={(e) => setSocialCategory(e.target.value)}
+                  className="w-full bg-[#060b08] border border-emerald-500/25 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-emerald-400 shadow-2xs cursor-pointer"
+                >
+                  <option value="all">Prefer Not to Specify</option>
+                  <option value="general">General</option>
+                  <option value="sc">SC (Scheduled Caste)</option>
+                  <option value="st">ST (Scheduled Tribe)</option>
+                  <option value="obc">OBC</option>
+                  <option value="ews">EWS</option>
+                  <option value="minority">Minority</option>
+                </select>
+              </div>
+
+              {/* Optional Marital Status & Disability */}
+              <div>
+                <label className="text-xs font-mono font-bold text-slate-300 uppercase tracking-wider block mb-1.5">
+                  {t('profile.maritalStatusLabel', 'Marital Status (Optional)')}
+                </label>
+                <select
+                  value={maritalStatus}
+                  onChange={(e) => setMaritalStatus(e.target.value)}
+                  className="w-full bg-[#060b08] border border-emerald-500/25 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-emerald-400 shadow-2xs cursor-pointer"
+                >
+                  <option value="all">Prefer Not to Specify</option>
+                  <option value="single">Single</option>
+                  <option value="married">Married</option>
+                  <option value="widowed">Widowed</option>
+                </select>
+              </div>
+
+              <div className="sm:col-span-2 md:col-span-3 pt-2 border-t border-emerald-500/15">
+                <label className="inline-flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={hasDisability}
+                    onChange={(e) => setHasDisability(e.target.checked)}
+                    className="w-4 h-4 rounded text-emerald-600 border-emerald-500/30 bg-[#060b08] focus:ring-emerald-500"
+                  />
+                  <span>Applicant is a Person with Disability (Divyangjan / PwD)</span>
+                </label>
+              </div>
             </div>
 
             {/* Error banner if invalid */}
@@ -427,24 +580,26 @@ export const ProfilePage = () => {
         onClick={() => setSakhiChatOpen(!sakhiChatOpen)}
       />
 
-      <SakhiChatPanel
-        isOpen={sakhiChatOpen}
-        onClose={() => setSakhiChatOpen(false)}
-        context={{
-          page: 'Profile',
-          profile: {
-            age,
-            gender,
-            residency_status: residencyStatus,
-            state,
-            annual_income: annualIncome,
-            occupation,
-            saving_for: savingFor,
-            has_guardian: hasGuardian,
-            child_age: childAge
-          }
-        }}
-      />
+      {sakhiChatOpen && (
+        <SakhiChatPanel
+          isOpen={sakhiChatOpen}
+          onClose={() => setSakhiChatOpen(false)}
+          context={{
+            page: 'Profile',
+            profile: {
+              age,
+              gender,
+              residency_status: residencyStatus,
+              state,
+              annual_income: annualIncome,
+              occupation,
+              saving_for: savingFor,
+              has_guardian: hasGuardian,
+              child_age: childAge
+            }
+          }}
+        />
+      )}
 
     </div>
   );

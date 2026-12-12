@@ -35,18 +35,26 @@ export const CustomCursor = () => {
     const handleTouchChange = (e) => setIsTouchDevice(e.matches);
     touchQuery.addEventListener('change', handleTouchChange);
 
-    // 2. Mouse movement & visibility listeners
+    // 2. Mouse movement & on-demand animation loop (pauses when idle to avoid 60fps background work)
+    const scheduleRender = () => {
+      if (!animationFrameId.current) {
+        animationFrameId.current = requestAnimationFrame(render);
+      }
+    };
+
     const onMouseMove = (e) => {
       mousePos.current = { x: e.clientX, y: e.clientY };
       if (!isVisibleRef.current) {
         isVisibleRef.current = true;
         setIsVisible(true);
       }
+      scheduleRender();
     };
 
     const onMouseEnter = () => {
       isVisibleRef.current = true;
       setIsVisible(true);
+      scheduleRender();
     };
     const onMouseLeave = () => {
       isVisibleRef.current = false;
@@ -84,20 +92,18 @@ export const CustomCursor = () => {
     window.addEventListener('mouseup', onMouseUp);
     document.addEventListener('mouseover', onMouseOver, { passive: true });
 
-    // 4. Animation loop with smooth 50-100ms physics
+    // 4. Animation loop with smooth 50-100ms physics, stopping automatically once settled
     const render = () => {
+      animationFrameId.current = null;
       const reducedMotion = motionQuery.matches;
 
       if (reducedMotion) {
-        // Immediate position without trailing physics
         dotPos.current = { ...mousePos.current };
         glowPos.current = { ...mousePos.current };
       } else {
-        // Core dot lerp factor ~0.35 (snappy)
         dotPos.current.x += (mousePos.current.x - dotPos.current.x) * 0.35;
         dotPos.current.y += (mousePos.current.y - dotPos.current.y) * 0.35;
 
-        // Outer glow lerp factor ~0.15 (soft floating trailing effect)
         glowPos.current.x += (mousePos.current.x - glowPos.current.x) * 0.15;
         glowPos.current.y += (mousePos.current.y - glowPos.current.y) * 0.15;
       }
@@ -109,10 +115,17 @@ export const CustomCursor = () => {
         glowRef.current.style.transform = `translate3d(${glowPos.current.x}px, ${glowPos.current.y}px, 0)`;
       }
 
-      animationFrameId.current = requestAnimationFrame(render);
-    };
+      const settled =
+        reducedMotion ||
+        (Math.abs(mousePos.current.x - glowPos.current.x) < 0.25 &&
+          Math.abs(mousePos.current.y - glowPos.current.y) < 0.25 &&
+          Math.abs(mousePos.current.x - dotPos.current.x) < 0.25 &&
+          Math.abs(mousePos.current.y - dotPos.current.y) < 0.25);
 
-    animationFrameId.current = requestAnimationFrame(render);
+      if (!settled && isVisibleRef.current) {
+        animationFrameId.current = requestAnimationFrame(render);
+      }
+    };
 
     return () => {
       touchQuery.removeEventListener('change', handleTouchChange);

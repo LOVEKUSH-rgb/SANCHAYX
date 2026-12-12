@@ -1,20 +1,77 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowRight, Check, ShieldCheck, ExternalLink, Search, X, RefreshCw, ChevronDown, ChevronUp, Bookmark } from 'lucide-react';
+import { ArrowRight, Check, ShieldCheck, ExternalLink, Search, X, RefreshCw, ChevronDown, ChevronUp, Bookmark, AlertTriangle, MapPin, Loader2 } from 'lucide-react';
 import { getSchemeImage } from '../../data/schemeImages';
-import schemeImages from '../../scheme_images.inline.json';
+import { INDIAN_STATES, INDIAN_UNION_TERRITORIES } from '../../data/indiaJurisdictions';
+import {
+  getJurisdictionDisplay,
+  isHistoricalScheme,
+  getLifecycleLabel,
+  getFreshnessTrustInfo,
+  getSchemeUrls,
+} from '../../utils/schemeMetadata';
+import { matchesSchemeSearch } from '../../utils/schemeSearchMatcher';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { localizeScheme, getLocalizedCommonText, getLocalizedCategory } from '../../utils/contentLocalizer';
 
-export const FeaturedSchemesSection = ({ schemes = [], onSelectScheme, initialLifeStage = 'all', initialCategory = 'all', initialSearch = '' }) => {
+export const FeaturedSchemesSection = ({
+  schemes = [],
+  onSelectScheme,
+  initialLifeStage = 'all',
+  initialCategory = 'all',
+  initialSearch = '',
+  onSearchQueryChange,
+  isSearching = false,
+  selectedLevel = 'all',
+  onLevelChange,
+  selectedState = 'all',
+  onStateChange,
+  stateOnly = false,
+  onStateOnlyChange,
+  includeLegacy = false,
+  onIncludeLegacyChange,
+  loading = false,
+  apiError = null,
+  usingFallback = false,
+  onRetry,
+}) => {
   const { currentLang, t } = useLanguage();
   const { isPlanSaved, addToMyPlans, removeFromMyPlans } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const urlCategory = searchParams.get('category');
-  
-  const [searchQuery, setSearchQuery] = useState(initialSearch || '');
+  const urlSearch = searchParams.get('q') || '';
+  const prevUrlSearchRef = useRef(urlSearch);
+
+  const [searchQuery, setSearchQuery] = useState(urlSearch || initialSearch || '');
   const [activeCategory, _setActiveCategory] = useState(urlCategory || initialCategory || 'all');
+
+  useEffect(() => {
+    if (urlSearch !== prevUrlSearchRef.current) {
+      prevUrlSearchRef.current = urlSearch;
+      setSearchQuery(urlSearch);
+      if (onSearchQueryChange) {
+        onSearchQueryChange(urlSearch);
+      }
+    }
+  }, [urlSearch, onSearchQueryChange]);
+
+  const handleSearchChange = (nextValue) => {
+    setSearchQuery(nextValue);
+    if (onSearchQueryChange) {
+      onSearchQueryChange(nextValue);
+    }
+    if (!nextValue.trim() && searchParams.has('q')) {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete('q');
+          return next;
+        },
+        { replace: true }
+      );
+    }
+  };
   
   useEffect(() => {
     if (urlCategory) {
@@ -92,30 +149,45 @@ export const FeaturedSchemesSection = ({ schemes = [], onSelectScheme, initialLi
 
   useEffect(() => {
     setVisibleCount(10);
-  }, [searchQuery, activeCategory, selectedGoal, selectedLifeStage, verifiedOnly]);
+  }, [searchQuery, activeCategory, selectedGoal, selectedLifeStage, verifiedOnly, selectedLevel, selectedState, stateOnly, includeLegacy]);
 
   const resetFilters = () => {
-    setSearchQuery('');
+    handleSearchChange('');
     setActiveCategory('all');
     setSelectedGoal('all');
     setSelectedLifeStage('all');
     setVerifiedOnly(true);
+    if (onLevelChange) onLevelChange('all');
+    if (onStateChange) onStateChange('all');
+    if (onStateOnlyChange) onStateOnlyChange(false);
+    if (onIncludeLegacyChange) onIncludeLegacyChange(false);
   };
 
   const filteredSchemes = useMemo(() => {
     return schemes.filter((scheme) => {
+      // Defensive lifecycle & fallback jurisdiction guards when offline fallback is active
+      const historical = isHistoricalScheme(scheme);
+      if (!includeLegacy && historical) {
+        return false;
+      }
+
+      if (usingFallback) {
+        const jInfo = getJurisdictionDisplay(scheme);
+        if (selectedLevel !== 'all' && jInfo.level !== selectedLevel) {
+          return false;
+        }
+        if (selectedState !== 'all') {
+          if (stateOnly) {
+            if (jInfo.stateName !== selectedState) return false;
+          } else if (jInfo.stateName !== selectedState && jInfo.level !== 'central') {
+            return false;
+          }
+        }
+      }
       // 1. Search Query Filter
       if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
         const loc = localizeScheme(scheme, currentLang);
-        const nameVal = loc.displayName || (typeof scheme.name === 'object' && scheme.name !== null ? Object.values(scheme.name).join(' ') : String(scheme.name || ''));
-        const nameMatch = nameVal.toLowerCase().includes(q);
-        const descMatch = (loc.displayDescription || scheme.descriptionSimple || scheme.short_description || scheme.full_description || '').toLowerCase().includes(q);
-        const tagMatch = (scheme.tags || []).some(t => String(t).toLowerCase().includes(q));
-        const authMatch = (scheme.authority || scheme.officialAuthority || '').toLowerCase().includes(q);
-        const categoryMatch = (scheme.category || '').toLowerCase().includes(q);
-        
-        if (!nameMatch && !descMatch && !tagMatch && !authMatch && !categoryMatch) {
+        if (!matchesSchemeSearch(scheme, searchQuery, loc)) {
           return false;
         }
       }
@@ -282,7 +354,7 @@ export const FeaturedSchemesSection = ({ schemes = [], onSelectScheme, initialLi
 
       return true;
     });
-  }, [schemes, searchQuery, activeCategory, selectedGoal, selectedLifeStage, verifiedOnly]);
+  }, [schemes, searchQuery, activeCategory, selectedGoal, selectedLifeStage, verifiedOnly, includeLegacy, usingFallback, selectedLevel, selectedState, stateOnly]);
 
   const displayedSchemes = useMemo(() => {
     return filteredSchemes.slice(0, visibleCount);
@@ -323,13 +395,17 @@ export const FeaturedSchemesSection = ({ schemes = [], onSelectScheme, initialLi
               type="text"
               id="scheme-search-input"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => handleSearchChange(e.target.value)}
               placeholder={t('featuredSchemes.searchPlaceholder', 'Search schemes by name, keyword, or benefits...')}
-              className="w-full pl-12 pr-10 py-3.5 rounded-2xl bg-[#FAFAFC] border border-[#E7ECE8] text-sm text-[#202B26] placeholder:text-[#66736C] focus:outline-none focus:border-[#176B50] focus:ring-3 focus:ring-[#176B50]/12 transition-all font-medium"
+              className="w-full pl-12 pr-14 py-3.5 rounded-2xl bg-[#FAFAFC] border border-[#E7ECE8] text-sm text-[#202B26] placeholder:text-[#66736C] focus:outline-none focus:border-[#176B50] focus:ring-3 focus:ring-[#176B50]/12 transition-all font-medium"
             />
+            {isSearching && (
+              <Loader2 className="w-4 h-4 text-[#176B50] animate-spin absolute right-10 top-1/2 -translate-y-1/2 pointer-events-none" aria-label="Updating search results" />
+            )}
             {searchQuery && (
               <button
-                onClick={() => setSearchQuery('')}
+                type="button"
+                onClick={() => handleSearchChange('')}
                 className="absolute right-4 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-[#66736C] hover:text-[#202B26] transition-colors cursor-pointer"
                 aria-label="Clear search"
               >
@@ -357,6 +433,91 @@ export const FeaturedSchemesSection = ({ schemes = [], onSelectScheme, initialLi
               );
             })}
           </div>
+
+          {/* Nationwide Jurisdiction Tier Filter */}
+          {(onLevelChange || onStateChange || onIncludeLegacyChange) && (
+            <div className="pt-3 border-t border-[#E7ECE8] space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-bold text-[#66736C] uppercase text-[10px] tracking-wider mr-1 inline-flex items-center gap-1">
+                  <MapPin className="w-3.5 h-3.5 text-[#176B50]" />
+                  Jurisdiction Level:
+                </span>
+                {[
+                  { id: 'all', label: 'All Schemes' },
+                  { id: 'central', label: 'Central Government' },
+                  { id: 'state', label: 'State Government' },
+                  { id: 'ut', label: 'Union Territory' },
+                ].map((tier) => {
+                  const isActiveTier = selectedLevel === tier.id;
+                  return (
+                    <button
+                      key={tier.id}
+                      type="button"
+                      onClick={() => onLevelChange && onLevelChange(tier.id)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                        isActiveTier
+                          ? 'bg-[#176B50] text-white border border-[#176B50] shadow-xs'
+                          : 'bg-[#FAFAFC] hover:bg-[#F8FAF8] border border-[#E7ECE8] text-[#66736C] hover:text-[#202B26]'
+                      }`}
+                    >
+                      {tier.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 text-xs">
+                <div className="flex items-center gap-1.5">
+                  <label htmlFor="scheme-jurisdiction-select" className="font-bold text-[#66736C] uppercase text-[10px] tracking-wider">
+                    State / UT:
+                  </label>
+                  <select
+                    id="scheme-jurisdiction-select"
+                    value={selectedState}
+                    onChange={(e) => onStateChange && onStateChange(e.target.value)}
+                    disabled={selectedLevel === 'central'}
+                    className="bg-[#FAFAFC] border border-[#E7ECE8] rounded-xl px-3 py-1.5 font-semibold text-xs text-[#202B26] focus:outline-none focus:border-[#176B50] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <option value="all">All States &amp; UTs (India-wide)</option>
+                    <optgroup label="States (28)">
+                      {INDIAN_STATES.map((st) => (
+                        <option key={st.code} value={st.name}>
+                          {st.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="Union Territories (8)">
+                      {INDIAN_UNION_TERRITORIES.map((ut) => (
+                        <option key={ut.code} value={ut.name}>
+                          {ut.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </select>
+                </div>
+
+                {selectedState !== 'all' && onStateOnlyChange && (
+                  <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#FAFAFC] border border-[#E7ECE8] cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={stateOnly}
+                      onChange={(e) => onStateOnlyChange(e.target.checked)}
+                      className="w-4 h-4 text-[#176B50] rounded border-[#D5E4DC] focus:ring-[#176B50]"
+                    />
+                    <span className="font-semibold text-[#202B26] text-xs">
+                      State/UT-only (exclude Central)
+                    </span>
+                  </label>
+                )}
+
+                {selectedState !== 'all' && !stateOnly && (
+                  <span className="text-[11px] text-[#66736C]">
+                    Showing {selectedState} + Central Government schemes
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Filter Dropdowns & Toggle Row */}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#E7ECE8] text-xs">
@@ -391,7 +552,21 @@ export const FeaturedSchemesSection = ({ schemes = [], onSelectScheme, initialLi
               </div>
             </div>
 
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-4">
+              {onIncludeLegacyChange && (
+                <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={includeLegacy}
+                    onChange={(e) => onIncludeLegacyChange(e.target.checked)}
+                    className="w-4 h-4 text-amber-600 rounded border-[#D5E4DC] focus:ring-amber-600"
+                  />
+                  <span className="font-semibold text-[#202B26] text-xs">
+                    Include Historical / Closed
+                  </span>
+                </label>
+              )}
+
               {/* Verified Only Toggle */}
               <label className="flex items-center gap-2 cursor-pointer select-none">
                 <input
@@ -407,7 +582,7 @@ export const FeaturedSchemesSection = ({ schemes = [], onSelectScheme, initialLi
               </label>
 
               {/* Reset Filters Link */}
-              {(searchQuery || activeCategory !== 'all' || selectedGoal !== 'all' || selectedLifeStage !== 'all' || !verifiedOnly) && (
+              {(searchQuery || activeCategory !== 'all' || selectedGoal !== 'all' || selectedLifeStage !== 'all' || !verifiedOnly || selectedLevel !== 'all' || selectedState !== 'all' || stateOnly || includeLegacy) && (
                 <button
                   onClick={resetFilters}
                   className="inline-flex items-center gap-1 text-xs font-semibold text-[#66736C] hover:text-[#176B50] transition-colors cursor-pointer"
@@ -420,20 +595,46 @@ export const FeaturedSchemesSection = ({ schemes = [], onSelectScheme, initialLi
 
           </div>
 
+          {apiError && (
+            <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
+                <span>{apiError}</span>
+              </div>
+              {onRetry && (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="px-3 py-1 rounded-lg bg-white border border-amber-300 font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer"
+                >
+                  Retry
+                </button>
+              )}
+            </div>
+          )}
+
         </div>
 
         {/* Catalog Scheme Results Grid */}
-        {displayedSchemes.length === 0 ? (
+        {loading ? (
+          <div className="text-center py-16 px-4 bg-white rounded-3xl border border-[#E7ECE8] shadow-card">
+            <Loader2 className="w-8 h-8 text-[#176B50] animate-spin mx-auto mb-3" />
+            <p className="text-sm font-semibold text-[#202B26]">Loading verified schemes...</p>
+            <p className="text-xs text-[#66736C] mt-1">Fetching latest catalog matching your jurisdiction and filters.</p>
+          </div>
+        ) : displayedSchemes.length === 0 ? (
           /* Clean Light Empty State */
           <div className="text-center py-16 px-4 bg-white rounded-3xl border border-[#E7ECE8] shadow-card">
             <div className="w-16 h-16 rounded-2xl bg-[#E7F1EB] border border-[#D5E4DC] flex items-center justify-center text-3xl mx-auto mb-4">
               🏛️
             </div>
             <h3 className="font-serif font-extrabold text-2xl text-[#202B26] mb-2">
-              {t('explore.noSchemesFound', 'No verified schemes found')}
+              {t('explore.noSchemesFound', 'No matching schemes found')}
             </h3>
             <p className="text-sm text-[#66736C] max-w-md mx-auto leading-relaxed mb-6 font-normal">
-              {t('explore.tryDifferentSearch', 'Try changing your search keywords or adjusting your category and life stage filters.')}
+              {selectedState !== 'all' && stateOnly
+                ? `No state-specific schemes are currently listed for ${selectedState}. Uncheck "State/UT-only" to include Central Government schemes or reset filters.`
+                : t('explore.tryDifferentSearch', 'Try changing your search keywords or adjusting your jurisdiction, category, or historical filters.')}
             </p>
             <button
               onClick={resetFilters}
@@ -456,9 +657,13 @@ export const FeaturedSchemesSection = ({ schemes = [], onSelectScheme, initialLi
                 const schemeImgObj = getSchemeImage(schemeId, scheme.category, schemeName);
                 const imgSrc = schemeImgObj?.url || '/schemes/_fallback.svg';
                 const isInsurance = scheme.isInsurance || scheme.isDemoData || (scheme.category || '').toLowerCase().includes('protection');
-                const officialUrl = scheme.officialUrl || scheme.official_url || scheme.officialSourceUrl;
+                const { officialInfoUrl } = getSchemeUrls(scheme);
                 const authority = scheme.authority || scheme.officialAuthority || 'Government of India';
-                const lastVerified = scheme.lastVerifiedDate || scheme.last_verified_date || (scheme.verification_status === 'review_required' ? 'Review Pending' : 'Not recorded');
+                const jurisdiction = getJurisdictionDisplay(scheme);
+                const historical = isHistoricalScheme(scheme);
+                const lifecycleLabel = getLifecycleLabel(scheme);
+                const trustInfo = getFreshnessTrustInfo(scheme);
+                const lastVerifiedDisplay = trustInfo.lastVerified || trustInfo.label;
                 const cardDesc = locScheme.displayDescription || scheme.descriptionSimple || scheme.short_description || scheme.full_description || scheme.benefitsOverview;
 
                 const rawInterest = scheme.currentInterestRate || scheme.financial?.interest_rate || scheme.benefits?.amount || scheme.benefits?.pension_amount || scheme.returnType || scheme.financial?.return_type || 'Statutory Benefit';
@@ -486,6 +691,8 @@ export const FeaturedSchemesSection = ({ schemes = [], onSelectScheme, initialLi
                         <img
                           src={imgSrc}
                           alt={schemeName}
+                          loading="lazy"
+                          decoding="async"
                           onError={(e) => {
                             e.target.onerror = null;
                             e.target.src = '/schemes/_fallback.svg';
@@ -501,12 +708,31 @@ export const FeaturedSchemesSection = ({ schemes = [], onSelectScheme, initialLi
                             </span>
                           </div>
 
-                          {/* Verified Official Source Badge */}
+                          {/* Status / Trust Badge */}
                           <div className="absolute top-3 right-3">
-                            <span className="px-2.5 py-1 rounded-full bg-[#176B50] text-white font-semibold text-[9px] uppercase tracking-wider flex items-center gap-1 shadow-2xs">
-                              <Check className="w-3 h-3 stroke-[3]" />
-                              <span>{t('featuredSchemes.verifiedSource', 'VERIFIED SOURCE')}</span>
-                            </span>
+                            {historical ? (
+                              <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 font-semibold text-[9px] uppercase tracking-wider flex items-center gap-1 shadow-2xs">
+                                <AlertTriangle className="w-3 h-3" />
+                                <span>{lifecycleLabel}</span>
+                              </span>
+                            ) : trustInfo.tone === 'red' ? (
+                              <span className="px-2.5 py-1 rounded-full bg-red-100 text-red-800 border border-red-300 font-semibold text-[9px] uppercase tracking-wider shadow-2xs">
+                                {trustInfo.label}
+                              </span>
+                            ) : trustInfo.tone === 'amber' ? (
+                              <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 font-semibold text-[9px] uppercase tracking-wider shadow-2xs">
+                                {trustInfo.label}
+                              </span>
+                            ) : trustInfo.tone === 'emerald' ? (
+                              <span className="px-2.5 py-1 rounded-full bg-[#176B50] text-white font-semibold text-[9px] uppercase tracking-wider flex items-center gap-1 shadow-2xs">
+                                <Check className="w-3 h-3 stroke-[3]" />
+                                <span>{trustInfo.label}</span>
+                              </span>
+                            ) : (
+                              <span className="px-2.5 py-1 rounded-full bg-[#FAFAFC] text-[#66736C] border border-[#E7ECE8] font-semibold text-[9px] uppercase tracking-wider shadow-2xs">
+                                {trustInfo.label}
+                              </span>
+                            )}
                           </div>
 
                           {/* Return Rate / Key Highlight banner at bottom of image */}
@@ -520,9 +746,13 @@ export const FeaturedSchemesSection = ({ schemes = [], onSelectScheme, initialLi
                               </span>
                             </div>
 
-                            {/* Safety Indicator */}
-                            <span className="shrink-0 px-2.5 py-1 rounded-lg bg-[#E7F1EB] text-[#176B50] text-[10px] font-bold border border-[#D5E4DC]">
-                              {isInsurance ? t('featuredSchemes.licProtection', 'LIC Protection') : t('featuredSchemes.sovereignSafe', 'Sovereign Safe')}
+                            {/* Jurisdiction / Status Indicator */}
+                            <span className={`shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-bold border ${
+                              historical
+                                ? 'bg-amber-50 text-amber-900 border-amber-200'
+                                : 'bg-[#E7F1EB] text-[#176B50] border-[#D5E4DC]'
+                            }`}>
+                              {historical ? 'Closed / Historical' : jurisdiction.badgeLabel}
                             </span>
                           </div>
                         </div>
@@ -530,13 +760,24 @@ export const FeaturedSchemesSection = ({ schemes = [], onSelectScheme, initialLi
 
                       {/* Card Content Body */}
                       <div className="p-6">
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#176B50]">
+                            {jurisdiction.fullLabel}
+                          </span>
+                        </div>
                         <h3 className="font-serif font-extrabold text-xl text-[#202B26] group-hover:text-[#176B50] transition-colors line-clamp-1">
                           {schemeName}
                         </h3>
 
-                        <p className="text-xs text-[#66736C] mt-2.5 leading-relaxed line-clamp-2">
+                        <p className="text-xs text-[#66736C] mt-2 leading-relaxed line-clamp-2">
                           {cardDesc}
                         </p>
+
+                        {historical && scheme.transition_note && (
+                          <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mt-2.5 line-clamp-2">
+                            {scheme.transition_note}
+                          </p>
+                        )}
 
                         {/* Trust Metadata */}
                         <div className="mt-4 pt-3 border-t border-[#E7ECE8] flex items-center justify-between text-[11px]">
@@ -545,9 +786,17 @@ export const FeaturedSchemesSection = ({ schemes = [], onSelectScheme, initialLi
                             <span className="font-bold text-[#202B26] truncate block max-w-[170px]">{authority}</span>
                           </div>
                           <div className="text-right">
-                            <span className="text-[9px] font-bold text-[#66736C] uppercase block">{t('featuredSchemes.verifiedDate', 'Verified Date')}</span>
-                            <span className={`font-semibold text-[11px] ${scheme.verification_status === 'review_required' ? 'text-amber-700' : 'text-[#176B50]'}`}>
-                              {lastVerified}
+                            <span className="text-[9px] font-bold text-[#66736C] uppercase block">{t('featuredSchemes.verifiedDate', 'Last Verified')}</span>
+                            <span className={`font-semibold text-[11px] ${
+                              trustInfo.tone === 'amber'
+                                ? 'text-amber-700'
+                                : trustInfo.tone === 'red'
+                                  ? 'text-red-700'
+                                  : trustInfo.tone === 'emerald'
+                                    ? 'text-[#176B50]'
+                                    : 'text-[#66736C]'
+                            }`}>
+                              {lastVerifiedDisplay}
                             </span>
                           </div>
                         </div>
@@ -589,14 +838,14 @@ export const FeaturedSchemesSection = ({ schemes = [], onSelectScheme, initialLi
                           );
                         })()}
 
-                        {officialUrl && (
+                        {officialInfoUrl && (
                           <a
-                            href={officialUrl}
+                            href={officialInfoUrl}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-[#F8FAF8] text-[#202B26] hover:text-[#176B50] font-semibold text-[11px] uppercase tracking-wider border border-[#E7ECE8] transition-colors shadow-2xs"
                           >
-                            <span>{t('featuredSchemes.officialPortal', 'Official Portal')}</span>
+                            <span>{historical ? 'Official Reference' : 'Official Source'}</span>
                             <ExternalLink className="w-3 h-3 text-[#176B50]" />
                           </a>
                         )}

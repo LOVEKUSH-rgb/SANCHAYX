@@ -68,18 +68,19 @@ def seed_master_schemes(data_path: str = MASTER_DATA_PATH) -> Dict[str, Any]:
         else:
             state_count += 1
 
-        # Check if already exists for reporting duplicate/update
+        # Check if already exists for reporting preserved vs newly inserted
         existing = col.find_one({"scheme_id": scheme_id})
         if existing:
             duplicates += 1
 
-        # Upsert record safely
-        col.update_one(
+        # Non-destructive insert-if-missing: never overwrite existing/approved scheme records on startup
+        res = col.update_one(
             {"scheme_id": scheme_id},
-            {"$set": item},
+            {"$setOnInsert": item},
             upsert=True
         )
-        imported += 1
+        if getattr(res, "upserted_id", None) is not None or not existing:
+            imported += 1
 
     summary = {
         "dataset_file_found": True,

@@ -7,17 +7,21 @@ from typing import List, Optional, Dict, Any, Union
 # ==========================================
 
 class LocalizedName(BaseModel):
-    model_config = ConfigDict(extra="ignore")
+    model_config = ConfigDict(extra="allow")
     en: str
     hi: Optional[str] = None
+    mr: Optional[str] = None
+    bn: Optional[str] = None
+    te: Optional[str] = None
 
 
 class OwnershipSchema(BaseModel):
     model_config = ConfigDict(extra="ignore")
-    level: str = "central"  # "central", "state"
+    level: str = "central"  # "central", "state", "ut"
     state: Optional[str] = None
     ministry: Optional[str] = None
     department: Optional[str] = None
+    authority: Optional[str] = None
 
 
 class MasterEligibilitySchema(BaseModel):
@@ -78,6 +82,16 @@ class MasterVerificationSchema(BaseModel):
     verification_note: Optional[str] = None
 
 
+class FreshnessSchema(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    last_checked_at: Optional[str] = None
+    last_verified_at: Optional[str] = None
+    check_status: Optional[str] = None  # "OK", "CONTENT_CHANGED", "BROKEN_LINK", "TIMEOUT", "BLOCKED", "UNCHECKED"
+    stale_after_days: Optional[int] = None
+    needs_human_review: Optional[bool] = None
+    review_reason: Optional[str] = None
+
+
 class MasterSearchSchema(BaseModel):
     model_config = ConfigDict(extra="ignore")
     keywords: List[str] = []
@@ -116,6 +130,11 @@ class SchemeSchema(BaseModel):
     verification: Optional[MasterVerificationSchema] = Field(default_factory=MasterVerificationSchema)
     search: Optional[MasterSearchSchema] = Field(default_factory=MasterSearchSchema)
     status: Optional[MasterStatusSchema] = Field(default_factory=MasterStatusSchema)
+    required_documents: List[str] = Field(default_factory=list)
+    application_url: Optional[str] = None
+    freshness: Optional[FreshnessSchema] = None
+    life_stages: List[str] = Field(default_factory=list)
+    tags: List[str] = Field(default_factory=list)
 
     # Convenience properties for backward-compatibility with UI
     @property
@@ -163,6 +182,8 @@ class UserProfile(BaseModel):
     income: Optional[float] = None
     annual_income: Optional[float] = None
     occupation: Optional[str] = None
+    residence_type: Optional[str] = None  # "rural", "urban", "any"
+    social_category: Optional[str] = None  # "general", "sc", "st", "obc", "ews", "minority"
     marital_status: Optional[str] = None
     has_disability: Optional[bool] = False
     disability: Optional[bool] = False
@@ -178,7 +199,9 @@ class UserProfile(BaseModel):
 
 class UserGoal(BaseModel):
     model_config = ConfigDict(extra="allow")
-    goal: str  # retirement, pension, child_education, girl_child, marriage, long_term_savings, short_term_savings, monthly_income, healthcare, housing, farmer_support, business, self_employment, education, women_empowerment, disability_support, old_age_support, widow_support, family_support
+    goal: str  # retirement, pension, child_education, girl_child, marriage, long_term_savings, short_term_savings, monthly_income, healthcare, housing, farmer_support, business, self_employment, employment, education, women_empowerment, disability_support, old_age_support, widow_support, family_support
+    other_goals: List[str] = []
+    secondary_goals: List[str] = []
     horizon_years: Optional[int] = None
 
 
@@ -189,6 +212,7 @@ class UserPreferences(BaseModel):
     horizon_years: Optional[int] = None
     liquidity_preference: Optional[str] = "medium"  # "low", "medium", "high"
     tax_preference: Optional[bool] = True
+    goal_details: Dict[str, Any] = {}
 
 
 class RecommendationRequest(BaseModel):
@@ -207,10 +231,13 @@ class RecommendationRequest(BaseModel):
     residency: Optional[str] = None
     income: Optional[float] = None
     occupation: Optional[str] = None
+    residence_type: Optional[str] = None
+    social_category: Optional[str] = None
     saving_for: Optional[str] = None
     has_guardian: Optional[bool] = None
     child_age: Optional[int] = None
     goal_name: Optional[str] = None
+    other_goals: Optional[List[str]] = None
     monthly_budget: Optional[float] = None
     horizon_years: Optional[int] = None
     liquidity_preference: Optional[str] = None
@@ -251,6 +278,9 @@ class ScoredScheme(BaseModel):
     tax_match: float = 0.0
     
     why_this_fits: List[str] = []
+    match_tier: str = "strong"
+    missing_information: List[str] = []
+    key_eligibility_conditions: List[str] = []
     eligibility_summary: Dict[str, Any] = {}
     verified_source: Dict[str, Any] = {}
     
@@ -279,6 +309,7 @@ class RecommendationResponse(BaseModel):
     recommendations: List[Dict[str, Any]] = []
     closest_fits: List[Dict[str, Any]] = []
     failed_reasons: List[str] = []
+    data_source: str = "backend_catalog"
 
 
 class SchemeImportBatch(BaseModel):
