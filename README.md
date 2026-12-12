@@ -521,3 +521,6 @@ pytest -v
 <strong>SANCHAYX — Empowering Every Citizen Toward Sovereign Financial Independence.</strong><br />
 <em>Built for Indian Citizens. Grounded in Official Gazettes.</em>
 </div>
+
+
+SANCHAY means invest
