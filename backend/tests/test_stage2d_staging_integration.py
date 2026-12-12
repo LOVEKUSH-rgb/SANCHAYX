@@ -79,7 +79,17 @@ def _validate_staging_environment() -> Tuple[str, str]:
 
     ordinary_uri = (os.getenv("MONGODB_URI") or "").strip()
     ordinary_db = (os.getenv("DATABASE_NAME") or "sanchay_db").strip()
-    if ordinary_uri and urlparse(ordinary_uri).hostname == parsed.hostname and ordinary_db == db_name:
+    explicit_staging_mode = (
+        bool((os.getenv("SANCHAY_ENV_FILE") or "").strip())
+        and (os.getenv("ENVIRONMENT") or "").strip().lower() == "staging"
+        and ordinary_db == "sanchay_staging_db"
+    )
+    if (
+        not explicit_staging_mode
+        and ordinary_uri
+        and urlparse(ordinary_uri).hostname == parsed.hostname
+        and ordinary_db == db_name
+    ):
         raise RuntimeError("Refusing STAGING_MONGODB_URI pointing to the active MONGODB_URI + DATABASE_NAME.")
 
     return staging_uri, db_name

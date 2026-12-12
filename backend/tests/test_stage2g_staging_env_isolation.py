@@ -79,8 +79,34 @@ def test_staging_env_empty_uri_fails_closed_even_if_ordinary_mongodb_uri_set(tmp
     try:
         with pytest.raises(RuntimeError, match="refusing to fall back"):
             staging_mod._validate_staging_environment()
+
+        # When explicit staging SANCHAY_ENV_FILE configures ENVIRONMENT=staging and DATABASE_NAME=sanchay_staging_db,
+        # matching MONGODB_URI and STAGING_MONGODB_URI on the dedicated staging cluster is permitted.
+        full_staging_env = tmp_path / ".env.staging.full"
+        full_staging_env.write_text(
+            "\n".join(
+                [
+                    "ENVIRONMENT=staging",
+                    "MONGODB_URI=mongodb+srv://stg_user:stg_pw@sanchay-staging-cluster.example.net/?retryWrites=true&w=majority",
+                    "DATABASE_NAME=sanchay_staging_db",
+                    "STAGING_MONGODB_URI=mongodb+srv://stg_user:stg_pw@sanchay-staging-cluster.example.net/?retryWrites=true&w=majority",
+                    "STAGING_DATABASE_NAME=sanchay_staging_db",
+                    "SANCHAY_ENABLE_STAGING_MONGO_TESTS=true",
+                    "SANCHAY_STAGING_AUTHORIZED=true",
+                ]
+            ),
+            encoding="utf-8",
+        )
+        monkeypatch.setenv("SANCHAY_ENV_FILE", str(full_staging_env))
+        monkeypatch.setenv("DATABASE_NAME", "sanchay_staging_db")
+        monkeypatch.setenv("MONGODB_URI", "mongodb+srv://stg_user:stg_pw@sanchay-staging-cluster.example.net/?retryWrites=true&w=majority")
+        monkeypatch.setenv("STAGING_MONGODB_URI", "mongodb+srv://stg_user:stg_pw@sanchay-staging-cluster.example.net/?retryWrites=true&w=majority")
+        uri_out, db_out = staging_mod._validate_staging_environment()
+        assert db_out == "sanchay_staging_db"
+        assert "sanchay-staging-cluster.example.net" in uri_out
     finally:
-        os.environ.pop("ENVIRONMENT", None)
+        for var in ("ENVIRONMENT", "DATABASE_NAME", "MONGODB_URI", "STAGING_MONGODB_URI"):
+            os.environ.pop(var, None)
 
 
 def test_staging_cors_strict_and_snapshot_dir_atomic_roundtrip(tmp_path, monkeypatch):
