@@ -1,7 +1,10 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { X, Check, ShieldCheck, ExternalLink, PlusCircle, ArrowLeftRight, Bookmark, Calculator, AlertTriangle, FileText, MapPin } from 'lucide-react';
-import { SchemeCalculatorModal } from '../calculator/SchemeCalculatorModal';
 import { getSchemeImage } from '../../data/schemeImages';
+
+const SchemeCalculatorModal = lazy(() =>
+  import('../calculator/SchemeCalculatorModal').then((m) => ({ default: m.SchemeCalculatorModal }))
+);
 import {
   isHistoricalScheme,
   getLifecycleLabel,
@@ -384,10 +387,12 @@ export const ProductDetailsModal = ({ item, onClose, onCompare }) => {
       </div>
 
       {isCalculatorOpen && (
-        <SchemeCalculatorModal
-          scheme={item}
-          onClose={() => setIsCalculatorOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <SchemeCalculatorModal
+            scheme={item}
+            onClose={() => setIsCalculatorOpen(false)}
+          />
+        </Suspense>
       )}
     </div>
   );

@@ -36,6 +36,7 @@ def get_all_schemes(
     verified: Optional[bool] = Query(None, description="Filter by verification status"),
     active_only: bool = Query(True, description="Filter for currently active applicable schemes"),
     include_legacy: bool = Query(False, description="Include historical closed/superseded schemes with lifecycle notices"),
+    compact: bool = Query(False, description="Omit duplicate raw scheme doc from list response for faster catalog loads"),
     page: int = Query(1, ge=1),
     limit: int = Query(300, ge=1, le=1000)
 ):
@@ -89,7 +90,7 @@ def get_all_schemes(
 
         interest_display = fin.get("interest_rate") or ben.get("amount") or ben.get("interest_rate") or (f"₹{ben.get('monthly_pension_after_60'):,}/mo Pension" if ben.get("monthly_pension_after_60") else None) or "Statutory Defined Benefit"
 
-        clean_list.append(sanitize_mongo_value({
+        entry = {
             "scheme_id": s.get("scheme_id", s.get("id")),
             "id": s.get("scheme_id", s.get("id")),
             "name": name_en,
@@ -153,8 +154,10 @@ def get_all_schemes(
             },
             "eligibility": elig,
             "liquidity": s.get("liquidity") or {"level": "medium", "withdrawal_rules": str(s.get("withdrawal_rules") or "")},
-            "raw": s
-        }))
+        }
+        if not compact:
+            entry["raw"] = s
+        clean_list.append(sanitize_mongo_value(entry))
 
     return clean_list
 

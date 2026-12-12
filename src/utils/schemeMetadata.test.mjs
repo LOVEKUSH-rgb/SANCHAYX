@@ -7,6 +7,10 @@ import {
   getJurisdictionDisplay,
   getSchemeUrls,
   getFreshnessTrustInfo,
+  getOperationalWindowStatus,
+  getProductTypeMeta,
+  getCatalogSourceMeta,
+  formatTrustBadgeText,
 } from './schemeMetadata.js';
 import { INDIAN_STATES, INDIAN_UNION_TERRITORIES } from '../data/indiaJurisdictions.js';
 
@@ -110,4 +114,67 @@ test('freshness and trust states honor backend verification data and never equat
   );
   assert.equal(checkedOnly.label, 'Verification date unavailable');
   assert.match(checkedOnly.checkDisplay.note, /does not verify/i);
+});
+
+test('operational window status and product type meta clearly distinguish schemes, savings, and application state', () => {
+  assert.equal(
+    getOperationalWindowStatus({
+      verification_status: 'VERIFIED',
+      application_window_status: 'open',
+      application_url: 'https://apply.gov.in',
+    }).label,
+    'Operational — Applications Open'
+  );
+  assert.equal(
+    getOperationalWindowStatus({
+      verification_status: 'VERIFIED',
+      application_window_status: 'closed',
+    }).label,
+    'Operational — Applications Closed'
+  );
+  assert.equal(
+    getOperationalWindowStatus({
+      verification_status: 'UNVERIFIED',
+    }).label,
+    'Status Not Verified'
+  );
+  assert.equal(
+    getOperationalWindowStatus({
+      lifecycle_status: 'temporarily_suspended',
+    }).label,
+    'Temporarily Suspended'
+  );
+  assert.equal(getProductTypeMeta({ scheme_id: 'ssy_001', category: 'Women & Girls' }).label, 'Government-Backed Savings');
+  assert.equal(getProductTypeMeta({ scheme_id: 'fin_sgb_001', category: 'SAVINGS' }).label, 'Market-Linked Option');
+  assert.equal(getProductTypeMeta({ scheme_id: 'pmjjby_001', category: 'INSURANCE' }).label, 'Insurance Protection');
+  assert.equal(getProductTypeMeta({ scheme_id: 'edu_samagra_shiksha_001', category: 'EDUCATION' }).label, 'Government Scheme / Benefit');
+});
+
+test('catalog source and per-scheme trust labels distinguish backend catalog, offline fallback, recent verification, and stale/unverified records', () => {
+  const backendMeta = getCatalogSourceMeta('backend_catalog');
+  assert.equal(backendMeta.shortLabel, 'Backend catalog');
+  assert.doesNotMatch(backendMeta.label, /\bLive\b/i);
+  assert.doesNotMatch(backendMeta.label, /\bVerified Government/i);
+
+  const offlineMeta = getCatalogSourceMeta('offline_fallback');
+  assert.equal(offlineMeta.shortLabel, 'Offline fallback catalog');
+  assert.doesNotMatch(offlineMeta.label, /\bLive\b/i);
+
+  const now = new Date('2026-12-12T00:00:00Z');
+  assert.equal(
+    formatTrustBadgeText({ verification_status: 'VERIFIED', last_verified_date: '2026-11-20' }, now),
+    'Recently verified • Verified: 2026-11-20'
+  );
+  assert.equal(
+    formatTrustBadgeText({ verification_status: 'VERIFIED', last_verified_date: '2025-01-01' }, now),
+    'Potentially outdated • Last verified: 2025-01-01'
+  );
+  assert.equal(
+    formatTrustBadgeText({ verification_status: 'REVIEW_REQUIRED', last_verified_date: '2026-11-20' }, now),
+    'Needs manual review • Last verified: 2026-11-20'
+  );
+  assert.equal(
+    formatTrustBadgeText({ verification_status: 'UNVERIFIED', last_verified_date: null }, now),
+    'Verification date unavailable'
+  );
 });

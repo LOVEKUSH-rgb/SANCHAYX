@@ -7,7 +7,13 @@ from app.schemas import (
     RecommendationRequest, RecommendationResponse,
     UserProfile, UserGoal, UserPreferences, ScoredScheme
 )
-from app.engine import evaluate_scheme_fit, score_scheme_relevance, build_key_eligibility_conditions
+from app.engine import (
+    evaluate_scheme_fit,
+    score_scheme_relevance,
+    build_key_eligibility_conditions,
+    classify_operational_status,
+    classify_product_type,
+)
 from app.services.jurisdictions import normalize_jurisdiction
 from app.services.serialization import sanitize_mongo_doc, sanitize_mongo_value
 
@@ -65,6 +71,8 @@ def _serialize_recommendation_card(
 
     conditions = scored.key_eligibility_conditions or build_key_eligibility_conditions(scheme_doc)
     missing_list = missing_information if missing_information is not None else (scored.missing_information or [])
+    op_info = classify_operational_status(scheme_doc)
+    product_type = classify_product_type(scheme_doc)
 
     return sanitize_mongo_value({
         "scheme_id": scored.scheme_id,
@@ -73,6 +81,12 @@ def _serialize_recommendation_card(
         "short_name": scored.short_name or name_str,
         "category": scored.category,
         "sub_category": scored.sub_category,
+        "scheme_type": scheme_doc.get("scheme_type"),
+        "product_type": product_type,
+        "operational_status": op_info["operational_status"],
+        "application_window_status": op_info["application_window_status"],
+        "operational_label": op_info["label"],
+        "source_mode": "backend_catalog",
         "fit_score": fit_val,
         "match_tier": match_tier,
         "match_label": "Strong profile match" if match_tier == "strong" else "Potential match — additional verification needed",
@@ -142,7 +156,10 @@ def generate_recommendations(req: RecommendationRequest):
     if req.goal is not None:
         goal = req.goal
     else:
-        goal = UserGoal(goal=req.goal_name or "wealth")
+        goal = UserGoal(
+            goal=req.goal_name or "wealth",
+            other_goals=req.other_goals or [],
+        )
 
     # Parse Preferences Inputs
     if req.preferences is not None:
@@ -176,6 +193,7 @@ def generate_recommendations(req: RecommendationRequest):
     conditional_potential: List[tuple] = []
     rejected_schemes: List[Dict[str, Any]] = []
     review_required: List[Dict[str, Any]] = []
+    goal_relevant_failed_reasons: List[str] = []
 
     cat_filter = (req.category_filter or "all").upper().strip()
 
@@ -196,30 +214,36 @@ def generate_recommendations(req: RecommendationRequest):
                 closest_matches.append(scored)
         elif scored.status == "REVIEW_REQUIRED":
             rev_fields = scored.eligibility_summary.get("review_required_fields", [])
+            failed_list = scored.eligibility_summary.get("failed_criteria", [])
             review_required.append({
                 "scheme_id": scored.scheme_id,
                 "name": scored.name,
                 "category": scored.category,
                 "review_required_fields": rev_fields,
-                "reasons": scored.eligibility_summary.get("failed_criteria", [])
+                "reasons": failed_list,
             })
-            # Only verified, active schemes lacking optional profile fields qualify as potential matches
+            # Check goal relevance for clear review & no-match diagnostics
             ver_status = str((s.get("verification") or {}).get("status", "")).upper()
             rec_enabled = (s.get("status") or {}).get(
                 "recommendation_enabled",
                 (s.get("recommendation") or {}).get("recommendable", True),
             )
-            if ver_status == "VERIFIED" and rec_enabled and "verification_status" not in rev_fields:
-                rel = score_scheme_relevance(s, profile, goal, preferences, scored.eligibility_summary.get("reasons", []))
-                if rel["goal_match"] >= 60.0:
+            rel = score_scheme_relevance(s, profile, goal, preferences, scored.eligibility_summary.get("reasons", []))
+            if rel["goal_match"] >= 60.0:
+                goal_relevant_failed_reasons.extend(failed_list)
+                if ver_status == "VERIFIED" and rec_enabled and "verification_status" not in rev_fields:
                     conditional_potential.append((rel["fit_score"], scored, s, rel))
         else:
+            failed_list = scored.eligibility_summary.get("failed_criteria", [])
             rejected_schemes.append({
                 "scheme_id": scored.scheme_id,
                 "name": scored.name,
                 "category": scored.category,
-                "failed_criteria": scored.eligibility_summary.get("failed_criteria", [])
+                "failed_criteria": failed_list,
             })
+            rel_rejected = score_scheme_relevance(s, profile, goal, preferences, [])
+            if rel_rejected["goal_match"] >= 60.0:
+                goal_relevant_failed_reasons.extend(failed_list)
 
     # Sort eligible schemes descending by Fit Score
     exact_matches.sort(key=lambda x: (x.fit_score, x.goal_match), reverse=True)
@@ -257,11 +281,20 @@ def generate_recommendations(req: RecommendationRequest):
             break
         if cm.scheme_id not in seen_potential:
             seen_potential.add(cm.scheme_id)
+            p_type = classify_product_type(cm.scheme or {})
+            if p_type == "government_savings":
+                honest_note = "General government-backed savings option for long-term corpus planning (not a dedicated welfare grant for this goal)."
+            elif p_type == "market_linked":
+                honest_note = "Market-linked / sovereign bond option for long-term corpus planning (not a statutory welfare scheme)."
+            elif p_type == "insurance":
+                honest_note = "Insurance protection product; review policy eligibility and coverage terms separately."
+            else:
+                honest_note = "Partial goal/budget alignment — review official scheme conditions carefully."
             potential_cards.append(
                 _serialize_recommendation_card(
                     cm,
                     match_tier="potential",
-                    missing_information=["Partial goal/budget alignment — review scheme conditions carefully."],
+                    missing_information=[honest_note],
                 )
             )
 
@@ -273,27 +306,44 @@ def generate_recommendations(req: RecommendationRequest):
     if top_exact:
         explanation = f"Found {len(top_exact)} strong verified scheme matches aligned with your profile and '{goal.goal}' goal."
     elif potential_cards:
-        explanation = f"No confirmed unconditional match found, showing {len(potential_cards)} potential schemes requiring additional eligibility verification."
+        explanation = f"No confirmed unconditional match found for '{goal.goal}', showing {len(potential_cards)} closest alternatives or verification-needed schemes."
     else:
-        explanation = "No active verified scheme met your statutory criteria. Review failed criteria below or browse all schemes."
-    all_failed_reasons = []
-    for r in rejected_schemes:
-        all_failed_reasons.extend(r.get("failed_criteria", []))
+        explanation = f"No active verified scheme in the catalog is designated for your profile and '{goal.goal}' goal."
 
-    # Persist session log server-side for grounded Sakhi assistant reference
+    dedup_goal_reasons = list(dict.fromkeys(goal_relevant_failed_reasons))
+    if dedup_goal_reasons:
+        all_failed_reasons = dedup_goal_reasons[:6]
+    elif rec_type == "no_exact_match":
+        all_failed_reasons = [
+            f"No dedicated verified scheme matches the selected '{goal.goal}' goal for this beneficiary profile."
+        ]
+    else:
+        all_failed_reasons = []
+
+    # Persist compact audit log server-side without repeating full master scheme JSON documents
     try:
         logs_col = get_logs_collection()
-        log_entry = {
+        def _compact_scored_log(item):
+            return {
+                "scheme_id": item.scheme_id,
+                "short_name": item.short_name,
+                "category": item.category,
+                "fit_score": item.fit_score,
+                "goal_match": item.goal_match,
+                "match_tier": item.match_tier,
+            }
+
+        log_entry = sanitize_mongo_value({
             "recommendation_id": recommendation_id,
             "created_at": datetime.utcnow().isoformat(),
             "profile": profile.model_dump() if hasattr(profile, "model_dump") else dict(profile),
             "goal": goal.model_dump() if hasattr(goal, "model_dump") else dict(goal),
             "preferences": preferences.model_dump() if hasattr(preferences, "model_dump") else dict(preferences),
-            "exact_matches": [em.model_dump() for em in top_exact],
-            "closest_matches": [cm.model_dump() for cm in top_closest],
-            "rejected_schemes": sanitized_rejected,
-            "review_required": sanitized_review_required
-        }
+            "exact_matches": [_compact_scored_log(em) for em in top_exact],
+            "closest_matches": [_compact_scored_log(cm) for cm in top_closest],
+            "rejected_count": len(sanitized_rejected),
+            "review_required_count": len(sanitized_review_required),
+        })
         logs_col.insert_one(log_entry)
     except Exception as e:
         print(f"Notice: Failed to log recommendation session: {e}")
@@ -313,6 +363,7 @@ def generate_recommendations(req: RecommendationRequest):
         total_review_required=len(review_required),
         recommendations=ui_recommendations,
         closest_fits=potential_cards,
-        failed_reasons=all_failed_reasons
+        failed_reasons=all_failed_reasons,
+        data_source="backend_catalog",
     )
 

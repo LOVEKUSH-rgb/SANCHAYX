@@ -199,7 +199,9 @@ class UserProfile(BaseModel):
 
 class UserGoal(BaseModel):
     model_config = ConfigDict(extra="allow")
-    goal: str  # retirement, pension, child_education, girl_child, marriage, long_term_savings, short_term_savings, monthly_income, healthcare, housing, farmer_support, business, self_employment, education, women_empowerment, disability_support, old_age_support, widow_support, family_support
+    goal: str  # retirement, pension, child_education, girl_child, marriage, long_term_savings, short_term_savings, monthly_income, healthcare, housing, farmer_support, business, self_employment, employment, education, women_empowerment, disability_support, old_age_support, widow_support, family_support
+    other_goals: List[str] = []
+    secondary_goals: List[str] = []
     horizon_years: Optional[int] = None
 
 
@@ -210,6 +212,7 @@ class UserPreferences(BaseModel):
     horizon_years: Optional[int] = None
     liquidity_preference: Optional[str] = "medium"  # "low", "medium", "high"
     tax_preference: Optional[bool] = True
+    goal_details: Dict[str, Any] = {}
 
 
 class RecommendationRequest(BaseModel):
@@ -234,6 +237,7 @@ class RecommendationRequest(BaseModel):
     has_guardian: Optional[bool] = None
     child_age: Optional[int] = None
     goal_name: Optional[str] = None
+    other_goals: Optional[List[str]] = None
     monthly_budget: Optional[float] = None
     horizon_years: Optional[int] = None
     liquidity_preference: Optional[str] = None
@@ -305,6 +309,7 @@ class RecommendationResponse(BaseModel):
     recommendations: List[Dict[str, Any]] = []
     closest_fits: List[Dict[str, Any]] = []
     failed_reasons: List[str] = []
+    data_source: str = "backend_catalog"
 
 
 class SchemeImportBatch(BaseModel):

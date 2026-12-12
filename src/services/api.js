@@ -25,6 +25,40 @@ import { calculateLocalRecommendations } from './clientEngine.js';
 import { FALLBACK_FREE_BENEFITS, filterLocalFreeBenefits } from '../data/freeBenefitsFallback.js';
 import { calculateFinancialHealth as calculateLocalFinancialHealth } from './financialCalculations.js';
 
+const _inFlightGetRequests = new Map();
+const _shortGetCache = new Map();
+const SHORT_CACHE_TTL_MS = 15000;
+
+async function dedupeCachedGet(cacheKey, fetcher, { ttlMs = SHORT_CACHE_TTL_MS, useCache = true, signal = null } = {}) {
+  const now = Date.now();
+  if (useCache) {
+    const cached = _shortGetCache.get(cacheKey);
+    if (cached && now - cached.timestamp < ttlMs) {
+      return cached.data;
+    }
+  }
+  if (!signal && _inFlightGetRequests.has(cacheKey)) {
+    return _inFlightGetRequests.get(cacheKey);
+  }
+  const promise = (async () => {
+    try {
+      const data = await fetcher();
+      if (useCache && data !== null && data !== undefined) {
+        _shortGetCache.set(cacheKey, { data, timestamp: Date.now() });
+      }
+      return data;
+    } finally {
+      if (!signal) {
+        _inFlightGetRequests.delete(cacheKey);
+      }
+    }
+  })();
+  if (!signal) {
+    _inFlightGetRequests.set(cacheKey, promise);
+  }
+  return promise;
+}
+
 /**
  * Health check to verify backend connectivity
  */
@@ -41,11 +75,12 @@ export async function checkApiHealth() {
 /**
  * Fetch scheme catalog with filtering & search from master database
  */
-export async function fetchSchemes(params = {}) {
+export async function fetchSchemes(params = {}, options = {}) {
   try {
     const query = new URLSearchParams();
     if (typeof params === 'string') {
       if (params !== 'all' && params !== 'ALL') query.append('category', params);
+      query.append('compact', 'true');
     } else {
       if (params.category && params.category !== 'all' && params.category !== 'ALL') query.append('category', params.category);
       if (params.search) query.append('search', params.search);
@@ -56,15 +91,25 @@ export async function fetchSchemes(params = {}) {
       if (params.include_legacy) query.append('include_legacy', 'true');
       if (params.active_only !== undefined) query.append('active_only', String(params.active_only));
       if (params.verified !== undefined) query.append('verified', params.verified);
+      if (params.compact !== false) query.append('compact', 'true');
       if (params.page) query.append('page', params.page);
       if (params.limit) query.append('limit', params.limit);
     }
 
     const url = `${API_BASE_URL}/api/schemes?${query.toString()}`;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`API Error: ${res.statusText}`);
-    return await res.json();
+    return await dedupeCachedGet(
+      `schemes:${url}`,
+      async () => {
+        const res = await fetch(url, options.signal ? { signal: options.signal } : undefined);
+        if (!res.ok) throw new Error(`API Error: ${res.statusText}`);
+        return await res.json();
+      },
+      { ttlMs: 15000, useCache: !options.noCache, signal: options.signal || null }
+    );
   } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw err;
+    }
     console.warn('Backend API unavailable:', err);
     return null;
   }
@@ -75,9 +120,11 @@ export async function fetchSchemes(params = {}) {
  */
 export async function fetchCategories() {
   try {
-    const res = await fetch(`${API_BASE_URL}/api/schemes/categories`);
-    if (!res.ok) throw new Error('Could not fetch categories');
-    return await res.json();
+    return await dedupeCachedGet('schemes:categories', async () => {
+      const res = await fetch(`${API_BASE_URL}/api/schemes/categories`);
+      if (!res.ok) throw new Error('Could not fetch categories');
+      return await res.json();
+    });
   } catch (err) {
     return null;
   }
@@ -88,9 +135,11 @@ export async function fetchCategories() {
  */
 export async function fetchCatalogStats() {
   try {
-    const res = await fetch(`${API_BASE_URL}/api/schemes/stats`);
-    if (!res.ok) throw new Error('Could not fetch stats');
-    return await res.json();
+    return await dedupeCachedGet('schemes:stats', async () => {
+      const res = await fetch(`${API_BASE_URL}/api/schemes/stats`);
+      if (!res.ok) throw new Error('Could not fetch stats');
+      return await res.json();
+    });
   } catch (err) {
     return null;
   }
@@ -101,9 +150,11 @@ export async function fetchCatalogStats() {
  */
 export async function fetchSchemeCount() {
   try {
-    const res = await fetch(`${API_BASE_URL}/api/schemes/count`);
-    if (!res.ok) throw new Error('Could not fetch count');
-    return await res.json();
+    return await dedupeCachedGet('schemes:count', async () => {
+      const res = await fetch(`${API_BASE_URL}/api/schemes/count`);
+      if (!res.ok) throw new Error('Could not fetch count');
+      return await res.json();
+    });
   } catch (err) {
     return null;
   }
@@ -214,17 +265,41 @@ export async function postRecommendation(
           has_guardian: safeProfile.has_guardian !== undefined
             ? safeProfile.has_guardian
             : (safeProfile.hasGuardian !== undefined ? safeProfile.hasGuardian : null),
-          child_age: safeProfile.child_age !== undefined ? Number(safeProfile.child_age) : null,
-          has_disability: safeProfile.has_disability || safeProfile.hasDisability || false
+          child_age: safeProfile.child_age !== undefined && safeProfile.child_age !== null ? Number(safeProfile.child_age) : null,
+          child_gender: safeProfile.child_gender || (safeProfile.saving_for === 'minor' ? safeProfile.gender : null) || null,
+          has_disability: safeProfile.has_disability || safeProfile.hasDisability || false,
+          is_student: Boolean(safeProfile.is_student),
+          is_unemployed: Boolean(safeProfile.is_unemployed),
+          is_farmer: Boolean(safeProfile.is_farmer),
+          is_senior: Boolean(safeProfile.is_senior)
         },
         goal: {
-          goal: safeGoal.goal || safeGoal.id || 'wealth'
+          goal: safeGoal.goal || safeGoal.id || 'wealth',
+          other_goals: Array.isArray(safeGoal.other_goals || safeGoal.secondary_goals)
+            ? (safeGoal.other_goals || safeGoal.secondary_goals)
+            : [],
+          secondary_goals: Array.isArray(safeGoal.other_goals || safeGoal.secondary_goals)
+            ? (safeGoal.other_goals || safeGoal.secondary_goals)
+            : [],
+          horizon_years: (() => {
+            const rawH = safeGoal.horizon_years ?? safePreferences.horizonYears ?? safePreferences.horizon_years;
+            return (rawH !== undefined && rawH !== null && rawH !== '' && !Number.isNaN(Number(rawH))) ? Number(rawH) : 10;
+          })()
         },
         preferences: {
-          monthly_budget: Number(safePreferences.monthlyBudget ?? safePreferences.monthly_budget ?? 2000) || 2000,
-          horizon_years: Number(safePreferences.horizonYears ?? safePreferences.horizon_years ?? 10) || 10,
+          monthly_budget: (() => {
+            const rawB = safePreferences.monthlyBudget ?? safePreferences.monthly_budget;
+            return (rawB !== undefined && rawB !== null && rawB !== '' && !Number.isNaN(Number(rawB))) ? Number(rawB) : 2000;
+          })(),
+          horizon_years: (() => {
+            const rawH = safePreferences.horizonYears ?? safePreferences.horizon_years;
+            return (rawH !== undefined && rawH !== null && rawH !== '' && !Number.isNaN(Number(rawH))) ? Number(rawH) : 10;
+          })(),
           liquidity_preference: safePreferences.liquidityNeed || safePreferences.liquidity_preference || 'medium',
-          tax_preference: safePreferences.taxPriority !== undefined ? safePreferences.taxPriority : true
+          tax_preference: safePreferences.taxPriority !== undefined
+            ? safePreferences.taxPriority
+            : (safePreferences.tax_preference !== undefined ? safePreferences.tax_preference : true),
+          goal_details: safePreferences.goalDetails || safePreferences.goal_details || {}
         },
         category_filter: categoryFilter,
         scheme_id_filter: schemeIdFilter
@@ -607,7 +682,7 @@ export async function fetchLicInfo() {
 // Free Benefits & Assistance API
 // -------------------------------------------------------------
 
-export async function getFreeBenefits(params = {}) {
+export async function getFreeBenefits(params = {}, options = {}) {
   try {
     const query = new URLSearchParams();
     if (params.state && params.state !== 'all' && params.state !== 'ALL') {
@@ -632,12 +707,22 @@ export async function getFreeBenefits(params = {}) {
       query.append('q', params.q.trim());
     }
 
-    const res = await fetch(`${API_BASE_URL}/api/v1/free-benefits?${query.toString()}`);
-    if (!res.ok) throw new Error(`Free Benefits API Error: ${res.statusText}`);
-    const data = await res.json();
-    if (!Array.isArray(data)) throw new Error('Invalid Free Benefits API payload');
-    return data;
+    const url = `${API_BASE_URL}/api/v1/free-benefits?${query.toString()}`;
+    return await dedupeCachedGet(
+      `free_benefits:${url}`,
+      async () => {
+        const res = await fetch(url, options.signal ? { signal: options.signal } : undefined);
+        if (!res.ok) throw new Error(`Free Benefits API Error: ${res.statusText}`);
+        const data = await res.json();
+        if (!Array.isArray(data)) throw new Error('Invalid Free Benefits API payload');
+        return data;
+      },
+      { ttlMs: 15000, useCache: !options.noCache, signal: options.signal || null }
+    );
   } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw err;
+    }
     console.warn('Backend Free Benefits API unavailable, using verified local dataset:', err);
     return filterLocalFreeBenefits(params);
   }
@@ -656,11 +741,13 @@ export async function getFreeBenefitById(benefitId) {
 
 export async function getLatestFreeBenefits(limit = 4) {
   try {
-    const res = await fetch(`${API_BASE_URL}/api/v1/free-benefits/latest?limit=${limit}`);
-    if (!res.ok) throw new Error('Could not fetch latest free benefits');
-    const data = await res.json();
-    const activeFallback = FALLBACK_FREE_BENEFITS.filter(b => b.status === 'active_listed').slice(0, limit);
-    return Array.isArray(data) && data.length > 0 ? data : activeFallback;
+    return await dedupeCachedGet(`free_benefits:latest:${limit}`, async () => {
+      const res = await fetch(`${API_BASE_URL}/api/v1/free-benefits/latest?limit=${limit}`);
+      if (!res.ok) throw new Error('Could not fetch latest free benefits');
+      const data = await res.json();
+      const activeFallback = FALLBACK_FREE_BENEFITS.filter(b => b.status === 'active_listed').slice(0, limit);
+      return Array.isArray(data) && data.length > 0 ? data : activeFallback;
+    });
   } catch (err) {
     console.warn('Error fetching latest free benefits, using verified fallback:', err);
     return FALLBACK_FREE_BENEFITS.filter(b => b.status === 'active_listed').slice(0, limit);

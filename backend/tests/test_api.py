@@ -143,3 +143,50 @@ def test_admin_endpoints_protection(monkeypatch):
     # Validate essential schema fields on admin records
     sample = all_schemes[0]
     assert "scheme_id" in sample and "name" in sample and "verification" in sample
+
+
+def test_pre_deployment_audit_requires_admin_auth(monkeypatch):
+    from app.database import get_users_collection
+
+    users_col = get_users_collection()
+    users_before = users_col.count_documents({})
+
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.delenv("ADMIN_API_KEY", raising=False)
+    monkeypatch.setenv("ALLOW_DEV_ADMIN_KEY", "true")
+
+    # 1. Missing X-Admin-Key on both /api and root prefixes must fail closed with 403 and perform zero DB writes
+    for audit_path in ("/api/pre_deployment_audit/run_full_audit", "/pre_deployment_audit/run_full_audit"):
+        res_missing = client.get(audit_path)
+        assert res_missing.status_code == 403
+        assert "Unauthorized" in res_missing.json().get("detail", "")
+    assert users_col.count_documents({}) == users_before
+
+    # 2. Invalid/placeholder admin key must be rejected with 403 and perform zero DB writes
+    for bad_key in ("invalid_wrong_key", "sanchay_admin_secret_key_2026"):
+        res_invalid = client.get(
+            "/api/pre_deployment_audit/run_full_audit",
+            headers={"X-Admin-Key": bad_key},
+        )
+        assert res_invalid.status_code == 403
+    assert users_col.count_documents({}) == users_before
+
+    # 3. Existing Stage 2 admin routes remain fail-closed without valid key
+    assert client.get("/api/admin/sources").status_code == 403
+    assert client.get("/api/admin/candidates").status_code == 403
+    assert client.post("/api/admin/intelligence/run", json={"dry_run": True}).status_code == 403
+
+    # 4. Valid strong admin key retains authorized audit behavior
+    strong_key = "prod_verified_admin_secret_key_for_audit_9876543210"
+    monkeypatch.setenv("ADMIN_API_KEY", strong_key)
+    try:
+        res_valid = client.get(
+            "/api/pre_deployment_audit/run_full_audit",
+            headers={"X-Admin-Key": strong_key},
+        )
+        assert res_valid.status_code == 200
+        body = res_valid.json()
+        assert body.get("overall_status") in ("READY", "NOT READY")
+        assert "audit_results" in body
+    finally:
+        users_col.delete_many({"email": {"$regex": r"^test_user_[ab]_\d+@sanchaytest\.org$"}})

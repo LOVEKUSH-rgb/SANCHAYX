@@ -208,3 +208,107 @@ export function getFreshnessTrustInfo(scheme, now = new Date()) {
     checkDisplay,
   };
 }
+
+/**
+ * Distinguish operational status from application window status and verification state.
+ */
+export function getOperationalWindowStatus(scheme) {
+  const rawOp = String(scheme?.operational_status || '').toLowerCase();
+  const rawWindow = String(scheme?.application_window_status || scheme?.status?.application_window_status || '').toLowerCase();
+  const lc = String(scheme?.lifecycle_status || scheme?.status?.lifecycle_status || '').toLowerCase();
+  const verStatus = String(scheme?.verification_status || scheme?.verification?.status || '').toUpperCase();
+
+  if (lc === 'superseded' || rawOp === 'superseded') {
+    return { status: 'superseded', label: 'Superseded', tone: 'amber', applicationsOpen: false };
+  }
+  if (lc === 'discontinued' || lc === 'legacy' || scheme?.legacy || scheme?.status?.legacy || rawOp === 'discontinued') {
+    return { status: 'discontinued', label: 'Discontinued', tone: 'red', applicationsOpen: false };
+  }
+  if (lc === 'temporarily_suspended' || rawOp === 'temporarily_suspended') {
+    return { status: 'temporarily_suspended', label: 'Temporarily Suspended', tone: 'amber', applicationsOpen: false };
+  }
+  if (lc === 'closed_to_new_applicants' || scheme?.active === false || scheme?.status?.active === false || rawOp === 'closed_to_new_applicants') {
+    return { status: 'closed_to_new_applicants', label: 'Closed to New Applicants', tone: 'red', applicationsOpen: false };
+  }
+  if (rawWindow === 'closed' || lc === 'operational_applications_closed' || lc === 'applications_closed') {
+    return { status: 'operational_applications_closed', label: 'Operational — Applications Closed', tone: 'amber', applicationsOpen: false };
+  }
+  if (verStatus === 'UNVERIFIED' || verStatus === 'REVIEW_REQUIRED' || rawOp === 'unverified') {
+    return { status: 'unverified', label: 'Status Not Verified', tone: 'amber', applicationsOpen: false };
+  }
+  const hasAppUrl = Boolean(scheme?.application_url || scheme?.applicationUrl);
+  return {
+    status: 'operational_open',
+    label: (rawWindow === 'open' || hasAppUrl) ? 'Operational — Applications Open' : 'Operational — Check Application Window on Portal',
+    tone: 'emerald',
+    applicationsOpen: rawWindow === 'open' || hasAppUrl,
+  };
+}
+
+/**
+ * Clearly separate government schemes, government-backed savings, insurance, and market-linked products.
+ */
+export function getProductTypeMeta(scheme) {
+  const rawType = String(scheme?.product_type || '').toLowerCase().trim();
+  const sid = String(scheme?.scheme_id || scheme?.id || '').toLowerCase();
+  const cat = String(scheme?.category || '').toLowerCase();
+  const sub = String(scheme?.sub_category || '').toLowerCase();
+
+  let resolved = rawType;
+  if (!resolved) {
+    if (sid.includes('sgb') || sid.includes('nps') || sub.includes('gold bond')) {
+      resolved = 'market_linked';
+    } else if (cat.includes('insurance') || sid.includes('bima') || sid.includes('pmjjby') || sid.includes('pmsby')) {
+      resolved = 'insurance';
+    } else if (cat.includes('saving') || cat.includes('pension') || ['ssy_001', 'ppf_001', 'nsc_001', 'kvp_001', 'pomis_001', 'scss_001', 'apy_001'].includes(sid)) {
+      resolved = 'government_savings';
+    } else {
+      resolved = 'government_scheme';
+    }
+  }
+
+  if (resolved === 'market_linked') {
+    return { key: 'market_linked', label: 'Market-Linked Option', tone: 'amber' };
+  }
+  if (resolved === 'insurance') {
+    return { key: 'insurance', label: 'Insurance Protection', tone: 'sky' };
+  }
+  if (resolved === 'government_savings') {
+    return { key: 'government_savings', label: 'Government-Backed Savings', tone: 'teal' };
+  }
+  return { key: 'government_scheme', label: 'Government Scheme / Benefit', tone: 'emerald' };
+}
+
+/**
+ * Describe catalog source without overclaiming live/verified status for every record.
+ */
+export function getCatalogSourceMeta(dataSourceMode) {
+  if (dataSourceMode === 'offline_fallback') {
+    return {
+      mode: 'offline_fallback',
+      shortLabel: 'Offline fallback catalog',
+      label: 'Offline fallback catalog (29 bundled sample records — connect backend for nationwide catalog)',
+      tone: 'amber',
+    };
+  }
+  return {
+    mode: 'backend_catalog',
+    shortLabel: 'Backend catalog',
+    label: 'Backend catalog (Central, State & UT records — check individual verification status below)',
+    tone: 'emerald',
+  };
+}
+
+/**
+ * Format honest per-scheme trust/freshness badge text using verified metadata only.
+ */
+export function formatTrustBadgeText(scheme, now = new Date()) {
+  const trust = getFreshnessTrustInfo(scheme, now);
+  if (trust.label === 'Recently verified' && trust.lastVerified) {
+    return `Recently verified • Verified: ${trust.lastVerified}`;
+  }
+  if (trust.lastVerified) {
+    return `${trust.label} • Last verified: ${trust.lastVerified}`;
+  }
+  return trust.label;
+}

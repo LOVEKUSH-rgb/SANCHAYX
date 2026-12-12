@@ -10,11 +10,35 @@ import { postRecommendation } from '../services/api';
 import { Sparkles, ArrowRight, RefreshCw, ExternalLink, AlertTriangle, ArrowLeftRight, ShieldCheck, MapPin, FileText, Info } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { localizeScheme, getLocalizedCategory } from '../utils/contentLocalizer';
+import {
+  getOperationalWindowStatus,
+  getProductTypeMeta,
+  getFreshnessTrustInfo,
+  getCatalogSourceMeta,
+  formatTrustBadgeText,
+} from '../utils/schemeMetadata';
+import {
+  isMinorBeneficiary,
+  getSavingFor,
+  getPersona,
+  getLifeStageOption,
+} from '../utils/goalCompatibility';
+import {
+  buildRecommendationRequestKey,
+  shouldReuseCachedRecommendation,
+} from '../utils/goalPreferences';
+
+function getTrustToneClass(tone) {
+  if (tone === 'red') return 'text-red-300';
+  if (tone === 'amber') return 'text-amber-300';
+  if (tone === 'slate') return 'text-slate-400';
+  return 'text-emerald-300';
+}
 
 function formatRecommendationItem(item, currentLang) {
   const fin = item.financial || {};
   const ben = item.benefits || {};
-  const verStatus = String(item.verification_status || 'VERIFIED').toUpperCase();
+  const verStatus = String(item.verification_status || 'UNVERIFIED').toUpperCase();
   const jurisdictionLabel =
     item.jurisdiction_label ||
     (item.state && item.state !== 'All India' ? `State: ${item.state}` : 'Central Government');
@@ -115,9 +139,16 @@ export const RecommendationsPage = () => {
       return;
     }
 
+    const requestKey = buildRecommendationRequestKey({
+      profileRaw,
+      goalRaw,
+      prefRaw,
+      schemeId,
+    });
+
     if (!forceRefresh) {
       const cached = safeParseStorage(sessionStorage.getItem('sanchay_recommendation_result'), null);
-      if (cached && (Array.isArray(cached.recommendations) || cached.recommendation_type === 'no_exact_match')) {
+      if (shouldReuseCachedRecommendation(cached, requestKey)) {
         if (isMountedRef.current) {
           setErrorMessage(null);
           setRecommendationResult(cached);
@@ -162,9 +193,10 @@ export const RecommendationsPage = () => {
         throw new Error('Received an invalid recommendation response.');
       }
 
-      setRecommendationResult(res);
+      const resultWithKey = { ...res, _requestKey: requestKey };
+      setRecommendationResult(resultWithKey);
       try {
-        sessionStorage.setItem('sanchay_recommendation_result', JSON.stringify(res));
+        sessionStorage.setItem('sanchay_recommendation_result', JSON.stringify(resultWithKey));
       } catch (_storageErr) {
         // Non-blocking storage quota error
       }
@@ -191,8 +223,19 @@ export const RecommendationsPage = () => {
   }, [loadRecommendations]);
 
   const profile = safeParseStorage(profileRaw, { age: 25, gender: 'any', residency_status: 'resident' });
-  const goal = safeParseStorage(goalRaw, { goal: 'wealth' });
+  const goal = safeParseStorage(goalRaw, { goal: 'wealth', other_goals: [] });
   const preferences = safeParseStorage(prefRaw, { monthly_budget: 2000, horizon_years: 10 });
+  const isMinorProfile = isMinorBeneficiary(getSavingFor(profile));
+  const lifeStageMeta = getLifeStageOption(getPersona(profile), isMinorProfile ? 'minor' : 'self');
+  const otherGoalsList = Array.isArray(goal.other_goals || goal.secondary_goals)
+    ? (goal.other_goals || goal.secondary_goals)
+    : [];
+  const primaryGoalLabel = (isMinorProfile && goal.goal === 'marriage')
+    ? 'Future Financial Security'
+    : String(goal.goal || 'wealth').replace(/_/g, ' ');
+  const dataSourceMode = recommendationResult?.data_source || (recommendationResult?.recommendation_id?.startsWith('local_rec_') ? 'offline_fallback' : 'backend_catalog');
+  const isOfflineMode = dataSourceMode === 'offline_fallback';
+  const catalogSourceMeta = getCatalogSourceMeta(dataSourceMode);
 
   // Parse Recommendations from Result
   let topMatch = null;
@@ -265,11 +308,33 @@ export const RecommendationsPage = () => {
                 <span>Deterministic Recommendation Engine</span>
               </div>
               <h1 className="font-serif font-extrabold text-3xl sm:text-4xl lg:text-5xl text-white tracking-tight">
-                {t('recommendations.title', 'Your Verified Financial Guidance')}
+                {t('recommendations.title', 'Your Matched Financial & Scheme Guidance')}
               </h1>
               <p className="text-sm sm:text-base text-slate-400 mt-2">
-                Matched for Age {profile.age}, {profile.residency_status === 'nri' ? 'NRI' : 'Indian Resident'}, Goal: <strong className="capitalize text-emerald-400">{goal.goal}</strong>, Budget: <strong className="text-emerald-400 font-mono">₹{(preferences.monthly_budget || preferences.monthlyBudget || 2000).toLocaleString('en-IN')}/mo</strong>.
+                {isMinorProfile
+                  ? (
+                    <>
+                      Planning for <strong className="text-white">Child / Dependent Minor (Age {profile.child_age ?? 'Not set'} yrs)</strong>
+                      {lifeStageMeta?.title ? <> ({lifeStageMeta.title})</> : null} • Guardian Age {profile.age ?? 'Not set'}, Primary Goal: <strong className="capitalize text-emerald-400">{primaryGoalLabel}</strong>
+                      {otherGoalsList.length > 0 ? <>, Other Goals: <strong className="capitalize text-slate-200">{otherGoalsList.join(', ')}</strong></> : null}
+                      , Budget: <strong className="text-emerald-400 font-mono">₹{(preferences.monthly_budget ?? preferences.monthlyBudget ?? 2000).toLocaleString('en-IN')}/mo</strong>, Horizon: <strong className="text-white font-mono">{preferences.horizon_years ?? preferences.horizonYears ?? 10} yrs</strong>
+                    </>
+                  )
+                  : (
+                    <>
+                      Matched for <strong className="text-white">{lifeStageMeta?.title || 'Myself'}</strong> • Age {profile.age}, {profile.residency_status === 'nri' ? 'NRI' : 'Indian Resident'}, Primary Goal: <strong className="capitalize text-emerald-400">{primaryGoalLabel}</strong>
+                      {otherGoalsList.length > 0 ? <>, Other Goals: <strong className="capitalize text-slate-200">{otherGoalsList.join(', ')}</strong></> : null}
+                      , {goal.goal === 'business' ? 'Repayment Capacity' : 'Budget'}: <strong className="text-emerald-400 font-mono">₹{(preferences.monthly_budget ?? preferences.monthlyBudget ?? 2000).toLocaleString('en-IN')}/mo</strong>, Horizon: <strong className="text-white font-mono">{preferences.horizon_years ?? preferences.horizonYears ?? 10} yrs</strong>
+                    </>
+                  )}
               </p>
+              {recommendationResult && (
+                <div className="mt-2 inline-flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                  <span className={`px-2.5 py-0.5 rounded-full border ${isOfflineMode ? 'bg-amber-950/60 text-amber-300 border-amber-500/30' : 'bg-emerald-950/60 text-emerald-300 border-emerald-500/30'}`}>
+                    {catalogSourceMeta.label}
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="flex items-center gap-3">
@@ -306,7 +371,7 @@ export const RecommendationsPage = () => {
                     {t('recommendations.noMatchTitle', 'No Exact Match Found')}
                   </h2>
                   <p className="text-sm text-slate-300 leading-relaxed">
-                    {t('recommendations.noMatchDesc', 'Based on your input parameters, no active statutory scheme satisfies 100% of the mandatory criteria:')}
+                    {recommendationResult.explanation || t('recommendations.noMatchDesc', 'Based on your input parameters, no matching active scheme met 100% of the goal and statutory criteria:')}
                   </p>
                   
                   {recommendationResult.failed_reasons && recommendationResult.failed_reasons.length > 0 && (
@@ -337,24 +402,38 @@ export const RecommendationsPage = () => {
               {/* Closest Eligible Options */}
               {closestFits.length > 0 && (
                 <div className="pt-6 border-t border-emerald-500/15">
-                  <h3 className="font-serif font-bold text-lg text-white mb-4">
-                    {t('recommendations.closestMatches', 'Closest Eligible Options — Review Required')}
+                  <h3 className="font-serif font-bold text-lg text-white mb-1">
+                    {t('recommendations.closestMatches', 'Closest Relevant Alternatives — Verification or Goal Caveats Apply')}
                   </h3>
+                  <p className="text-xs text-slate-400 mb-4">
+                    Each option below requires additional confirmation (e.g., girl-child status) or is a general savings/investment instrument rather than a dedicated welfare scheme for this goal.
+                  </p>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     {closestFits.map((item) => {
                       const loc = localizeScheme(item, currentLang);
+                      const typeMeta = getProductTypeMeta(item);
+                      const opMeta = getOperationalWindowStatus(item);
                       return (
-                        <div key={item.scheme_id} className="p-5 rounded-2xl bg-[#08120d] border border-emerald-500/20 flex flex-col justify-between">
-                          <div>
-                            <span className="text-[10px] font-mono font-bold uppercase text-slate-400 block mb-1">
-                              {loc.displayCategory || getLocalizedCategory(item.category, currentLang)}
+                        <div key={item.scheme_id} className="p-5 rounded-2xl bg-[#08120d] border border-emerald-500/20 flex flex-col justify-between space-y-3">
+                          <div className="space-y-2">
+                            <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono font-bold">
+                              <span className="uppercase text-emerald-300 bg-emerald-950/60 border border-emerald-500/25 px-2 py-0.5 rounded">{typeMeta.label}</span>
+                              <span className="uppercase text-slate-300 bg-[#060b08] border border-emerald-500/15 px-2 py-0.5 rounded">{opMeta.label}</span>
+                            </div>
+                            <span className="text-[10px] font-mono font-bold uppercase text-slate-400 block">
+                              {loc.displayCategory || getLocalizedCategory(item.category, currentLang)} • {item.jurisdictionLabel}
                             </span>
                             <h4 className="font-serif font-bold text-base text-white">{loc.displayName || item.name}</h4>
-                            <p className="text-xs text-slate-400 mt-2">{loc.displayDescription || item.short_description}</p>
+                            <p className="text-xs text-slate-400">{loc.displayDescription || item.short_description}</p>
+                            {item.missingInformation?.[0] && (
+                              <p className="text-[11px] text-amber-300 bg-amber-950/30 border border-amber-500/20 rounded-lg p-2">
+                                <strong>Why not exact match: </strong>{item.missingInformation[0]}
+                              </p>
+                            )}
                           </div>
                           <button
                             onClick={() => setSelectedItem(item)}
-                            className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-emerald-400 hover:text-emerald-300 uppercase cursor-pointer"
+                            className="inline-flex items-center gap-1 text-xs font-bold text-emerald-400 hover:text-emerald-300 uppercase cursor-pointer"
                           >
                             <span>{t('recommendations.viewDetails', 'Review Scheme')}</span>
                             <ArrowRight className="w-3.5 h-3.5" />
@@ -374,6 +453,10 @@ export const RecommendationsPage = () => {
             const topTitle = locTop.displayName || topMatch.name;
             const topDesc = locTop.displayDescription || topMatch.descriptionSimple;
             const topCategory = locTop.displayCategory || getLocalizedCategory(topMatch.category, currentLang);
+            const topTypeMeta = getProductTypeMeta(topMatch);
+            const topOpMeta = getOperationalWindowStatus(topMatch);
+            const topTrustInfo = getFreshnessTrustInfo(topMatch);
+            const topTrustLabel = formatTrustBadgeText(topMatch);
 
             return (
               <div className="bg-[#0c1611]/95 rounded-3xl border border-emerald-500/40 shadow-2xl backdrop-blur-sm overflow-hidden mb-12">
@@ -413,14 +496,28 @@ export const RecommendationsPage = () => {
                   <div className="lg:col-span-7 p-6 sm:p-10 flex flex-col justify-between space-y-6">
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                        <span className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-300 bg-emerald-950/80 px-3 py-1 rounded-full border border-emerald-500/30">
-                          {topCategory}
-                        </span>
-                        <span className="text-xs font-mono font-bold text-slate-400 inline-flex items-center gap-1">
-                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                          <span>{topMatch.verificationStatus} • Verified: {topMatch.lastVerifiedDate || 'Date unavailable'}</span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-300 bg-emerald-950/80 px-3 py-1 rounded-full border border-emerald-500/30">
+                            {topCategory}
+                          </span>
+                          <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-200 bg-[#08120d] px-2.5 py-1 rounded-full border border-emerald-500/20">
+                            {topTypeMeta.label}
+                          </span>
+                          <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-300 bg-[#08120d] px-2.5 py-1 rounded-full border border-emerald-500/20">
+                            {topOpMeta.label}
+                          </span>
+                        </div>
+                        <span className={`text-xs font-mono font-bold inline-flex items-center gap-1 ${getTrustToneClass(topTrustInfo.tone)}`}>
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          <span>{topTrustLabel}</span>
                         </span>
                       </div>
+
+                      {isMinorProfile && (
+                        <div className="mb-3 px-3 py-2 rounded-xl bg-emerald-950/35 border border-emerald-500/20 text-[11px] text-emerald-200">
+                          <strong>Parent / Guardian Action:</strong> Apply via parent or natural guardian with child’s birth/school proof and guardian KYC on the official portal.
+                        </div>
+                      )}
 
                       <h2 className="font-serif font-extrabold text-2xl sm:text-3xl text-white">
                         {topTitle}
@@ -541,6 +638,10 @@ export const RecommendationsPage = () => {
                   const sTitle = loc.displayName || scheme.name;
                   const sDesc = loc.displayDescription || scheme.descriptionSimple;
                   const sCategory = loc.displayCategory || getLocalizedCategory(scheme.category, currentLang);
+                  const sTypeMeta = getProductTypeMeta(scheme);
+                  const sOpMeta = getOperationalWindowStatus(scheme);
+                  const sTrustInfo = getFreshnessTrustInfo(scheme);
+                  const sTrustLabel = formatTrustBadgeText(scheme);
 
                   return (
                     <div
@@ -554,7 +655,10 @@ export const RecommendationsPage = () => {
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
                           <span className="px-2 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-500/20">
-                            Strong Match
+                            {sTypeMeta.label}
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-[#060b08] text-slate-300 border border-emerald-500/15">
+                            {sOpMeta.label}
                           </span>
                           <span className="px-2 py-0.5 rounded bg-[#060b08] text-slate-300 border border-emerald-500/15">
                             {scheme.jurisdictionLabel}
@@ -578,8 +682,8 @@ export const RecommendationsPage = () => {
                               <strong>Key criteria: </strong>{scheme.keyEligibilityConditions.slice(0, 2).join(' • ')}
                             </p>
                           )}
-                          <p className="text-[10px] text-slate-500 font-mono">
-                            {scheme.verificationStatus} • Verified: {scheme.lastVerifiedDate || 'Date unavailable'}
+                          <p className={`text-[10px] font-mono ${getTrustToneClass(sTrustInfo.tone)}`}>
+                            {sTrustLabel}
                           </p>
                         </div>
                       </div>
@@ -642,7 +746,7 @@ export const RecommendationsPage = () => {
                   Schemes Requiring Additional Criteria Confirmation
                 </h3>
                 <p className="text-xs text-slate-400 mt-1">
-                  These verified schemes align with your goal or jurisdiction, but depend on attributes not yet confirmed in your profile (such as category, residence area, or ration-card status).
+                  These schemes align with your goal or jurisdiction, but depend on attributes not yet confirmed in your profile (such as category, residence area, or ration-card status).
                 </p>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -651,6 +755,8 @@ export const RecommendationsPage = () => {
                   const sTitle = loc.displayName || scheme.name;
                   const sDesc = loc.displayDescription || scheme.descriptionSimple;
                   const sCategory = loc.displayCategory || getLocalizedCategory(scheme.category, currentLang);
+                  const sTrustInfo = getFreshnessTrustInfo(scheme);
+                  const sTrustLabel = formatTrustBadgeText(scheme);
 
                   return (
                     <div
@@ -672,8 +778,8 @@ export const RecommendationsPage = () => {
                             <span>{scheme.missingInformation[0]}</span>
                           </div>
                         )}
-                        <p className="text-[10px] text-slate-500 font-mono">
-                          {scheme.verificationStatus} • Verified: {scheme.lastVerifiedDate || 'Date unavailable'}
+                        <p className={`text-[10px] font-mono ${getTrustToneClass(sTrustInfo.tone)}`}>
+                          {sTrustLabel}
                         </p>
                       </div>
                       <div className="pt-3 border-t border-emerald-500/15 flex items-center justify-between gap-2">
@@ -739,9 +845,9 @@ export const RecommendationsPage = () => {
               <div className="w-16 h-16 rounded-2xl bg-emerald-950/80 text-emerald-400 border border-emerald-500/30 flex items-center justify-center mx-auto mb-4">
                 <Sparkles className="w-8 h-8 text-emerald-400" />
               </div>
-              <h3 className="font-serif font-bold text-2xl text-white">Ready to Match Verified Schemes</h3>
+              <h3 className="font-serif font-bold text-2xl text-white">Ready to Match Government & Savings Schemes</h3>
               <p className="text-sm text-slate-400 max-w-md mx-auto mt-2">
-                Click below to calculate and view the highest-matching verified sovereign schemes for your profile.
+                Click below to calculate and view the highest-matching schemes for your profile.
               </p>
               <div className="flex items-center justify-center gap-4 mt-6">
                 <button
@@ -769,33 +875,37 @@ export const RecommendationsPage = () => {
 
       <Footer />
 
-      <ProductDetailsModal
-        item={selectedItem}
-        onClose={() => setSelectedItem(null)}
-      />
+      {selectedItem && (
+        <ProductDetailsModal
+          item={selectedItem}
+          onClose={() => setSelectedItem(null)}
+        />
+      )}
 
       <SakhiFloatingButton
         isOpen={sakhiChatOpen}
         onClick={() => setSakhiChatOpen(!sakhiChatOpen)}
       />
 
-      <SakhiChatPanel
-        isOpen={sakhiChatOpen}
-        onClose={() => setSakhiChatOpen(false)}
-        context={{
-          page: 'Recommendations',
-          scheme_id: topMatch?.scheme_id || topMatch?.id,
-          recommendation_id: recommendationResult?.recommendation_id || null,
-          profile: profile,
-          scheme_name: topMatch?.name,
-          top_scheme: topMatch?.name,
-          fit_score: topMatch?.fitScore,
-          goal: goal?.goal,
-          monthly_budget: preferences?.monthly_budget || preferences?.monthlyBudget,
-          horizon_years: preferences?.horizon_years || preferences?.horizonYears,
-          failed_reasons: recommendationResult?.failed_reasons
-        }}
-      />
+      {sakhiChatOpen && (
+        <SakhiChatPanel
+          isOpen={sakhiChatOpen}
+          onClose={() => setSakhiChatOpen(false)}
+          context={{
+            page: 'Recommendations',
+            scheme_id: topMatch?.scheme_id || topMatch?.id,
+            recommendation_id: recommendationResult?.recommendation_id || null,
+            profile: profile,
+            scheme_name: topMatch?.name,
+            top_scheme: topMatch?.name,
+            fit_score: topMatch?.fitScore,
+            goal: goal?.goal,
+            monthly_budget: preferences?.monthly_budget ?? preferences?.monthlyBudget,
+            horizon_years: preferences?.horizon_years ?? preferences?.horizonYears,
+            failed_reasons: recommendationResult?.failed_reasons
+          }}
+        />
+      )}
 
     </div>
   );

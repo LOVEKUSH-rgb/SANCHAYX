@@ -39,6 +39,7 @@ export const SchemesPage = () => {
   const [isSearching, setIsSearching] = useState(false);
 
   const requestIdRef = useRef(0);
+  const abortControllerRef = useRef(null);
   const hasLoadedRef = useRef(false);
   const baseCatalogRef = useRef([]);
   const lastScopeKeyRef = useRef('');
@@ -86,6 +87,12 @@ export const SchemesPage = () => {
 
   const loadSchemes = useCallback(async () => {
     const reqId = ++requestIdRef.current;
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     const trimmedSearch = debouncedSearch.trim();
     const scopeKey = `${selectedLevel}|${selectedState}|${stateOnly}|${includeLegacy}`;
     const isSearchRefresh = hasLoadedRef.current && lastScopeKeyRef.current === scopeKey;
@@ -108,8 +115,8 @@ export const SchemesPage = () => {
     };
 
     try {
-      const liveSchemes = await fetchSchemes(params);
-      if (reqId !== requestIdRef.current) return;
+      const liveSchemes = await fetchSchemes(params, { signal: controller.signal });
+      if (reqId !== requestIdRef.current || controller.signal.aborted) return;
 
       if (liveSchemes !== null && Array.isArray(liveSchemes)) {
         const govtOnly = liveSchemes.filter(
@@ -143,7 +150,7 @@ export const SchemesPage = () => {
         setApiError('Unable to reach live backend catalog; displaying local fallback snapshot.');
       }
     } catch (err) {
-      if (reqId !== requestIdRef.current) return;
+      if (err?.name === 'AbortError' || reqId !== requestIdRef.current) return;
       console.warn('API scheme load notice, using local verified dataset:', err);
       setSchemesList(MOCK_SCHEMES.map((s) => ({ ...s, isInsurance: false })));
       setUsingFallback(true);
@@ -158,6 +165,11 @@ export const SchemesPage = () => {
 
   useEffect(() => {
     loadSchemes();
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
   }, [loadSchemes]);
 
   return (
@@ -186,19 +198,23 @@ export const SchemesPage = () => {
           onRetry={loadSchemes}
         />
       </main>
-      <ProductDetailsModal
-        item={selectedItem}
-        onClose={() => setSelectedItem(null)}
-      />
+      {selectedItem && (
+        <ProductDetailsModal
+          item={selectedItem}
+          onClose={() => setSelectedItem(null)}
+        />
+      )}
       <Footer />
       <SakhiFloatingButton
         isOpen={sakhiChatOpen}
         onClick={() => setSakhiChatOpen(!sakhiChatOpen)}
       />
-      <SakhiChatPanel
-        isOpen={sakhiChatOpen}
-        onClose={() => setSakhiChatOpen(false)}
-      />
+      {sakhiChatOpen && (
+        <SakhiChatPanel
+          isOpen={sakhiChatOpen}
+          onClose={() => setSakhiChatOpen(false)}
+        />
+      )}
     </div>
   );
 };

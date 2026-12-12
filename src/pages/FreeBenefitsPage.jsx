@@ -34,6 +34,7 @@ export const FreeBenefitsPage = () => {
   const [activeOnly, setActiveOnly] = useState(true);
 
   const requestIdRef = useRef(0);
+  const abortControllerRef = useRef(null);
 
   // Modals
   const [selectedBenefit, setSelectedBenefit] = useState(null);
@@ -77,6 +78,12 @@ export const FreeBenefitsPage = () => {
 
   const fetchBenefits = useCallback(async (overrideSearch) => {
     const reqId = ++requestIdRef.current;
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     const effectiveQuery = overrideSearch !== undefined ? overrideSearch : debouncedSearch;
     setLoading(true);
     const params = {
@@ -90,8 +97,8 @@ export const FreeBenefitsPage = () => {
     };
 
     try {
-      const data = await getFreeBenefits(params);
-      if (reqId !== requestIdRef.current) return;
+      const data = await getFreeBenefits(params, { signal: controller.signal });
+      if (reqId !== requestIdRef.current || controller.signal.aborted) return;
       if (Array.isArray(data)) {
         const safeFiltered = selectedState !== 'all'
           ? data.filter((b) => benefitMatchesStateFilter(b, selectedState))
@@ -101,7 +108,7 @@ export const FreeBenefitsPage = () => {
         setBenefits(filterLocalFreeBenefits(params));
       }
     } catch (err) {
-      if (reqId !== requestIdRef.current) return;
+      if (err?.name === 'AbortError' || reqId !== requestIdRef.current) return;
       console.warn('Free Benefits fetch notice, using verified local dataset:', err);
       setBenefits(filterLocalFreeBenefits(params));
     } finally {
@@ -113,6 +120,11 @@ export const FreeBenefitsPage = () => {
 
   useEffect(() => {
     fetchBenefits();
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
   }, [fetchBenefits]);
 
   const handleSearchSubmit = (e) => {
@@ -491,10 +503,12 @@ export const FreeBenefitsPage = () => {
         onClick={() => setSakhiChatOpen(!sakhiChatOpen)}
       />
 
-      <SakhiChatPanel
-        isOpen={sakhiChatOpen}
-        onClose={() => setSakhiChatOpen(false)}
-      />
+      {sakhiChatOpen && (
+        <SakhiChatPanel
+          isOpen={sakhiChatOpen}
+          onClose={() => setSakhiChatOpen(false)}
+        />
+      )}
 
       {/* Details & Eligibility Modals */}
       <FreeBenefitDetailsModal

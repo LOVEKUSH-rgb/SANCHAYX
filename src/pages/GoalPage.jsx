@@ -1,11 +1,15 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { LIFE_STAGE_PERSONAS } from '../data/mockSchemes';
 import {
   filterCompatibleGoals,
+  filterCompatibleOtherGoals,
+  reconcileGoalsForProfile,
+  selectPrimaryGoalState,
+  toggleOtherGoalState,
+  buildGoalStoragePayload,
   getSavingFor,
   getPersona,
-  resolvePreservedGoal,
+  getLifeStageOption,
 } from '../utils/goalCompatibility';
 import { Navbar } from '../components/layout/Navbar';
 import { Footer } from '../components/layout/Footer';
@@ -70,35 +74,89 @@ export const GoalPage = () => {
     }
   }, [profileRaw, currentProfile, navigate]);
 
-  const savedGoal = safeParseJson(sessionStorage.getItem('sanchay_goal'), {});
-  const initialCompatibleGoal = resolvePreservedGoal(savedGoal.goal || '', currentProfile);
-  const [selectedGoal, setSelectedGoal] = useState(initialCompatibleGoal);
+  const [{ initialSelection, initialRemovedGoals, initialGoalPlan, initialShouldClearStorage }] = useState(() => {
+    const savedGoal = safeParseJson(sessionStorage.getItem('sanchay_goal'), {});
+    const reconciled = reconcileGoalsForProfile(
+      {
+        primaryGoal: savedGoal.goal || '',
+        otherGoals: savedGoal.other_goals || savedGoal.secondary_goals || [],
+      },
+      currentProfile
+    );
+    const removedCombined = [
+      ...(Array.isArray(savedGoal.removed_goals) ? savedGoal.removed_goals : []),
+      ...(reconciled.removedGoals || []),
+    ];
+    const savedPlan = safeParseJson(sessionStorage.getItem('sanchay_goal_plan'), null);
+    const validPlan =
+      savedPlan && (!savedPlan.goalCategory || savedPlan.goalCategory === reconciled.primaryGoal)
+        ? savedPlan
+        : null;
+
+    return {
+      initialSelection: {
+        primaryGoal: reconciled.primaryGoal,
+        otherGoals: reconciled.otherGoals,
+      },
+      initialRemovedGoals: [...new Set(removedCombined)],
+      initialGoalPlan: validPlan,
+      initialShouldClearStorage: Boolean(
+        savedGoal.goal && !reconciled.primaryGoal && reconciled.otherGoals.length === 0
+      ),
+    };
+  });
+
+  const [goalSelection, setGoalSelection] = useState(initialSelection);
+  const selectedGoal = goalSelection.primaryGoal;
+  const otherGoals = goalSelection.otherGoals;
+  const [removedGoalsNotice] = useState(initialRemovedGoals);
   const [errorMessage, setErrorMessage] = useState('');
   const [sakhiChatOpen, setSakhiChatOpen] = useState(false);
 
+  const lastProfileRawRef = useRef(profileRaw);
+  const hasInteractedRef = useRef(false);
+
   useEffect(() => {
-    if (savedGoal.goal && !initialCompatibleGoal) {
+    if (initialShouldClearStorage) {
       sessionStorage.removeItem('sanchay_goal');
     }
-  }, [savedGoal.goal, initialCompatibleGoal]);
+  }, [initialShouldClearStorage]);
 
-  // Read separate goal simulation plan if previously stored and still compatible
-  const savedGoalPlan = safeParseJson(sessionStorage.getItem('sanchay_goal_plan'), null);
-  const [activeGoalPlan, setActiveGoalPlan] = useState(() =>
-    savedGoalPlan && (!savedGoalPlan.goalCategory || savedGoalPlan.goalCategory === initialCompatibleGoal)
-      ? savedGoalPlan
-      : null
-  );
-  const [showSimulator, setShowSimulator] = useState(() =>
-    Boolean(savedGoalPlan && (!savedGoalPlan.goalCategory || savedGoalPlan.goalCategory === initialCompatibleGoal))
-  );
+  // Reconcile selections only when the saved profile actually changes while mounted
+  useEffect(() => {
+    if (lastProfileRawRef.current === profileRaw) return;
+    lastProfileRawRef.current = profileRaw;
+    setGoalSelection((prev) => {
+      const reconciled = reconcileGoalsForProfile(prev, currentProfile);
+      return {
+        primaryGoal: reconciled.primaryGoal,
+        otherGoals: reconciled.otherGoals,
+      };
+    });
+  }, [profileRaw, currentProfile]);
+
+  // Persist user-driven goal selections so Back navigation & page refresh preserve choices
+  useEffect(() => {
+    if (!hasInteractedRef.current) return;
+    const payload = buildGoalStoragePayload(goalSelection, currentProfile);
+    if (payload.goal || payload.other_goals.length > 0) {
+      sessionStorage.setItem('sanchay_goal', JSON.stringify(payload));
+    } else {
+      sessionStorage.removeItem('sanchay_goal');
+    }
+    sessionStorage.removeItem('sanchay_recommendation_result');
+  }, [goalSelection, currentProfile]);
+
+  const [activeGoalPlan, setActiveGoalPlan] = useState(initialGoalPlan);
+  const [showSimulator, setShowSimulator] = useState(() => Boolean(initialGoalPlan));
 
   const baseGoals = useMemo(() => [
     { id: 'education', name: t('goals.education', 'Child Education'), desc: t('goals.educationDesc', 'Higher education & college tuition fund'), icon: GraduationCap },
+    { id: 'employment', name: t('goals.employment', 'Skill & Career Development'), desc: t('goals.employmentDesc', 'Government skill training, apprenticeships & employment support'), icon: Briefcase },
     { id: 'retirement', name: t('goals.retirement', 'Retirement & Pension'), desc: t('goals.retirementDesc', 'Guaranteed monthly income post age 60'), icon: Landmark },
     { id: 'emergency', name: t('goals.emergency', 'Emergency Fund'), desc: t('goals.emergencyDesc', 'High liquidity safety buffer for unexpected needs'), icon: PiggyBank },
     { id: 'tax', name: t('goals.tax', 'Tax Saving (80C / 80CCD)'), desc: t('goals.taxDesc', 'Reduce annual tax liability legally under IT Act'), icon: ShieldCheck },
-    { id: 'marriage', name: t('goals.marriage', 'Child Marriage'), desc: t('goals.marriageDesc', 'Long-term corpus for daughter/son wedding'), icon: Heart },
+    { id: 'marriage', name: t('goals.marriage', 'Future Financial Security'), desc: t('goals.marriageDesc', 'Lawful long-term corpus matured after legal adulthood'), icon: Heart },
     { id: 'wealth', name: t('goals.wealth', 'Long-term Wealth Creation'), desc: t('goals.wealthDesc', 'Disciplined sovereign compound growth'), icon: TrendingUp },
     { id: 'farming', name: t('goals.farming', 'Farming & Agriculture'), desc: t('goals.farmingDesc', 'Crop security, Kisan credit & farm inputs'), icon: Sprout },
     { id: 'health', name: t('goals.health', 'Healthcare Assurance'), desc: t('goals.healthDesc', 'Sovereign protection against medical expenses'), icon: Activity },
@@ -110,11 +168,29 @@ export const GoalPage = () => {
     () => filterCompatibleGoals(baseGoals, currentProfile),
     [baseGoals, currentProfile]
   );
+  const availableOtherGoals = useMemo(
+    () => filterCompatibleOtherGoals(baseGoals, selectedGoal, currentProfile),
+    [baseGoals, selectedGoal, currentProfile]
+  );
+
+  const handleSelectPrimaryGoal = (goalId) => {
+    hasInteractedRef.current = true;
+    setErrorMessage('');
+    setGoalSelection((prev) => selectPrimaryGoalState(prev, goalId, currentProfile));
+    setActiveGoalPlan((prevPlan) =>
+      prevPlan && (!prevPlan.goalCategory || prevPlan.goalCategory === goalId) ? prevPlan : null
+    );
+  };
+
+  const handleToggleOtherGoal = (goalId) => {
+    hasInteractedRef.current = true;
+    setGoalSelection((prev) => toggleOtherGoalState(prev, goalId, currentProfile));
+  };
 
   const selectedGoalObj = goals.find(g => g.id === selectedGoal);
   const profileSavingFor = getSavingFor(currentProfile);
   const profilePersonaId = getPersona(currentProfile);
-  const profilePersonaTitle = LIFE_STAGE_PERSONAS.find(p => p.id === profilePersonaId)?.title || '';
+  const profilePersonaTitle = getLifeStageOption(profilePersonaId, profileSavingFor)?.title || '';
 
   // Safely assemble goal context for Sakhi only when available and valid
   const goalPlanContext = useMemo(() => {
@@ -142,8 +218,17 @@ export const GoalPage = () => {
       setErrorMessage(t('goals.errorSelection', 'Please select a primary financial goal to continue.'));
       return;
     }
+    const cleanOtherGoals = otherGoals.filter(
+      (id) => id !== selectedGoal && availableOtherGoals.some((g) => g.id === id)
+    );
     setErrorMessage('');
-    sessionStorage.setItem('sanchay_goal', JSON.stringify({ goal: selectedGoal }));
+    sessionStorage.setItem(
+      'sanchay_goal',
+      JSON.stringify({
+        goal: selectedGoal,
+        other_goals: cleanOtherGoals,
+      })
+    );
     sessionStorage.removeItem('sanchay_recommendation_result');
     
     const searchParams = new URLSearchParams(window.location.search);
@@ -190,45 +275,101 @@ export const GoalPage = () => {
                   {profilePersonaTitle && <span>• {profilePersonaTitle}</span>}
                 </div>
               )}
+              {removedGoalsNotice.length > 0 && (
+                <div className="mt-3 p-3 rounded-xl bg-amber-950/50 border border-amber-500/30 text-xs text-amber-200">
+                  Updated goals for your current Beneficiary & Life Stage selection. Incompatible prior selection(s) ({removedGoalsNotice.join(', ')}) were removed.
+                </div>
+              )}
             </div>
 
-            {/* Goals Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-              {goals.map((g) => {
-                const Icon = g.icon;
-                const isSelected = selectedGoal === g.id;
+            {/* Primary Goals Grid */}
+            <div>
+              <p className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-400 mb-3">
+                Primary Goal (Most Important Objective)
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                {goals.map((g) => {
+                  const Icon = g.icon;
+                  const isSelected = selectedGoal === g.id;
 
-                return (
-                  <button
-                    key={g.id}
-                    onClick={() => setSelectedGoal(g.id)}
-                    className={`p-5 rounded-2xl text-left border transition-all duration-200 flex flex-col justify-between cursor-pointer ${
-                      isSelected
-                        ? 'border-emerald-500 bg-emerald-950/60 shadow-xs ring-2 ring-emerald-500/20'
-                        : 'border-emerald-500/20 bg-[#08120d] hover:border-emerald-400/50 hover:bg-[#101e17]'
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between mb-3">
-                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                          isSelected ? 'bg-emerald-600 text-white' : 'bg-[#060b08] text-emerald-400 border border-emerald-500/25'
-                        }`}>
-                          <Icon className="w-5 h-5" />
+                  return (
+                    <button
+                      type="button"
+                      key={g.id}
+                      data-goal-id={g.id}
+                      aria-pressed={isSelected}
+                      onClick={() => handleSelectPrimaryGoal(g.id)}
+                      className={`p-5 rounded-2xl text-left border transition-all duration-200 flex flex-col justify-between cursor-pointer ${
+                        isSelected
+                          ? 'border-emerald-500 bg-emerald-950/60 shadow-xs ring-2 ring-emerald-500/20'
+                          : 'border-emerald-500/20 bg-[#08120d] hover:border-emerald-400/50 hover:bg-[#101e17]'
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between mb-3">
+                          <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                            isSelected ? 'bg-emerald-600 text-white' : 'bg-[#060b08] text-emerald-400 border border-emerald-500/25'
+                          }`}>
+                            <Icon className="w-5 h-5" />
+                          </div>
+                          {isSelected && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
                         </div>
-                        {isSelected && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
-                      </div>
 
-                      <h3 className="font-serif font-bold text-base text-white mb-1">
-                        {g.name}
-                      </h3>
-                      <p className="text-[11px] text-slate-400 leading-snug">
-                        {g.desc}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
+                        <h3 className="font-serif font-bold text-base text-white mb-1">
+                          {g.name}
+                        </h3>
+                        <p className="text-[11px] text-slate-400 leading-snug">
+                          {g.desc}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
+
+            {/* Other Goals (Optional Secondary Objectives) */}
+            {availableOtherGoals.length > 0 && (
+              <div className="pt-4 border-t border-emerald-500/15">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div>
+                    <p className="text-xs font-mono font-bold uppercase tracking-wider text-slate-300">
+                      Other Goals (Optional Secondary Objectives)
+                    </p>
+                    <p className="text-[11px] text-slate-400">
+                      Additional goals compatible with {profileSavingFor === 'minor' ? 'Child / Minor' : (profilePersonaTitle || 'your profile')}. Recommendations prioritize your Primary Goal while factoring these in.
+                    </p>
+                  </div>
+                  {otherGoals.length > 0 && (
+                    <span className="text-[11px] font-mono font-bold text-emerald-400">
+                      {otherGoals.length} secondary selected
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2.5">
+                  {availableOtherGoals.map((g) => {
+                    const isChecked = otherGoals.includes(g.id);
+                    return (
+                      <button
+                        type="button"
+                        key={g.id}
+                        data-goal-id={g.id}
+                        aria-pressed={isChecked}
+                        onClick={() => handleToggleOtherGoal(g.id)}
+                        className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                          isChecked
+                            ? 'bg-emerald-950/80 border-emerald-500 text-emerald-200 ring-1 ring-emerald-500/30'
+                            : 'bg-[#08120d] border-emerald-500/20 text-slate-300 hover:border-emerald-400/50 hover:text-white'
+                        }`}
+                      >
+                        {isChecked && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
+                        <span>{g.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Optional Progressive Step: Goal Feasibility Simulator */}
             {selectedGoal && (
@@ -261,6 +402,7 @@ export const GoalPage = () => {
                 {showSimulator && (
                   <div className="pt-2 animate-in fade-in duration-300">
                     <GoalFeasibilitySimulator
+                      key={selectedGoal}
                       goalName={goals.find(g => g.id === selectedGoal)?.name || 'Financial Milestone'}
                       goalCategory={selectedGoal}
                       initialTarget={(GOAL_CATEGORY_DEFAULTS[selectedGoal] || { target: 1000000 }).target}
@@ -291,6 +433,7 @@ export const GoalPage = () => {
               </Link>
 
               <button
+                type="button"
                 onClick={handleNext}
                 className="inline-flex items-center gap-2 px-8 py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-emerald-950/50 hover:-translate-y-0.5 transition-all cursor-pointer"
               >
@@ -311,18 +454,21 @@ export const GoalPage = () => {
         onClick={() => setSakhiChatOpen(!sakhiChatOpen)}
       />
 
-      <SakhiChatPanel
-        isOpen={sakhiChatOpen}
-        onClose={() => setSakhiChatOpen(false)}
-        context={{
-          page: 'Goal',
-          goal: selectedGoal || undefined,
-          goal_name: selectedGoalObj?.name || undefined,
-          monthly_budget: goalPlanContext?.proposed_monthly_contribution || undefined,
-          horizon_years: goalPlanContext?.horizon_years || (GOAL_CATEGORY_DEFAULTS[selectedGoal]?.years) || undefined,
-          goal_plan: goalPlanContext
-        }}
-      />
+      {sakhiChatOpen && (
+        <SakhiChatPanel
+          isOpen={sakhiChatOpen}
+          onClose={() => setSakhiChatOpen(false)}
+          context={{
+            page: 'Goal',
+            goal: selectedGoal || undefined,
+            other_goals: otherGoals.length > 0 ? otherGoals : undefined,
+            goal_name: selectedGoalObj?.name || undefined,
+            monthly_budget: goalPlanContext?.proposed_monthly_contribution || undefined,
+            horizon_years: goalPlanContext?.horizon_years || (GOAL_CATEGORY_DEFAULTS[selectedGoal]?.years) || undefined,
+            goal_plan: goalPlanContext
+          }}
+        />
+      )}
 
     </div>
   );

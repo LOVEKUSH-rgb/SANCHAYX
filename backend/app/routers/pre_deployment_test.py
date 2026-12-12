@@ -5,7 +5,9 @@ import time
 import traceback
 from pathlib import Path
 from typing import Dict, Any, List
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+
+from app.services.admin_auth import verify_admin_key
 
 from app.database import (
     get_schemes_collection,
@@ -22,7 +24,11 @@ from app.lic_engine import evaluate_lic_plan_eligibility, LICUserProfile
 from app.free_benefits_engine import evaluate_single_free_benefit, FreeBenefitUserProfile
 from app.schemas import UserProfile, UserGoal, UserPreferences
 
-router = APIRouter(prefix="/pre_deployment_audit", tags=["Pre-Deployment Audit & Testing"])
+router = APIRouter(
+    prefix="/pre_deployment_audit",
+    tags=["Pre-Deployment Audit & Testing"],
+    dependencies=[Depends(verify_admin_key)],
+)
 
 
 @router.get("/run_full_audit")

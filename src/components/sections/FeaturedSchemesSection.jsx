@@ -2,7 +2,6 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowRight, Check, ShieldCheck, ExternalLink, Search, X, RefreshCw, ChevronDown, ChevronUp, Bookmark, AlertTriangle, MapPin, Loader2 } from 'lucide-react';
 import { getSchemeImage } from '../../data/schemeImages';
-import schemeImages from '../../scheme_images.inline.json';
 import { INDIAN_STATES, INDIAN_UNION_TERRITORIES } from '../../data/indiaJurisdictions';
 import {
   getJurisdictionDisplay,
@@ -692,6 +691,8 @@ export const FeaturedSchemesSection = ({
                         <img
                           src={imgSrc}
                           alt={schemeName}
+                          loading="lazy"
+                          decoding="async"
                           onError={(e) => {
                             e.target.onerror = null;
                             e.target.src = '/schemes/_fallback.svg';

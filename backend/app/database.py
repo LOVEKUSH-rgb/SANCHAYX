@@ -131,11 +131,15 @@ class InMemoryMongoCollection:
         enforce_unique_key: bool = False,
         unique_compound_indexes: Optional[List[Tuple[str, ...]]] = None,
         partial_unique_indexes: Optional[List[Tuple[Tuple[str, ...], Dict[str, Any]]]] = None,
+        max_docs: Optional[int] = None,
+        compact_json: bool = False,
     ):
         self.filename = filename
         self.default_master = default_master
         self.primary_key = primary_key
         self.enforce_unique_key = enforce_unique_key
+        self.max_docs = max_docs
+        self.compact_json = compact_json
         self.unique_compound_indexes: List[Tuple[str, ...]] = [
             tuple(fields) for fields in (unique_compound_indexes or []) if fields
         ]
@@ -213,6 +217,22 @@ class InMemoryMongoCollection:
                 print(f"Notice: Failed loading master dataset {self.default_master}: {e}")
 
         if isinstance(docs, list):
+            if self.max_docs and len(docs) > self.max_docs:
+                docs = docs[-self.max_docs:]
+            if self.compact_json:
+                for doc in docs:
+                    if isinstance(doc, dict):
+                        for bucket_key in ("exact_matches", "closest_matches"):
+                            if isinstance(doc.get(bucket_key), list):
+                                for m in doc[bucket_key]:
+                                    if isinstance(m, dict) and "scheme" in m:
+                                        m.pop("scheme", None)
+                        if isinstance(doc.get("rejected_schemes"), list):
+                            doc.setdefault("rejected_count", len(doc["rejected_schemes"]))
+                            doc.pop("rejected_schemes", None)
+                        if isinstance(doc.get("review_required"), list):
+                            doc.setdefault("review_required_count", len(doc["review_required"]))
+                            doc.pop("review_required", None)
             self._data = {self._extract_doc_key(doc, idx): doc for idx, doc in enumerate(docs) if isinstance(doc, dict)}
         elif isinstance(docs, dict):
             self._data = docs
@@ -225,7 +245,10 @@ class InMemoryMongoCollection:
             self.filename.parent.mkdir(parents=True, exist_ok=True)
             tmp_path = self.filename.parent / f".{self.filename.name}.{uuid.uuid4().hex}.tmp"
             with open(tmp_path, "w", encoding="utf-8") as f:
-                json.dump(list(self._data.values()), f, indent=2, ensure_ascii=False)
+                if self.compact_json:
+                    json.dump(list(self._data.values()), f, separators=(",", ":"), ensure_ascii=False)
+                else:
+                    json.dump(list(self._data.values()), f, indent=2, ensure_ascii=False)
             os.replace(tmp_path, self.filename)
             tmp_path = None
         except Exception as e:
@@ -418,6 +441,13 @@ class InMemoryMongoCollection:
                 raise DuplicateKeyError(f"Duplicate key '{key}' in collection '{self.filename.name}'.")
             self._check_compound_uniques(doc_copy)
             self._data[key] = doc_copy
+            if self.max_docs and len(self._data) > self.max_docs:
+                excess = len(self._data) - self.max_docs
+                for _ in range(excess):
+                    oldest_key = next(iter(self._data), None)
+                    if oldest_key is None:
+                        break
+                    self._data.pop(oldest_key, None)
             self._save()
             class Result:
                 inserted_id = key
@@ -435,6 +465,13 @@ class InMemoryMongoCollection:
                 staged.append((key, doc_copy))
             for key, doc_copy in staged:
                 self._data[key] = doc_copy
+            if self.max_docs and len(self._data) > self.max_docs:
+                excess = len(self._data) - self.max_docs
+                for _ in range(excess):
+                    oldest_key = next(iter(self._data), None)
+                    if oldest_key is None:
+                        break
+                    self._data.pop(oldest_key, None)
             self._save()
             class Result:
                 inserted_ids = [key for key, _ in staged]
@@ -597,7 +634,7 @@ class MongoDatabaseWrapper:
     def __init__(self, real_db=None):
         self.real_db = real_db
         self._fallback_schemes = InMemoryMongoCollection(FALLBACK_SCHEMES_FILE, default_master=DATA_DIR / "master_schemes.json", primary_key="scheme_id")
-        self._fallback_logs = InMemoryMongoCollection(FALLBACK_LOGS_FILE)
+        self._fallback_logs = InMemoryMongoCollection(FALLBACK_LOGS_FILE, max_docs=200, compact_json=True)
         self._fallback_users = InMemoryMongoCollection(FALLBACK_USERS_FILE, primary_key="user_id")
         self._fallback_lic_plans = InMemoryMongoCollection(FALLBACK_LIC_PLANS_FILE, default_master=DATA_DIR / "lic_master_plans.json", primary_key="plan_id")
         self._fallback_lic_info = InMemoryMongoCollection(FALLBACK_LIC_INFO_FILE, default_master=DATA_DIR / "lic_information.json")

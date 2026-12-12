@@ -190,11 +190,12 @@ export const LandingPage = () => {
         </section>
       </main>
 
-      {/* Modal Dialog for Scheme Details */}
-      <ProductDetailsModal
-        item={selectedItem}
-        onClose={() => setSelectedItem(null)}
-      />
+      {selectedItem && (
+        <ProductDetailsModal
+          item={selectedItem}
+          onClose={() => setSelectedItem(null)}
+        />
+      )}
 
       {/* Footer */}
       <Footer />
@@ -205,10 +206,12 @@ export const LandingPage = () => {
         onClick={() => setSakhiChatOpen(!sakhiChatOpen)}
       />
 
-      <SakhiChatPanel
-        isOpen={sakhiChatOpen}
-        onClose={() => setSakhiChatOpen(false)}
-      />
+      {sakhiChatOpen && (
+        <SakhiChatPanel
+          isOpen={sakhiChatOpen}
+          onClose={() => setSakhiChatOpen(false)}
+        />
+      )}
     </div>
   );
 };

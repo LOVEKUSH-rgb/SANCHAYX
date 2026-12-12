@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { postRecommendation } from './api.js';
+import { postRecommendation, fetchSchemes } from './api.js';
 
 const sampleProfile = { age: 28, gender: 'female', residency_status: 'resident', occupation: 'salaried' };
 const sampleGoal = { goal: 'wealth' };
@@ -115,6 +115,97 @@ test('postRecommendation rejects external abort signal cleanly on user cancel', 
       }),
       (err) => err.name === 'AbortError' && err.code !== 'TIMEOUT'
     );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('postRecommendation forwards complete Beneficiary, Life Stage, Primary Goal, Other Goals, and goal_details context', async () => {
+  const originalFetch = globalThis.fetch;
+  let capturedBody = null;
+  globalThis.fetch = async (_url, init) => {
+    capturedBody = JSON.parse(init.body);
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: () => 'application/json' },
+      json: async () => ({
+        recommendation_id: 'rec_ctx_1',
+        recommendation_type: 'exact_match',
+        recommendations: [{ scheme_id: 'ssy_001', name: 'Sukanya Samriddhi Yojana', fit_score: 96 }],
+      }),
+    };
+  };
+
+  try {
+    await postRecommendation(
+      {
+        saving_for: 'minor',
+        persona: 'school_child',
+        life_stage: 'school_child',
+        age: 34,
+        child_age: 6,
+        gender: 'female',
+        has_guardian: true,
+        state: 'Rajasthan',
+        residency_status: 'resident',
+      },
+      { goal: 'education', other_goals: ['health', 'wealth'] },
+      {
+        monthlyBudget: 2500,
+        horizonYears: 15,
+        liquidityNeed: 'low',
+        taxPriority: false,
+        goalDetails: { educationStage: 'primary_middle', scholarshipFocus: 'both', existingHealthCover: 'none' },
+      }
+    );
+
+    assert.equal(capturedBody.profile.saving_for, 'minor');
+    assert.equal(capturedBody.profile.persona, 'school_child');
+    assert.equal(capturedBody.profile.child_age, 6);
+    assert.equal(capturedBody.profile.child_gender, 'female');
+    assert.equal(capturedBody.profile.has_guardian, true);
+    assert.equal(capturedBody.profile.state, 'Rajasthan');
+    assert.equal(capturedBody.goal.goal, 'education');
+    assert.deepEqual(capturedBody.goal.other_goals, ['health', 'wealth']);
+    assert.equal(capturedBody.preferences.monthly_budget, 2500);
+    assert.equal(capturedBody.preferences.goal_details.scholarshipFocus, 'both');
+
+    await postRecommendation(
+      { saving_for: 'self', persona: 'students', age: 19, occupation: 'student', residency_status: 'resident' },
+      { goal: 'education', other_goals: [] },
+      { monthlyBudget: 0, horizonYears: 4, liquidityNeed: 'high', taxPriority: false, goalDetails: {} }
+    );
+    assert.equal(capturedBody.preferences.monthly_budget, 0);
+    assert.equal(capturedBody.preferences.horizon_years, 4);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('fetchSchemes deduplicates concurrent identical requests and uses compact list mode by default', async () => {
+  const originalFetch = globalThis.fetch;
+  let fetchCount = 0;
+  let capturedUrl = '';
+  globalThis.fetch = async (url) => {
+    fetchCount += 1;
+    capturedUrl = String(url);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ([{ scheme_id: 'ppf_001', name: 'PPF' }]),
+    };
+  };
+
+  try {
+    const [r1, r2] = await Promise.all([
+      fetchSchemes({ limit: 150, search: 'perf_dedup_check' }, { noCache: true }),
+      fetchSchemes({ limit: 150, search: 'perf_dedup_check' }, { noCache: true }),
+    ]);
+    assert.equal(fetchCount, 1);
+    assert.match(capturedUrl, /compact=true/);
+    assert.equal(r1.length, 1);
+    assert.equal(r2.length, 1);
   } finally {
     globalThis.fetch = originalFetch;
   }
