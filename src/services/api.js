@@ -322,6 +322,17 @@ export async function postRecommendation(
       'son'
     ].includes(String(normalizedSavingFor).toLowerCase());
 
+    // Preserve the APY taxpayer declaration through the API payload.
+    // Accept both the canonical snake_case key and the legacy camelCase key.
+    const rawIncomeTaxPayerStatus =
+      safeProfile.is_income_tax_payer ?? safeProfile.isIncomeTaxPayer;
+    const normalizedIncomeTaxPayerStatus =
+      rawIncomeTaxPayerStatus === true || rawIncomeTaxPayerStatus === 'true'
+        ? true
+        : rawIncomeTaxPayerStatus === false || rawIncomeTaxPayerStatus === 'false'
+          ? false
+          : null;
+
     // Keep the child's gender separate from the applicant's gender.
     // Legacy fallback is used only for older minor profiles.
     const normalizedChildGender =
@@ -369,6 +380,9 @@ export async function postRecommendation(
             safeProfile.income !== undefined
               ? Number(safeProfile.income)
               : null,
+
+          // Do not infer taxpayer status from salary or annual income.
+          is_income_tax_payer: normalizedIncomeTaxPayerStatus,
 
           has_guardian:
             safeProfile.has_guardian !== undefined
