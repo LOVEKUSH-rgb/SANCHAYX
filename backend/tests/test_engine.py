@@ -219,3 +219,81 @@ def test_budget_match_respects_contribution_frequency_units():
         {"minimum_contribution": 42, "contribution_frequency": "monthly/quarterly/half-yearly"},
         3000.0,
     ) == (70.0, "unknown")
+
+
+@pytest.mark.parametrize(
+    ("frequency", "monthly_budget", "minimum", "expected_period"),
+    [
+        ("monthly", 500.0, 500, "monthly"),
+        ("monthly (multiples of Rs 10)", 500.0, 500, "monthly"),
+        ("quarterly", 500.0, 1500, "quarterly"),
+        ("half-yearly", 500.0, 3000, "half_yearly"),
+        ("annual", 500.0, 6000, "annual"),
+        ("annual (min once/year)", 500.0, 6000, "annual"),
+        ("yearly", 500.0, 6000, "annual"),
+    ],
+)
+def test_budget_match_supports_each_unambiguous_recurring_period(
+    frequency, monthly_budget, minimum, expected_period
+):
+    score, period = _calculate_budget_match(
+        {
+            "minimum_contribution": minimum,
+            "maximum_contribution": None,
+            "contribution_frequency": frequency,
+        },
+        monthly_budget,
+    )
+
+    assert period == expected_period
+    assert score == 100.0
+
+
+@pytest.mark.parametrize(
+    "frequency",
+    [
+        "one-time",
+        "one-time (multiples of Rs 100)",
+        "one-time (Rs 1,500,000 for joint account)",
+        "anytime",
+        "periodic tranches",
+        "monthly/quarterly/half-yearly",
+        "",
+        "unknown",
+    ],
+)
+def test_budget_match_keeps_one_time_and_ambiguous_periods_neutral(frequency):
+    score, period = _calculate_budget_match(
+        {"minimum_contribution": 1000, "contribution_frequency": frequency},
+        3000.0,
+    )
+
+    if "one-time" in frequency:
+        assert (score, period) == (70.0, "one_time")
+    else:
+        assert (score, period) == (70.0, "unknown")
+
+
+def test_budget_match_preserves_zero_monthly_budget_and_shortfall():
+    score, period = _calculate_budget_match(
+        {"minimum_contribution": 500, "contribution_frequency": "monthly"},
+        0.0,
+    )
+
+    assert period == "monthly"
+    assert score == 50.0
+
+
+def test_budget_match_preserves_maximum_contribution_guard():
+    score, period = _calculate_budget_match(
+        {
+            "minimum_contribution": 500,
+            "maximum_contribution": 1000,
+            "contribution_frequency": "monthly",
+        },
+        2000.0,
+    )
+
+    assert period == "monthly"
+    assert score == 85.0
+
