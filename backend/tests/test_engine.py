@@ -1,7 +1,7 @@
 import json
 import os
 import pytest
-from app.engine import evaluate_eligibility, evaluate_scheme_fit
+from app.engine import evaluate_eligibility, evaluate_scheme_fit, _calculate_budget_match
 from app.schemas import UserProfile, UserGoal, UserPreferences
 from app.services.scheme_search import search_schemes
 from app.services.gemini_adapter import GeminiSakhiAdapter
@@ -189,3 +189,33 @@ def test_sakhi_guardrail_and_grounded_explanation(monkeypatch):
     rec_resp = sakhi.generate_grounded_response("Why did you recommend this scheme to me?", context=context)
     assert rec_resp.intent == "RECOMMENDATION_EXPLANATION"
     assert "Fit Score" in rec_resp.answer or "Public Provident Fund" in rec_resp.answer
+
+
+# =========================================================================
+# Budget contribution-frequency regression tests
+# =========================================================================
+def test_budget_match_respects_contribution_frequency_units():
+    # Annual contribution: compare against 12 months of saving capacity.
+    assert _calculate_budget_match(
+        {"minimum_contribution": 500, "maximum_contribution": 150000, "contribution_frequency": "annual"},
+        100.0,
+    ) == (100.0, "annual")
+
+    # Monthly contribution: compare against one month's capacity, not a year.
+    assert _calculate_budget_match(
+        {"minimum_contribution": 100, "contribution_frequency": "monthly (multiples of Rs 10)"},
+        50.0,
+    ) == (75.0, "monthly")
+
+    # One-time investments must not be called affordable from monthly capacity.
+    assert _calculate_budget_match(
+        {"minimum_contribution": 1000, "contribution_frequency": "one-time"},
+        3000.0,
+    ) == (70.0, "one_time")
+
+    # Missing or ambiguous frequency is neutral, not an assumed monthly/annual fit.
+    assert _calculate_budget_match({"minimum_contribution": 1000}, 3000.0) == (70.0, "unknown")
+    assert _calculate_budget_match(
+        {"minimum_contribution": 42, "contribution_frequency": "monthly/quarterly/half-yearly"},
+        3000.0,
+    ) == (70.0, "unknown")
