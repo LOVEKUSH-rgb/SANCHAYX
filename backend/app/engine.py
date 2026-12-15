@@ -76,7 +76,9 @@ _GOAL_EQUIVALENTS = {
     "education": {"education", "child_education", "skill_development", "higher_education"},
     "child_education": {"child_education", "education", "skill_development"},
     "retirement": {"retirement", "pension", "old_age_support", "monthly_income"},
-    "wealth": {"wealth", "long_term_savings", "short_term_savings", "monthly_income", "financial_inclusion"},
+    # Wealth means accumulating savings/investments, not merely accessing
+    # banking services or receiving monthly income.
+    "wealth": {"wealth", "long_term_savings"},
     "health": {"health", "healthcare", "medical_cover"},
     "housing": {"housing", "home_purchase", "home_construction"},
     "business": {"business", "self_employment", "entrepreneurship", "credit", "livelihood_support"},
@@ -1175,14 +1177,37 @@ def score_scheme_relevance(
     elif target_goal == "farming" and cat_lower == "agriculture":
         goal_match = 96.0
     elif target_goal == "wealth":
-        if cat_lower in ["savings", "financial_inclusion"]:
-            goal_match = 95.0
-        elif is_woman_user and (cat_lower == "women" or "women_empowerment" in all_scheme_goals):
-            goal_match = 92.0
-        elif "long_term_savings" in all_scheme_goals or "monthly_income" in all_scheme_goals:
-            goal_match = 90.0
+        # Long-term savings/investment products receive strong relevance
+        # through _GOAL_EQUIVALENTS above.
+        # Short-term savings are useful alternatives, but are not equivalent
+        # to a long-term wealth-building product.
+        if "short_term_savings" in all_scheme_goals and cat_lower == "savings":
+            goal_match = 72.0
+        elif "monthly_income" in all_scheme_goals and cat_lower == "savings":
+            # Income-generating products are supplementary to wealth accumulation.
+            goal_match = 58.0
+        elif cat_lower == "savings" and scheme_type == "savings":
+            # Savings products without a declared long-term purpose remain
+            # relevant alternatives, not automatic strong wealth matches.
+            goal_match = 68.0
+        elif (
+            is_woman_user
+            and not is_minor
+            and cat_lower == "women"
+            and "pregnant_women" in tg_set
+            and "lactating_mothers" in tg_set
+        ):
+            # Maternity benefits are conditional support, not wealth products.
+            # Keep them eligible for potential review, never a strong wealth match.
+            goal_match = 60.0
+        elif is_woman_user and cat_lower == "women" and (
+            "business" in all_scheme_goals or "livelihood_support" in all_scheme_goals
+        ):
+            # Women's livelihood programs may support earning capacity,
+            # but are not automatically wealth accumulation products.
+            goal_match = 55.0
         elif user_occ in ["business", "self"] and cat_lower == "business":
-            goal_match = 80.0
+            goal_match = 65.0
     elif target_goal == "retirement" and cat_lower in ["pension", "senior_citizen"]:
         goal_match = 95.0
     elif target_goal == "health" and cat_lower == "health":
@@ -1304,7 +1329,15 @@ def score_scheme_relevance(
             or bool(all_scheme_goals & sec_equiv)
             or (sec_g == "tax" and has_tax_benefit and any(k in tax_text for k in ["80c", "80ccd", "eee", "exempt", "deduction"]))
             or (sec_g == "health" and cat_lower == "health")
-            or (sec_g == "wealth" and cat_lower in ["savings", "financial_inclusion"])
+            or (
+                sec_g == "wealth"
+                and cat_lower == "savings"
+                and scheme_type == "savings"
+                and (
+                    "long_term_savings" in all_scheme_goals
+                    or "short_term_savings" in all_scheme_goals
+                )
+            )
             or (sec_g == "retirement" and cat_lower in ["pension", "senior_citizen"])
             or (sec_g == "employment" and cat_lower == "employment")
             or (sec_g == "business" and cat_lower == "business")
@@ -1382,6 +1415,10 @@ def score_scheme_relevance(
     if budget_match >= 90 and min_contrib is not None:
         if budget_frequency == "monthly":
             why_this_fits.append(f"Your monthly budget (₹{user_budget:,.0f}/mo) meets the stated monthly minimum contribution.")
+        elif budget_frequency == "quarterly":
+            why_this_fits.append(f"Your estimated quarterly saving capacity (Rs. {user_budget * 3:,.0f}/quarter) meets the stated quarterly minimum contribution.")
+        elif budget_frequency == "half_yearly":
+            why_this_fits.append(f"Your estimated half-yearly saving capacity (Rs. {user_budget * 6:,.0f}/half-year) meets the stated half-yearly minimum contribution.")
         elif budget_frequency == "annual":
             why_this_fits.append(f"Your estimated annual saving capacity (₹{user_budget * 12:,.0f}/year) meets the stated annual minimum contribution.")
     if has_tax_benefit and user_tax_pref:

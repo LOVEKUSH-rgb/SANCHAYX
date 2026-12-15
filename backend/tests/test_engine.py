@@ -21,7 +21,7 @@ def master_schemes():
 # =========================================================================
 def test_user_age_25_retirement_goal(master_schemes):
     apy = master_schemes["apy_001"]
-    profile = UserProfile(age=25, gender="all", residency="Resident Indian", residency_status="resident", saving_for="self", occupation="unorganised_worker")
+    profile = UserProfile(age=25, gender="all", residency="Resident Indian", residency_status="resident", saving_for="self", occupation="unorganised_worker", is_income_tax_payer=False)
     goal = UserGoal(goal="retirement")
     prefs = UserPreferences(monthly_budget=1000.0, horizon_years=25)
 

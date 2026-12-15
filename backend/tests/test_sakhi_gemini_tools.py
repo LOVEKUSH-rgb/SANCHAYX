@@ -53,13 +53,20 @@ class TestNaturalFinancialQueries:
     """Tests the required 7 natural personal finance questions."""
 
     def test_bike_goal_with_income(self):
-        # Query 1: I earn ₹30,000. Can I buy a bike next year?
-        res = sakhi_adapter.chat("I earn ₹30,000. Can I buy a bike next year?")
+        # Income and timeframe are supplied, but the bike price is missing.
+        # Sakhi must ask for the target budget instead of inventing one.
+        res = sakhi_adapter.chat("I earn ?30,000. Can I buy a bike next year?")
+
         assert res.intent == "FINANCIAL_COACH"
-        assert "bike" in res.answer.lower()
-        # Bike ₹70k in 1 yr requires ~₹5,649/mo
-        assert "5,649" in res.answer or "5,650" in res.answer or "5,833" in res.answer
-        assert "30,000" in res.answer or "30000" in res.answer
+        answer = res.answer.lower()
+
+        assert "bike" in answer
+        assert "1 year" in answer
+        assert any(word in answer for word in ("budget", "price", "target"))
+        assert "5,649" not in answer
+        assert "5,650" not in answer
+        assert "5,833" not in answer
+        assert "70,000" not in answer
         assert len(res.action_buttons) >= 1
 
     def test_sip_investing_five_years(self):
