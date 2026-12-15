@@ -87,6 +87,41 @@ _GOAL_EQUIVALENTS = {
 }
 
 
+def _calculate_budget_match(financial: Dict[str, Any], monthly_budget: float) -> Tuple[float, str]:
+    """
+    Compare monthly saving capacity only with contribution amounts expressed
+    on a compatible schedule. One-time and unknown schedules remain neutral:
+    monthly capacity does not establish that a lump sum is available.
+    """
+    minimum = financial.get("minimum_contribution")
+    maximum = financial.get("maximum_contribution")
+    if minimum is None:
+        return 90.0, "not_applicable"
+
+    frequency = str(financial.get("contribution_frequency") or "").lower().strip()
+    if "one-time" in frequency or "one time" in frequency:
+        return 70.0, "one_time"
+
+    if frequency.startswith("annual"):
+        available_budget = monthly_budget * 12.0
+        budget_period = "annual"
+    elif frequency.startswith("monthly") and not any(
+        period in frequency for period in ("/quarterly", "/half-yearly", "quarterly", "half-yearly")
+    ):
+        available_budget = monthly_budget
+        budget_period = "monthly"
+    else:
+        # Missing, mixed, tranche-based, or unclear frequency: do not infer affordability.
+        return 70.0, "unknown"
+
+    if minimum <= available_budget:
+        score = 100.0 if maximum is None or available_budget <= maximum else 85.0
+    else:
+        shortfall_ratio = (minimum - available_budget) / max(float(minimum), 1.0)
+        score = max(30.0, 100.0 - (shortfall_ratio * 50.0))
+    return score, budget_period
+
+
 def classify_operational_status(scheme: Dict[str, Any]) -> Dict[str, Any]:
     """
     Distinguish operational status, application-window status, and verification trust cleanly.
@@ -1196,17 +1231,10 @@ def score_scheme_relevance(
 
     eligibility_strength = min(100.0, eligibility_strength)
 
-    # Budget Fit (0 - 100) — preserve explicit 0.0 budget rather than defaulting 0 -> 2000
+    # Budget Fit (0 - 100): compare only compatible contribution periods.
+    # A monthly budget cannot prove that a one-time lump sum is available.
     user_budget = float(preferences.monthly_budget) if preferences.monthly_budget is not None else 2000.0
-    annual_budget = user_budget * 12.0
-    if min_contrib is not None:
-        if min_contrib <= annual_budget:
-            budget_match = 100.0 if (max_contrib is None or annual_budget <= max_contrib) else 85.0
-        else:
-            diff_pct = (min_contrib - annual_budget) / max(min_contrib, 1)
-            budget_match = max(30.0, 100.0 - (diff_pct * 50.0))
-    else:
-        budget_match = 90.0
+    budget_match, budget_frequency = _calculate_budget_match(fin, user_budget)
 
     # Time Horizon Match (0 - 100)
     user_horizon = int(preferences.horizon_years) if preferences.horizon_years is not None else 10
@@ -1334,7 +1362,10 @@ def score_scheme_relevance(
     if elig_reasons:
         why_this_fits.append(f"Profile criteria checked: {elig_reasons[0]}")
     if budget_match >= 90 and min_contrib is not None:
-        why_this_fits.append(f"Your monthly budget (₹{user_budget:,.0f}/mo) meets minimum contribution criteria.")
+        if budget_frequency == "monthly":
+            why_this_fits.append(f"Your monthly budget (₹{user_budget:,.0f}/mo) meets the stated monthly minimum contribution.")
+        elif budget_frequency == "annual":
+            why_this_fits.append(f"Your estimated annual saving capacity (₹{user_budget * 12:,.0f}/year) meets the stated annual minimum contribution.")
     if has_tax_benefit and user_tax_pref:
         why_this_fits.append(f"Tax provisions: {benefits.get('tax_benefit')}.")
     if ver.get("source_authority"):
