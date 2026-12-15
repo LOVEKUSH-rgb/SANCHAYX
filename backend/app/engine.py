@@ -1,3 +1,4 @@
+
 import re
 from typing import Dict, Any, List, Tuple, Optional
 from app.schemas import (
@@ -223,7 +224,7 @@ def evaluate_eligibility(
     # 1. Verification and Status Gate (Mandatory)
     ver = scheme.get("verification", {})
     status_obj = scheme.get("status", {})
-    
+
     ver_status = str(ver.get("status") or scheme.get("verification_status", "UNVERIFIED")).upper()
     is_active = status_obj.get("active", scheme.get("active", True))
     is_legacy = status_obj.get("legacy", False)
@@ -403,20 +404,49 @@ def evaluate_eligibility(
 
     # 5. Gender Specificity Check
     scheme_gender_val = elig.get("gender", "all")
+
     if isinstance(scheme_gender_val, list):
-        genders_lower = [str(g).lower() for g in scheme_gender_val]
-        is_all_gender = ("male" in genders_lower and "female" in genders_lower) or "all" in genders_lower or "any" in genders_lower or "other" in genders_lower
-        is_female_only = any("female" in g or "girl" in g or "women" in g for g in genders_lower) and not any(g == "male" for g in genders_lower)
-        is_male_only = any("male" in g or "men" in g for g in genders_lower) and not any(g == "female" for g in genders_lower)
+        genders_lower = [str(g).lower().strip() for g in scheme_gender_val]
+
+        is_all_gender = (
+            ("male" in genders_lower and "female" in genders_lower)
+            or "all" in genders_lower
+            or "any" in genders_lower
+            or "other" in genders_lower
+        )
+
+        is_female_only = (
+            any("female" in g or "girl" in g or "women" in g for g in genders_lower)
+            and not any(g == "male" for g in genders_lower)
+        )
+
+        is_male_only = (
+            any("male" in g or "men" in g for g in genders_lower)
+            and not any(g == "female" for g in genders_lower)
+        )
     else:
-        g_str = str(scheme_gender_val).lower()
+        g_str = str(scheme_gender_val).lower().strip()
+
         is_all_gender = g_str in ["all", "any", "male, female", "all genders"]
-        is_female_only = g_str in ["female", "women", "girl", "girl_child", "female only"]
-        is_male_only = g_str in ["male", "men", "male only"]
+        is_female_only = g_str in [
+            "female", "women", "woman", "girl", "girl_child", "female only"
+        ]
+        is_male_only = g_str in ["male", "men", "boy", "male only"]
+
+    # For minor profiles, use the beneficiary's gender rather than the
+    # applicant/parent's gender. Fall back to legacy gender only when
+    # child_gender is absent or empty.
+    #
+    # An explicit "all" value is not missing and must trigger review
+    # for gender-exclusive schemes rather than using the parent's gender.
+    effective_gender = (
+        child_gender
+        if is_saving_for_minor and child_gender
+        else user_gender
+    )
 
     if is_female_only:
-        effective_gender = child_gender if (is_saving_for_minor and child_gender) else user_gender
-        if effective_gender in ["male", "boy", "son"]:
+        if effective_gender in ["male", "boy", "son", "men"]:
             failed_criteria.append(
                 "Not eligible because this scheme is reserved exclusively for female beneficiaries / girl child (beneficiary is male)."
             )
@@ -431,20 +461,27 @@ def evaluate_eligibility(
             else:
                 review_required_fields.append("gender")
                 failed_criteria.append("Gender verification required for female/girl-child specific scheme.")
-        elif effective_gender not in ["female", "women", "girl"]:
-            failed_criteria.append("Not eligible because this scheme is reserved exclusively for female beneficiaries / girl child.")
+        elif effective_gender not in ["female", "women", "woman", "girl"]:
+            failed_criteria.append(
+                "Not eligible because this scheme is reserved exclusively for female beneficiaries / girl child."
+            )
         else:
             reasons.append("Female eligibility criterion satisfied.")
+
     elif is_male_only:
-        if user_gender in ["female", "girl", "women"]:
-            failed_criteria.append("Not eligible because this scheme is reserved exclusively for male beneficiaries.")
-        elif not user_gender or user_gender in ["all", "any"]:
+        if effective_gender in ["female", "girl", "women", "woman"]:
+            failed_criteria.append(
+                "Not eligible because this scheme is reserved exclusively for male beneficiaries (beneficiary is female)."
+            )
+        elif not effective_gender or effective_gender in ["all", "any"]:
             review_required_fields.append("gender")
             failed_criteria.append("Gender verification required for male-specific scheme.")
-        elif user_gender not in ["male", "men"]:
-            failed_criteria.append("Not eligible because this scheme is reserved exclusively for male beneficiaries.")
+        elif effective_gender not in ["male", "men", "boy", "son"]:
+            review_required_fields.append("gender")
+            failed_criteria.append("Beneficiary gender verification required for male-specific scheme.")
         else:
             reasons.append("Male eligibility criterion satisfied.")
+
     else:
         reasons.append("Gender eligibility criterion satisfied (Open to all genders).")
 
@@ -515,7 +552,7 @@ def evaluate_eligibility(
     required_occupations = elig.get("occupation", [])
     if isinstance(required_occupations, str):
         required_occupations = [required_occupations]
-    
+
     emp_statuses = elig.get("employment_status", [])
     if isinstance(emp_statuses, str):
         emp_statuses = [emp_statuses]
@@ -594,8 +631,32 @@ def evaluate_eligibility(
             )
         )
 
-        # Check explicit exclusions
-        if excl_clean and any(e in user_occ or user_occ in e for e in excl_clean):
+        # APY statutory eligibility is independent of occupation. From 1 Oct 2022,
+        # a person who is or has been an income-tax payer cannot join APY.
+        # Evaluate this BEFORE generic organised/unorganised target-group rules so
+        # neither salaried status nor an unorganised-worker label bypasses the rule.
+        is_apy_scheme = (scheme_id_str == "apy_001") or (short_name_str == "apy") or ("atal pension" in short_name_str)
+        if is_apy_scheme:
+            if is_saving_for_minor:
+                failed_criteria.append(
+                    "Not eligible for minor beneficiary: APY is an adult pension scheme with entry age 18–40 years."
+                )
+            elif profile.is_income_tax_payer is True:
+                failed_criteria.append(
+                    "Not eligible for APY: a person who is or has been an income-tax payer cannot join APY for a new account."
+                )
+            elif profile.is_income_tax_payer is False:
+                reasons.append(
+                    "APY income-tax-payer condition satisfied: applicant confirms they are not and have never been an income-tax payer."
+                )
+            else:
+                review_required_fields.append("is_income_tax_payer")
+                failed_criteria.append(
+                    "Confirm whether the applicant is or has ever been an income-tax payer; APY eligibility cannot be finalized without this information."
+                )
+
+        # Check explicit exclusions for non-APY schemes.
+        elif excl_clean and any(e in user_occ or user_occ in e for e in excl_clean):
             failed_criteria.append(
                 f"Not eligible based on occupational criteria: Scheme explicitly excludes '{user_occ}' applicants."
             )

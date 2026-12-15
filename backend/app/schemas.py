@@ -181,6 +181,8 @@ class UserProfile(BaseModel):
     state: Optional[str] = None
     income: Optional[float] = None
     annual_income: Optional[float] = None
+    # APY rule: True = is/has been an income-tax payer; False = confirmed not; None = unknown.
+    is_income_tax_payer: Optional[bool] = None
     occupation: Optional[str] = None
     residence_type: Optional[str] = None  # "rural", "urban", "any"
     social_category: Optional[str] = None  # "general", "sc", "st", "obc", "ews", "minority"

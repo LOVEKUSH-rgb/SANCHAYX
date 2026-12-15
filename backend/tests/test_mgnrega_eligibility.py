@@ -149,9 +149,32 @@ def test_case_e_unrelated_schemes_salaried_age_25(schemes):
     assert res_kvp.status == "ELIGIBLE", f"KVP expected ELIGIBLE, got {res_kvp.status}"
 
     apy = get_scheme(schemes, "apy_001")
+    # Unknown taxpayer status must be reviewed; salary alone is not proof of tax payment.
     res_apy = evaluate_eligibility(apy, profile)
-    assert res_apy.status == "INELIGIBLE", f"APY expected INELIGIBLE for salaried worker earning 7.5L, got {res_apy.status}"
-    assert any("unorganised" in fc.lower() or "salaried" in fc.lower() for fc in res_apy.failed_criteria)
+    assert res_apy.status == "REVIEW_REQUIRED", (
+        f"APY expected REVIEW_REQUIRED when taxpayer status is unknown, got {res_apy.status}"
+    )
+    assert "is_income_tax_payer" in res_apy.review_required_fields
+
+    confirmed_non_taxpayer = UserProfile(
+        age=25, gender="male", state="Karnataka",
+        residency_status="Resident Indian", occupation="salaried",
+        annual_income=750000.0, is_income_tax_payer=False
+    )
+    res_apy_non_taxpayer = evaluate_eligibility(apy, confirmed_non_taxpayer)
+    assert res_apy_non_taxpayer.status == "ELIGIBLE", (
+        f"APY expected ELIGIBLE for confirmed non-taxpayer, got {res_apy_non_taxpayer.status}: "
+        f"{res_apy_non_taxpayer.failed_criteria}"
+    )
+
+    confirmed_taxpayer = UserProfile(
+        age=25, gender="male", state="Karnataka",
+        residency_status="Resident Indian", occupation="salaried",
+        annual_income=750000.0, is_income_tax_payer=True
+    )
+    res_apy_taxpayer = evaluate_eligibility(apy, confirmed_taxpayer)
+    assert res_apy_taxpayer.status == "INELIGIBLE"
+    assert any("income-tax payer" in fc.lower() for fc in res_apy_taxpayer.failed_criteria)
 
     scss = get_scheme(schemes, "scss_001")
     res_scss = evaluate_eligibility(scss, profile)
@@ -205,3 +228,17 @@ if __name__ == "__main__":
     print("PASS: Test Case F (Ineligible Scheme Fit Score Isolated to 0.0)")
     
     print("\nALL 6 CRITICAL TEST CASES PASSED SUCCESSFULLY!")
+
+
+def test_apy_unorganised_worker_still_requires_taxpayer_status(schemes):
+    """APY taxpayer rule must run before the generic unorganised-worker audience gate."""
+    apy = get_scheme(schemes, "apy_001")
+    profile = UserProfile(
+        age=30, gender="female", state="Rajasthan",
+        residency_status="Resident Indian", occupation="unorganized",
+        is_income_tax_payer=None
+    )
+    result = evaluate_eligibility(apy, profile)
+    assert result.status == "REVIEW_REQUIRED"
+    assert "is_income_tax_payer" in result.review_required_fields
+
