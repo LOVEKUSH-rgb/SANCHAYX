@@ -89,9 +89,9 @@ _GOAL_EQUIVALENTS = {
 
 def _calculate_budget_match(financial: Dict[str, Any], monthly_budget: float) -> Tuple[float, str]:
     """
-    Compare monthly saving capacity only with contribution amounts expressed
-    on a compatible schedule. One-time and unknown schedules remain neutral:
-    monthly capacity does not establish that a lump sum is available.
+    Compare monthly saving capacity with contributions on a clearly identified
+    schedule. Ambiguous, mixed, and one-time schedules stay neutral because
+    monthly capacity alone cannot establish lump-sum affordability.
     """
     minimum = financial.get("minimum_contribution")
     maximum = financial.get("maximum_contribution")
@@ -99,26 +99,44 @@ def _calculate_budget_match(financial: Dict[str, Any], monthly_budget: float) ->
         return 90.0, "not_applicable"
 
     frequency = str(financial.get("contribution_frequency") or "").lower().strip()
-    if "one-time" in frequency or "one time" in frequency:
+    normalized_frequency = frequency.replace("_", "-").replace(" ", "-")
+
+    if "one-time" in normalized_frequency or "onetime" in normalized_frequency:
         return 70.0, "one_time"
 
-    if frequency.startswith("annual"):
-        available_budget = monthly_budget * 12.0
-        budget_period = "annual"
-    elif frequency.startswith("monthly") and not any(
-        period in frequency for period in ("/quarterly", "/half-yearly", "quarterly", "half-yearly")
+    # Identify exactly one recurring contribution period. Mixed schedules
+    # such as "monthly/quarterly/half-yearly" must remain neutral.
+    detected_periods = set()
+    if "monthly" in frequency:
+        detected_periods.add("monthly")
+    if "quarterly" in frequency:
+        detected_periods.add("quarterly")
+    if "half-yearly" in frequency or "half yearly" in frequency or "halfyearly" in frequency:
+        detected_periods.add("half_yearly")
+    if "annual" in frequency or (
+        "yearly" in frequency and "half-yearly" not in frequency and "half yearly" not in frequency
     ):
-        available_budget = monthly_budget
-        budget_period = "monthly"
-    else:
-        # Missing, mixed, tranche-based, or unclear frequency: do not infer affordability.
+        detected_periods.add("annual")
+
+    if len(detected_periods) != 1:
+        # Missing, mixed, tranche-based, anytime, or unclear frequency.
         return 70.0, "unknown"
+
+    budget_period = detected_periods.pop()
+    period_months = {
+        "monthly": 1.0,
+        "quarterly": 3.0,
+        "half_yearly": 6.0,
+        "annual": 12.0,
+    }
+    available_budget = monthly_budget * period_months[budget_period]
 
     if minimum <= available_budget:
         score = 100.0 if maximum is None or available_budget <= maximum else 85.0
     else:
         shortfall_ratio = (minimum - available_budget) / max(float(minimum), 1.0)
         score = max(30.0, 100.0 - (shortfall_ratio * 50.0))
+
     return score, budget_period
 
 
