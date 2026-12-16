@@ -3,7 +3,6 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { LanguageProvider } from './context/LanguageContext';
 import { AuthProvider } from './context/AuthContext';
 import { AuthModal } from './components/auth/AuthModal';
-import { CustomCursor } from './components/common/CustomCursor';
 import { ScrollToTop } from './components/common/ScrollToTop';
 import { LandingPage } from './pages/LandingPage';
 
@@ -41,7 +40,6 @@ export default function App() {
       <AuthProvider>
         <Router>
           <ScrollToTop />
-          <CustomCursor />
           <div className="min-h-screen bg-[#F8FAF8] text-[#202B26] font-sans overflow-x-hidden w-full relative">
             <Suspense fallback={<RouteLoadingFallback />}>
               <Routes>
