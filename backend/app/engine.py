@@ -1,3 +1,4 @@
+
 import re
 from typing import Dict, Any, List, Tuple, Optional
 from app.schemas import (
@@ -75,15 +76,70 @@ _GOAL_EQUIVALENTS = {
     "education": {"education", "child_education", "skill_development", "higher_education"},
     "child_education": {"child_education", "education", "skill_development"},
     "retirement": {"retirement", "pension", "old_age_support", "monthly_income"},
-    "wealth": {"wealth", "long_term_savings", "short_term_savings", "monthly_income", "financial_inclusion"},
+    # Wealth means accumulating savings/investments, not merely accessing
+    # banking services or receiving monthly income.
+    "wealth": {"wealth", "long_term_savings"},
     "health": {"health", "healthcare", "medical_cover"},
     "housing": {"housing", "home_purchase", "home_construction"},
     "business": {"business", "self_employment", "entrepreneurship", "credit", "livelihood_support"},
-    "employment": {"employment", "skill_development", "livelihood_support", "self_employment", "business"},
+    "employment": {"employment", "skill_development", "livelihood_support"},
     "tax": {"tax", "tax_saving", "long_term_savings"},
     "emergency": {"emergency", "emergency_support", "short_term_savings", "healthcare"},
     "marriage": {"marriage"},
 }
+
+
+def _calculate_budget_match(financial: Dict[str, Any], monthly_budget: float) -> Tuple[float, str]:
+    """
+    Compare monthly saving capacity with contributions on a clearly identified
+    schedule. Ambiguous, mixed, and one-time schedules stay neutral because
+    monthly capacity alone cannot establish lump-sum affordability.
+    """
+    minimum = financial.get("minimum_contribution")
+    maximum = financial.get("maximum_contribution")
+    if minimum is None:
+        return 90.0, "not_applicable"
+
+    frequency = str(financial.get("contribution_frequency") or "").lower().strip()
+    normalized_frequency = frequency.replace("_", "-").replace(" ", "-")
+
+    if "one-time" in normalized_frequency or "onetime" in normalized_frequency:
+        return 70.0, "one_time"
+
+    # Identify exactly one recurring contribution period. Mixed schedules
+    # such as "monthly/quarterly/half-yearly" must remain neutral.
+    detected_periods = set()
+    if "monthly" in frequency:
+        detected_periods.add("monthly")
+    if "quarterly" in frequency:
+        detected_periods.add("quarterly")
+    if "half-yearly" in frequency or "half yearly" in frequency or "halfyearly" in frequency:
+        detected_periods.add("half_yearly")
+    if "annual" in frequency or (
+        "yearly" in frequency and "half-yearly" not in frequency and "half yearly" not in frequency
+    ):
+        detected_periods.add("annual")
+
+    if len(detected_periods) != 1:
+        # Missing, mixed, tranche-based, anytime, or unclear frequency.
+        return 70.0, "unknown"
+
+    budget_period = detected_periods.pop()
+    period_months = {
+        "monthly": 1.0,
+        "quarterly": 3.0,
+        "half_yearly": 6.0,
+        "annual": 12.0,
+    }
+    available_budget = monthly_budget * period_months[budget_period]
+
+    if minimum <= available_budget:
+        score = 100.0 if maximum is None or available_budget <= maximum else 85.0
+    else:
+        shortfall_ratio = (minimum - available_budget) / max(float(minimum), 1.0)
+        score = max(30.0, 100.0 - (shortfall_ratio * 50.0))
+
+    return score, budget_period
 
 
 def classify_operational_status(scheme: Dict[str, Any]) -> Dict[str, Any]:
@@ -223,7 +279,7 @@ def evaluate_eligibility(
     # 1. Verification and Status Gate (Mandatory)
     ver = scheme.get("verification", {})
     status_obj = scheme.get("status", {})
-    
+
     ver_status = str(ver.get("status") or scheme.get("verification_status", "UNVERIFIED")).upper()
     is_active = status_obj.get("active", scheme.get("active", True))
     is_legacy = status_obj.get("legacy", False)
@@ -403,20 +459,49 @@ def evaluate_eligibility(
 
     # 5. Gender Specificity Check
     scheme_gender_val = elig.get("gender", "all")
+
     if isinstance(scheme_gender_val, list):
-        genders_lower = [str(g).lower() for g in scheme_gender_val]
-        is_all_gender = ("male" in genders_lower and "female" in genders_lower) or "all" in genders_lower or "any" in genders_lower or "other" in genders_lower
-        is_female_only = any("female" in g or "girl" in g or "women" in g for g in genders_lower) and not any(g == "male" for g in genders_lower)
-        is_male_only = any("male" in g or "men" in g for g in genders_lower) and not any(g == "female" for g in genders_lower)
+        genders_lower = [str(g).lower().strip() for g in scheme_gender_val]
+
+        is_all_gender = (
+            ("male" in genders_lower and "female" in genders_lower)
+            or "all" in genders_lower
+            or "any" in genders_lower
+            or "other" in genders_lower
+        )
+
+        is_female_only = (
+            any("female" in g or "girl" in g or "women" in g for g in genders_lower)
+            and not any(g == "male" for g in genders_lower)
+        )
+
+        is_male_only = (
+            any("male" in g or "men" in g for g in genders_lower)
+            and not any(g == "female" for g in genders_lower)
+        )
     else:
-        g_str = str(scheme_gender_val).lower()
+        g_str = str(scheme_gender_val).lower().strip()
+
         is_all_gender = g_str in ["all", "any", "male, female", "all genders"]
-        is_female_only = g_str in ["female", "women", "girl", "girl_child", "female only"]
-        is_male_only = g_str in ["male", "men", "male only"]
+        is_female_only = g_str in [
+            "female", "women", "woman", "girl", "girl_child", "female only"
+        ]
+        is_male_only = g_str in ["male", "men", "boy", "male only"]
+
+    # For minor profiles, use the beneficiary's gender rather than the
+    # applicant/parent's gender. Fall back to legacy gender only when
+    # child_gender is absent or empty.
+    #
+    # An explicit "all" value is not missing and must trigger review
+    # for gender-exclusive schemes rather than using the parent's gender.
+    effective_gender = (
+        child_gender
+        if is_saving_for_minor and child_gender
+        else user_gender
+    )
 
     if is_female_only:
-        effective_gender = child_gender if (is_saving_for_minor and child_gender) else user_gender
-        if effective_gender in ["male", "boy", "son"]:
+        if effective_gender in ["male", "boy", "son", "men"]:
             failed_criteria.append(
                 "Not eligible because this scheme is reserved exclusively for female beneficiaries / girl child (beneficiary is male)."
             )
@@ -431,20 +516,27 @@ def evaluate_eligibility(
             else:
                 review_required_fields.append("gender")
                 failed_criteria.append("Gender verification required for female/girl-child specific scheme.")
-        elif effective_gender not in ["female", "women", "girl"]:
-            failed_criteria.append("Not eligible because this scheme is reserved exclusively for female beneficiaries / girl child.")
+        elif effective_gender not in ["female", "women", "woman", "girl"]:
+            failed_criteria.append(
+                "Not eligible because this scheme is reserved exclusively for female beneficiaries / girl child."
+            )
         else:
             reasons.append("Female eligibility criterion satisfied.")
+
     elif is_male_only:
-        if user_gender in ["female", "girl", "women"]:
-            failed_criteria.append("Not eligible because this scheme is reserved exclusively for male beneficiaries.")
-        elif not user_gender or user_gender in ["all", "any"]:
+        if effective_gender in ["female", "girl", "women", "woman"]:
+            failed_criteria.append(
+                "Not eligible because this scheme is reserved exclusively for male beneficiaries (beneficiary is female)."
+            )
+        elif not effective_gender or effective_gender in ["all", "any"]:
             review_required_fields.append("gender")
             failed_criteria.append("Gender verification required for male-specific scheme.")
-        elif user_gender not in ["male", "men"]:
-            failed_criteria.append("Not eligible because this scheme is reserved exclusively for male beneficiaries.")
+        elif effective_gender not in ["male", "men", "boy", "son"]:
+            review_required_fields.append("gender")
+            failed_criteria.append("Beneficiary gender verification required for male-specific scheme.")
         else:
             reasons.append("Male eligibility criterion satisfied.")
+
     else:
         reasons.append("Gender eligibility criterion satisfied (Open to all genders).")
 
@@ -515,7 +607,7 @@ def evaluate_eligibility(
     required_occupations = elig.get("occupation", [])
     if isinstance(required_occupations, str):
         required_occupations = [required_occupations]
-    
+
     emp_statuses = elig.get("employment_status", [])
     if isinstance(emp_statuses, str):
         emp_statuses = [emp_statuses]
@@ -594,8 +686,32 @@ def evaluate_eligibility(
             )
         )
 
-        # Check explicit exclusions
-        if excl_clean and any(e in user_occ or user_occ in e for e in excl_clean):
+        # APY statutory eligibility is independent of occupation. From 1 Oct 2022,
+        # a person who is or has been an income-tax payer cannot join APY.
+        # Evaluate this BEFORE generic organised/unorganised target-group rules so
+        # neither salaried status nor an unorganised-worker label bypasses the rule.
+        is_apy_scheme = (scheme_id_str == "apy_001") or (short_name_str == "apy") or ("atal pension" in short_name_str)
+        if is_apy_scheme:
+            if is_saving_for_minor:
+                failed_criteria.append(
+                    "Not eligible for minor beneficiary: APY is an adult pension scheme with entry age 18–40 years."
+                )
+            elif profile.is_income_tax_payer is True:
+                failed_criteria.append(
+                    "Not eligible for APY: a person who is or has been an income-tax payer cannot join APY for a new account."
+                )
+            elif profile.is_income_tax_payer is False:
+                reasons.append(
+                    "APY income-tax-payer condition satisfied: applicant confirms they are not and have never been an income-tax payer."
+                )
+            else:
+                review_required_fields.append("is_income_tax_payer")
+                failed_criteria.append(
+                    "Confirm whether the applicant is or has ever been an income-tax payer; APY eligibility cannot be finalized without this information."
+                )
+
+        # Check explicit exclusions for non-APY schemes.
+        elif excl_clean and any(e in user_occ or user_occ in e for e in excl_clean):
             failed_criteria.append(
                 f"Not eligible based on occupational criteria: Scheme explicitly excludes '{user_occ}' applicants."
             )
@@ -823,8 +939,24 @@ def evaluate_eligibility(
                         failed_criteria.append("Additional information required: Scheme requires senior citizen (age 60+) or retired status.")
                 else:
                     failed_criteria.append(f"Occupational mismatch: Scheme requires senior citizen or retired status, applicant is '{user_occ}'.")
+            elif tg_set & {"micro_entrepreneurs", "small_business_owners", "aquaculture_entrepreneurs", "fishers", "fish_farmers"}:
+                required_groups = sorted(tg_set & {"micro_entrepreneurs", "small_business_owners", "aquaculture_entrepreneurs", "fishers", "fish_farmers"})
+                business_match = any(x in user_occ for x in ("business", "self", "entrepreneur", "vendor", "artisan", "msme"))
+                fishery_match = any(x in user_occ for x in ("fish", "fisher", "aquaculture"))
+                if business_match and not (tg_set & {"fishers", "fish_farmers", "aquaculture_entrepreneurs"}):
+                    reasons.append("Business-owner occupational profile is consistent with the scheme target group; statutory conditions still require verification.")
+                elif fishery_match and tg_set & {"fishers", "fish_farmers", "aquaculture_entrepreneurs"}:
+                    reasons.append("Fisheries occupational profile is consistent with the scheme target group; statutory conditions still require verification.")
+                elif not user_occ or user_occ in ["any", "all"]:
+                    review_required_fields.append("occupation")
+                    failed_criteria.append(f"Additional information required: Confirm target-group status ({', '.join(required_groups)}).")
+                else:
+                    failed_criteria.append(f"Occupational mismatch: Scheme targets {', '.join(required_groups)}, applicant is '{user_occ}'.")
             else:
-                reasons.append("Compatible with applicant occupational profile.")
+                # Unknown specific audience tags are not proof of compatibility.
+                # Keep the result in review rather than silently approving a match.
+                review_required_fields.append("target_group_confirmation")
+                failed_criteria.append(f"Additional information required: Confirm whether the applicant belongs to the scheme's specific target group ({', '.join(sorted(tg_set))}).")
         else:
             reasons.append("Open to all occupational categories (Salaried, Self-employed, Farmers, Students, Homemakers, Retired, Unemployed).")
 
@@ -1061,14 +1193,37 @@ def score_scheme_relevance(
     elif target_goal == "farming" and cat_lower == "agriculture":
         goal_match = 96.0
     elif target_goal == "wealth":
-        if cat_lower in ["savings", "financial_inclusion"]:
-            goal_match = 95.0
-        elif is_woman_user and (cat_lower == "women" or "women_empowerment" in all_scheme_goals):
-            goal_match = 92.0
-        elif "long_term_savings" in all_scheme_goals or "monthly_income" in all_scheme_goals:
-            goal_match = 90.0
+        # Long-term savings/investment products receive strong relevance
+        # through _GOAL_EQUIVALENTS above.
+        # Short-term savings are useful alternatives, but are not equivalent
+        # to a long-term wealth-building product.
+        if "short_term_savings" in all_scheme_goals and cat_lower == "savings":
+            goal_match = 72.0
+        elif "monthly_income" in all_scheme_goals and cat_lower == "savings":
+            # Income-generating products are supplementary to wealth accumulation.
+            goal_match = 58.0
+        elif cat_lower == "savings" and scheme_type == "savings":
+            # Savings products without a declared long-term purpose remain
+            # relevant alternatives, not automatic strong wealth matches.
+            goal_match = 68.0
+        elif (
+            is_woman_user
+            and not is_minor
+            and cat_lower == "women"
+            and "pregnant_women" in tg_set
+            and "lactating_mothers" in tg_set
+        ):
+            # Maternity benefits are conditional support, not wealth products.
+            # Keep them eligible for potential review, never a strong wealth match.
+            goal_match = 60.0
+        elif is_woman_user and cat_lower == "women" and (
+            "business" in all_scheme_goals or "livelihood_support" in all_scheme_goals
+        ):
+            # Women's livelihood programs may support earning capacity,
+            # but are not automatically wealth accumulation products.
+            goal_match = 55.0
         elif user_occ in ["business", "self"] and cat_lower == "business":
-            goal_match = 80.0
+            goal_match = 65.0
     elif target_goal == "retirement" and cat_lower in ["pension", "senior_citizen"]:
         goal_match = 95.0
     elif target_goal == "health" and cat_lower == "health":
@@ -1135,17 +1290,10 @@ def score_scheme_relevance(
 
     eligibility_strength = min(100.0, eligibility_strength)
 
-    # Budget Fit (0 - 100) — preserve explicit 0.0 budget rather than defaulting 0 -> 2000
+    # Budget Fit (0 - 100): compare only compatible contribution periods.
+    # A monthly budget cannot prove that a one-time lump sum is available.
     user_budget = float(preferences.monthly_budget) if preferences.monthly_budget is not None else 2000.0
-    annual_budget = user_budget * 12.0
-    if min_contrib is not None:
-        if min_contrib <= annual_budget:
-            budget_match = 100.0 if (max_contrib is None or annual_budget <= max_contrib) else 85.0
-        else:
-            diff_pct = (min_contrib - annual_budget) / max(min_contrib, 1)
-            budget_match = max(30.0, 100.0 - (diff_pct * 50.0))
-    else:
-        budget_match = 90.0
+    budget_match, budget_frequency = _calculate_budget_match(fin, user_budget)
 
     # Time Horizon Match (0 - 100)
     user_horizon = int(preferences.horizon_years) if preferences.horizon_years is not None else 10
@@ -1197,7 +1345,15 @@ def score_scheme_relevance(
             or bool(all_scheme_goals & sec_equiv)
             or (sec_g == "tax" and has_tax_benefit and any(k in tax_text for k in ["80c", "80ccd", "eee", "exempt", "deduction"]))
             or (sec_g == "health" and cat_lower == "health")
-            or (sec_g == "wealth" and cat_lower in ["savings", "financial_inclusion"])
+            or (
+                sec_g == "wealth"
+                and cat_lower == "savings"
+                and scheme_type == "savings"
+                and (
+                    "long_term_savings" in all_scheme_goals
+                    or "short_term_savings" in all_scheme_goals
+                )
+            )
             or (sec_g == "retirement" and cat_lower in ["pension", "senior_citizen"])
             or (sec_g == "employment" and cat_lower == "employment")
             or (sec_g == "business" and cat_lower == "business")
@@ -1273,7 +1429,14 @@ def score_scheme_relevance(
     if elig_reasons:
         why_this_fits.append(f"Profile criteria checked: {elig_reasons[0]}")
     if budget_match >= 90 and min_contrib is not None:
-        why_this_fits.append(f"Your monthly budget (₹{user_budget:,.0f}/mo) meets minimum contribution criteria.")
+        if budget_frequency == "monthly":
+            why_this_fits.append(f"Your monthly budget (₹{user_budget:,.0f}/mo) meets the stated monthly minimum contribution.")
+        elif budget_frequency == "quarterly":
+            why_this_fits.append(f"Your estimated quarterly saving capacity (Rs. {user_budget * 3:,.0f}/quarter) meets the stated quarterly minimum contribution.")
+        elif budget_frequency == "half_yearly":
+            why_this_fits.append(f"Your estimated half-yearly saving capacity (Rs. {user_budget * 6:,.0f}/half-year) meets the stated half-yearly minimum contribution.")
+        elif budget_frequency == "annual":
+            why_this_fits.append(f"Your estimated annual saving capacity (₹{user_budget * 12:,.0f}/year) meets the stated annual minimum contribution.")
     if has_tax_benefit and user_tax_pref:
         why_this_fits.append(f"Tax provisions: {benefits.get('tax_benefit')}.")
     if ver.get("source_authority"):

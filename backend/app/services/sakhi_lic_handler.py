@@ -141,102 +141,135 @@ def _matches_kw(text: str, keywords: List[str]) -> bool:
     return False
 
 
+def _domain_mention_is_positive(message: str, start: int, end: int) -> bool:
+    """Return False when a keyword mention is covered by a nearby exclusion."""
+    text = str(message or "")
+    left_boundary = max(text.rfind(ch, 0, start) for ch in ".!?;\n,")
+    for boundary in (" but ", " instead ", " लेकिन ", " बल्कि ", " only ", " सिर्फ ", " केवल "):
+        left_boundary = max(left_boundary, text.rfind(boundary, 0, start))
+    left = text[max(left_boundary + 1, start - 90):start]
+    right_candidates = [text.find(ch, end) for ch in ".!?;\n"]
+    right_candidates.extend(
+        text.find(boundary, end)
+        for boundary in (" but ", " instead ", " लेकिन ", " बल्कि ", " only ", " सिर्फ ", " केवल ")
+    )
+    right_candidates = [p for p in right_candidates if p >= 0]
+    right_end = min(right_candidates) if right_candidates else min(len(text), end + 140)
+    right = text[end:right_end]
+    negative_before = re.search(
+        r"\b(?:do\s+not|don't|dont|never|avoid|exclude|without|no|not|"
+        r"shouldn't|should\s+not|must\s+not|not\s+include|not\s+recommend)\b",
+        left, re.IGNORECASE
+    )
+    negative_after = re.search(
+        r"\b(?:do\s+not|don't|dont|never|avoid|exclude|without|no|not|"
+        r"shouldn't|should\s+not|must\s+not)\b|"
+        r"\binclude\s+mat\b|\brecommend\s+mat\b|\bmat\s+(?:karna|karo|include|recommend)\b|"
+        r"\b(?:nahi|nahin)\s+(?:chahiye|karna|karo)\b|"
+        r"(?:नहीं|नही|मत|शामिल\s+मत|मत\s+करना|नहीं\s+चाहिए)",
+        right, re.IGNORECASE
+    )
+    return not (negative_before or negative_after)
+
+
+def _has_positive_domain_keyword(message: str, keywords: List[str]) -> bool:
+    text = str(message or "").lower()
+    for keyword in keywords:
+        kw = keyword.lower()
+        if kw.isascii():
+            pattern = re.compile(r"\b" + re.escape(kw) + r"\b", re.IGNORECASE)
+            for match in pattern.finditer(text):
+                if _domain_mention_is_positive(text, match.start(), match.end()):
+                    return True
+        else:
+            pos = text.find(kw)
+            while pos >= 0:
+                if _domain_mention_is_positive(text, pos, pos + len(kw)):
+                    return True
+                pos = text.find(kw, pos + 1)
+    return False
+
+
+GOVERNMENT_SAVINGS_DISTINCT_KEYWORDS = [
+    "government savings scheme", "government savings schemes", "savings scheme",
+    "savings schemes", "sovereign savings", "ppf", "ssy", "apy", "nps",
+    "scss", "nsc", "kvp", "sukanya samriddhi", "public provident fund",
+    "सरकारी बचत योजना", "बचत योजनाएं", "बचत योजनाएँ", "बचत योजना",
+]
+
+
 def detect_query_domain(message: str, context: Optional[Dict[str, Any]] = None) -> str:
     """
-    Intelligently determines whether the query domain is:
-    - 'FREE_BENEFITS': mentions free benefits, scholarships, free coaching/training, food assistance, or free government schemes
-    - 'MIXED': mentions multiple distinct domains (e.g. government schemes + free benefits, or schemes + LIC, or all 3)
-    - 'LIC': mentions LIC plans, policies, numbers, or terms without government schemes
-    - 'GOVERNMENT': mentions standard government schemes or sovereign savings
-    - 'GENERAL': general inquiry
+    Determines requested domains from positive user intent only.
+    Mentions inside exclusions do not activate a product domain.
+    Page context is only a fallback for short, ambiguous follow-ups.
     """
-    msg_lower = message.lower().strip()
+    context = context or {}
+    msg_lower = str(message or "").lower().strip()
 
-    # 1. Direct plan number or LIC indicator match
-    has_lic = _matches_kw(msg_lower, LIC_INDICATOR_KEYWORDS)
+    has_lic = _has_positive_domain_keyword(msg_lower, LIC_INDICATOR_KEYWORDS)
     if not has_lic:
         for pnum in ["717", "714", "715", "733", "736", "774", "890", "912", "881", "888", "889", "745", "771", "883", "748", "720", "721", "732", "734", "876", "878", "877", "875", "954", "955", "859", "887", "867", "857", "758", "862", "879", "873", "749", "752", "886", "751", "880"]:
-            if re.search(r'\b(?:plan\s+(?:no\.?\s*)?|lic\s+(?:plan\s+)?|plan\s*)' + pnum + r'\b', msg_lower):
-                has_lic = True
+            for match in re.finditer(r'\b(?:plan\s+(?:no\.?\s*)?|lic\s+(?:plan\s+)?|plan\s*)' + pnum + r'\b', msg_lower):
+                if _domain_mention_is_positive(msg_lower, match.start(), match.end()):
+                    has_lic = True
+                    break
+            if has_lic:
                 break
 
-    has_gov = _matches_kw(msg_lower, GOV_SCHEME_INDICATOR_KEYWORDS)
-    has_free = _matches_kw(msg_lower, FREE_BENEFIT_INDICATOR_KEYWORDS)
+    has_gov = _has_positive_domain_keyword(msg_lower, GOV_SCHEME_INDICATOR_KEYWORDS)
+    has_free = _has_positive_domain_keyword(msg_lower, FREE_BENEFIT_INDICATOR_KEYWORDS)
+    has_distinct_gov = _has_positive_domain_keyword(msg_lower, GOVERNMENT_SAVINGS_DISTINCT_KEYWORDS)
 
-    # 2. Check for compound free benefit expressions like "सरकारी फ्री योजनाएं" or "free government schemes"
-    is_compound_free = any(phrase in msg_lower for phrase in [
-        "सरकारी फ्री", "सरकारी मुफ्त", "सरकारी मुफ़्त", "free government scheme", "free government schemes",
-        "free govt scheme", "free govt schemes", "free sarkari", "sarkari free", "sarkari muft", "मुफ्त सरकारी",
-        "शासकीय मोफत", "मोफत शासकीय", "সরকারি বিনামূল্যে", "বিনামূল্যে সরকারি", "ఉచిత ప్రభుత్వ", "ప్రభుత్వ ఉచిత",
-        "free plans", "free plan", "फ्री प्लेन्स", "फ्री प्लान", "फ्री प्लान्स", "मोफत प्लॅन्स", "ফ্রি প্ল্যান", "ఉచిత ప్లాన్లు"
-    ])
-
-    # 3. Check for explicit multi-domain request
     is_three_way = any(w in msg_lower for w in ["teeno", "तीनों", "all three", "तीनो", "teeno mein", "तीनों में"])
-    explicit_connector = any(w in msg_lower for w in [
-        " और ", " तथा ", " एवं ", " and ", " & ", " दोनों ", " dono ", " both ", "फिर ", " then ",
-        "पहले", "first", "दोन्ही", "উভয়", "రెండు", "साथ"
-    ])
-
-    # If asking for all three explicitly
-    if is_three_way:
+    if is_three_way and has_lic and has_free and has_gov:
         return "MIXED"
 
-    # If compound free benefit expression and no explicit request for other domains
-    if is_compound_free and not has_lic and not is_three_way:
-        if has_gov and explicit_connector and any(w in msg_lower for w in ["बचत", "निवेश", "saving", "invest", "bima", "पेंशन", "pension"]):
-            return "MIXED"
-        return "FREE_BENEFITS"
+    explicit_connector = bool(re.search(
+        r"\b(?:and|both|then|compare|along\s+with)\b|[&]|और|तथा|एवं|साथ",
+        msg_lower, re.IGNORECASE
+    ))
 
-    # If explicit connector present between multiple active domains
-    if explicit_connector:
-        active_domains_count = sum([1 if has_lic else 0, 1 if has_gov else 0, 1 if has_free else 0])
-        if active_domains_count >= 2:
-            return "MIXED"
-
-    # Multi-domain active count check
-    if has_lic and has_gov:
+    # "Free government benefits" is one domain. Only treat it as mixed
+    # when a distinct savings-scheme domain is positively requested too.
+    if has_free and has_lic:
+        return "MIXED" if (has_gov or explicit_connector) else "MIXED"
+    if has_free and has_distinct_gov and explicit_connector:
         return "MIXED"
-    if has_lic and has_free:
-        return "MIXED"
-    if ("naya savera" in msg_lower or "नया सवेरा" in msg_lower) and not has_lic and not any(w in msg_lower for w in ["ppf", "ssy", "apy", "nps", "scss", "nsc", "kvp", "mssc", "pmvvy"]):
-        return "FREE_BENEFITS"
-
-    if has_gov and has_free and not is_compound_free:
-        return "MIXED"
-
     if has_free:
         return "FREE_BENEFITS"
-
     if has_lic:
         return "LIC"
-
     if has_gov:
         return "GOVERNMENT"
 
-    # 4. Contextual follow-up check (e.g. "Sabse suitable kaunsa hai?", "Tell me more about it")
-    is_referral_query = any(w in msg_lower for w in [
-        "kaunsa", "kaun sa", "kaun si", "konsa", "which one", "which is best", "suitable", "sabse suitable",
-        "sabse accha", "sabse achha", "inme se", "unme se", "tell me more", "how to apply", "details",
-        "compare", "fayda", "benefit", "konte", "konte changle", "konte yogya", "কোনটি", "কোনটি ভালো",
-        "ఏది", "ఏది మంచిది", "వీటిలో", "recommend", "suggest", "best", "पहला", "दूसरा"
-    ])
-    if is_referral_query and context and context.get("history"):
+    # Follow-up context is considered only for a short referral query.
+    referral_terms = [
+        "which one", "which is best", "what about it", "what about that",
+        "tell me more", "how to apply", "details", "compare them", "eligibility", "eligible", "qualify",
+        "kaunsa", "kaun sa", "kaun si", "konsa", "sabse suitable",
+        "inme se", "unme se", "कौन सा", "कौन सी", "इसके बारे में",
+        "किसके लिए", "पात्रता क्या है",
+    ]
+    is_referral_query = len(msg_lower) <= 100 and any(w in msg_lower for w in referral_terms)
+    if is_referral_query and context.get("history"):
         for prev in reversed(context.get("history")):
+            if not isinstance(prev, dict) or prev.get("sender") != "user":
+                continue
             prev_txt = str(prev.get("text", "")).lower()
-            if _matches_kw(prev_txt, LIC_INDICATOR_KEYWORDS) or any(p in prev_txt for p in ["lic", "jeevan", "bima", "uin"]):
+            if _has_positive_domain_keyword(prev_txt, LIC_INDICATOR_KEYWORDS):
                 return "LIC"
-            if _matches_kw(prev_txt, FREE_BENEFIT_INDICATOR_KEYWORDS) or any(p in prev_txt for p in ["free_benefits", "free plans", "pmgkay", "muft"]):
+            if _has_positive_domain_keyword(prev_txt, FREE_BENEFIT_INDICATOR_KEYWORDS):
                 return "FREE_BENEFITS"
-            if _matches_kw(prev_txt, GOV_SCHEME_INDICATOR_KEYWORDS) or any(p in prev_txt for p in ["ppf", "ssy", "apy", "nps", "scss", "nsc", "kvp"]):
+            if _has_positive_domain_keyword(prev_txt, GOV_SCHEME_INDICATOR_KEYWORDS):
                 return "GOVERNMENT"
+            break
 
-    # Also check active page from context if available
-    if context and context.get("page"):
+    if is_referral_query and not context.get("history") and context.get("page"):
         pg = str(context.get("page")).lower()
         if "lic" in pg:
             return "LIC"
-        elif "free" in pg:
+        if "free" in pg:
             return "FREE_BENEFITS"
 
     return "GENERAL"
@@ -1134,16 +1167,23 @@ def handle_mixed_chat(
     # Detect explicitly requested domains
     is_three_way = any(w in msg_lower for w in ["teeno", "तीनों", "all three", "तीनो", "teeno mein", "तीनों में"])
     
-    has_lic_kw = _matches_kw(msg_lower, LIC_INDICATOR_KEYWORDS) or any(w in msg_lower for w in ["lic", "एलआईसी", "एलआयसी", "এলআইসি", "ఎల్‌ఐసి", "life insurance", "जीवन बीमा"])
-    has_free_kw = _matches_kw(msg_lower, FREE_BENEFIT_INDICATOR_KEYWORDS) or any(w in msg_lower for w in ["free", "muft", "मुफ्त", "फ्री", "मोफत", "বিনামূল্যে", "ఉచిత", "benefit", "लाभ"])
-    has_gov_kw = _matches_kw(msg_lower, GOV_SCHEME_INDICATOR_KEYWORDS) or any(w in msg_lower for w in ["government scheme", "government schemes", "govt scheme", "sarkari yojana", "सरकारी योजना", "सरकारी स्कीम", "शासकीय योजना", "সরকারি প্রকল্প", "ప్రభుత్వ పథకాలు"])
+    has_lic_kw = _has_positive_domain_keyword(msg_lower, LIC_INDICATOR_KEYWORDS)
+    has_free_kw = _has_positive_domain_keyword(msg_lower, FREE_BENEFIT_INDICATOR_KEYWORDS)
+    has_gov_kw = _has_positive_domain_keyword(msg_lower, GOV_SCHEME_INDICATOR_KEYWORDS)
+    has_distinct_gov_kw = _has_positive_domain_keyword(msg_lower, GOVERNMENT_SAVINGS_DISTINCT_KEYWORDS)
+    explicit_connector = bool(re.search(
+        r"\\b(?:and|both|then|compare|along\\s+with)\\b|[&]|और|तथा|एवं|साथ",
+        msg_lower, re.IGNORECASE
+    ))
 
-    if is_three_way or (has_lic_kw and has_free_kw and has_gov_kw):
+    if is_three_way and has_lic_kw and has_free_kw and has_gov_kw:
         req_gov = True
         req_free = True
         req_lic = True
     else:
-        req_gov = has_gov_kw
+        # A government-funded free benefit is still the Free Benefits domain.
+        # Do not invoke the savings catalogue just because "government" is a descriptor.
+        req_gov = has_gov_kw and (not has_free_kw or (has_distinct_gov_kw and explicit_connector))
         req_lic = has_lic_kw
         req_free = has_free_kw
 
@@ -1180,7 +1220,7 @@ def handle_mixed_chat(
     if fb_res is not None:
         num_prefix = "2" if req_gov else "1"
         sec_headers = {
-            "hi": f"### 🎁 {num_prefix}. 100% मुफ्त सरकारी लाभ (Free Benefits / Free Plans)",
+            "hi": f"### 🎁 {num_prefix}. मुफ्त सरकारी लाभ और सहायता (Free Benefits)",
             "mr": f"### 🎁 {num_prefix}. १००% मोफत सरकारी लाभ (Free Benefits / Free Plans)",
             "bn": f"### 🎁 {num_prefix}. ১০০% বিনামূল্যে সরকারি সুবিধা (Free Benefits / Free Plans)",
             "te": f"### 🎁 {num_prefix}. 100% ఉచిత ప్రభుత్వ ప్రయోజనాలు (Free Benefits / Free Plans)",
@@ -1211,7 +1251,7 @@ def handle_mixed_chat(
     # Header for the response
     if req_gov and req_free and req_lic:
         top_headers = {
-            "hi": "### 🤝 समग्र विवरण: सरकारी योजनाएं, 100% मुफ्त सरकारी लाभ एवं LIC प्लान\n\nआपके प्रश्न के लिए तीनों श्रेणियों के सत्यापित विकल्प अलग-अलग वर्गों में नीचे दिए गए हैं:\n",
+            "hi": "### 🤝 समग्र विवरण: सरकारी योजनाएं, मुफ्त सरकारी लाभ एवं LIC प्लान\n\nआपके प्रश्न के लिए तीनों श्रेणियों के विकल्प अलग-अलग वर्गों में नीचे दिए गए हैं:\n",
             "mr": "### 🤝 सर्वसमावेशक माहिती: सरकारी योजना, मोफत सरकारी लाभ आणि LIC प्लॅन्स\n\nतुमच्या विनंतीनुसार तिन्ही श्रेणींचे अधिकृत पर्याय स्वतंत्र भागात खालीलप्रमाणे आहेत:\n",
             "bn": "### 🤝 সমন্বিত বিবরণ: সরকারি স্কিম, বিনামূল্যে সুবিধা এবং LIC প্ল্যান\n\nআপনার প্রশ্নের প্রেক্ষিতে তিনটি স্বতন্ত্র বিভাগের অনুমোদিত তথ্য আলাদাভাবে নিচে দেওয়া হলো:\n",
             "te": "### 🤝 సమగ్ర అవలోకనం: ప్రభుత్వ పథకాలు, ఉచిత ప్రయోజనాలు మరియు LIC ప్లాన్‌లు\n\nమీ ప్రశ్న కోసం మూడు వేర్వేరు వర్గాల అధికారిక వివరాలు క్రింద స్పష్టంగా ఇవ్వబడ్డాయి:\n",

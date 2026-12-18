@@ -1,6 +1,6 @@
 /**
- * Goal compatibility and label resolution based on Profile beneficiary (`saving_for`),
- * life stage (`persona` / `life_stage`), and `occupation`.
+ * Goal compatibility and label resolution based on Profile beneficiary
+ * (`saving_for`), life stage (`persona` / `life_stage`), and `occupation`.
  */
 
 export const ADULT_LIFE_STAGES = [
@@ -74,17 +74,23 @@ export function isMinorBeneficiary(savingFor) {
 
 export function getDefaultLifeStageForBeneficiary(savingFor, childAge = 6) {
   if (!isMinorBeneficiary(savingFor)) return 'workers';
+
   const ageNum = Number(childAge);
+
   if (!Number.isNaN(ageNum) && childAge !== '' && childAge !== null && childAge !== undefined) {
     if (ageNum <= 5) return 'early_childhood';
     if (ageNum >= 15) return 'teen_student';
   }
+
   return 'school_child';
 }
 
 export function isValidLifeStageForBeneficiary(lifeStageId, savingFor) {
   const id = String(lifeStageId || '').trim().toLowerCase();
-  return isMinorBeneficiary(savingFor) ? MINOR_LIFE_STAGE_IDS.has(id) : ADULT_LIFE_STAGE_IDS.has(id);
+
+  return isMinorBeneficiary(savingFor)
+    ? MINOR_LIFE_STAGE_IDS.has(id)
+    : ADULT_LIFE_STAGE_IDS.has(id);
 }
 
 export function getLifeStagesForBeneficiary(savingFor) {
@@ -93,15 +99,18 @@ export function getLifeStagesForBeneficiary(savingFor) {
 
 export function resolveLifeStageForBeneficiary(lifeStageId, savingFor, childAge = 6) {
   const id = String(lifeStageId || '').trim().toLowerCase();
+
   if (isValidLifeStageForBeneficiary(id, savingFor)) {
     return id;
   }
+
   return getDefaultLifeStageForBeneficiary(savingFor, childAge);
 }
 
 export function getLifeStageOption(lifeStageId, savingFor = 'self') {
   const id = String(lifeStageId || '').trim().toLowerCase();
   const preferredList = getLifeStagesForBeneficiary(savingFor);
+
   return (
     preferredList.find((s) => s.id === id)
     || MINOR_LIFE_STAGES.find((s) => s.id === id)
@@ -117,17 +126,12 @@ export function resolveInitialProfileSelections({ urlPersona = null, savedProfil
   const savedPersonaRaw = String(safeSaved.persona || safeSaved.life_stage || '').trim().toLowerCase();
 
   let savingFor = 'self';
+
   if (cleanUrl) {
     if (MINOR_LIFE_STAGE_IDS.has(cleanUrl)) {
       savingFor = 'minor';
     } else if (ADULT_LIFE_STAGE_IDS.has(cleanUrl)) {
-      // Preserve explicit minor choice only if saved session matched this exact non-parent adult URL context;
-      // Parents / Guardians URL remains an adult/family context by default.
-      if (savedPersonaRaw === cleanUrl && savedSavingForRaw && !isMinorBeneficiary(savedSavingForRaw)) {
-        savingFor = 'self';
-      } else {
-        savingFor = 'self';
-      }
+      savingFor = 'self';
     }
   } else if (savedSavingForRaw) {
     savingFor = isMinorBeneficiary(savedSavingForRaw) ? 'minor' : 'self';
@@ -138,7 +142,10 @@ export function resolveInitialProfileSelections({ urlPersona = null, savedProfil
       ? Number(safeSaved.child_age)
       : 6
   );
-  const hasGuardian = safeSaved.has_guardian !== undefined ? Boolean(safeSaved.has_guardian) : true;
+
+  const hasGuardian = safeSaved.has_guardian !== undefined
+    ? Boolean(safeSaved.has_guardian)
+    : true;
 
   const adultPersona = cleanUrl && ADULT_LIFE_STAGE_IDS.has(cleanUrl)
     ? cleanUrl
@@ -174,18 +181,18 @@ export function transitionBeneficiarySelection({
   const safeAdult = isValidLifeStageForBeneficiary(adultPersona, 'self')
     ? adultPersona
     : resolveLifeStageForBeneficiary(
-        normalizedCurrent === 'self' ? selectedPersona : '',
-        'self',
-        childAge
-      );
+      normalizedCurrent === 'self' ? selectedPersona : '',
+      'self',
+      childAge
+    );
 
   const safeMinor = isValidLifeStageForBeneficiary(minorPersona, 'minor')
     ? minorPersona
     : resolveLifeStageForBeneficiary(
-        normalizedCurrent === 'minor' ? selectedPersona : '',
-        'minor',
-        childAge
-      );
+      normalizedCurrent === 'minor' ? selectedPersona : '',
+      'minor',
+      childAge
+    );
 
   if (normalizedCurrent === normalizedNext) {
     return {
@@ -199,6 +206,7 @@ export function transitionBeneficiarySelection({
   const updatedAdult = normalizedCurrent === 'self' && isValidLifeStageForBeneficiary(selectedPersona, 'self')
     ? selectedPersona
     : safeAdult;
+
   const updatedMinor = normalizedCurrent === 'minor' && isValidLifeStageForBeneficiary(selectedPersona, 'minor')
     ? selectedPersona
     : safeMinor;
@@ -222,7 +230,10 @@ const MINOR_ALLOWED_GOALS = new Set([
 const PERSONA_SELF_GOALS = {
   students: ['education', 'employment', 'wealth', 'health', 'emergency', 'business'],
   young_adults: ['wealth', 'employment', 'business', 'education', 'health', 'emergency', 'tax', 'housing'],
-  workers: ['wealth', 'tax', 'retirement', 'health', 'emergency', 'housing', 'business'],
+
+  // Education is also available to working professionals.
+  workers: ['wealth', 'education', 'tax', 'retirement', 'health', 'emergency', 'housing', 'business'],
+
   unemployed: ['employment', 'education', 'business', 'health', 'emergency', 'wealth'],
   parents: ['wealth', 'retirement', 'emergency', 'tax', 'health', 'housing', 'business'],
   women: ['wealth', 'business', 'emergency', 'health', 'retirement', 'tax', 'housing'],
@@ -230,20 +241,36 @@ const PERSONA_SELF_GOALS = {
   rural: ['farming', 'business', 'employment', 'retirement', 'health', 'housing', 'emergency', 'wealth'],
 };
 
-const DEFAULT_SELF_GOALS = ['retirement', 'health', 'wealth', 'emergency', 'tax', 'housing', 'business'];
+const DEFAULT_SELF_GOALS = [
+  'retirement',
+  'health',
+  'wealth',
+  'emergency',
+  'tax',
+  'housing',
+  'business',
+];
 
 export function getSuggestedOccupationForLifeStage(lifeStageId, currentOccupation = 'salaried') {
   const stage = String(lifeStageId || '').trim().toLowerCase();
+
   if (stage === 'students') return 'student';
   if (stage === 'unemployed') return 'unemployed';
   if (stage === 'rural') return 'farmer';
   if (stage === 'seniors') return 'retired';
-  if (stage === 'women') return currentOccupation === 'business' ? 'business' : 'homemaker';
+
+  if (stage === 'women') {
+    return currentOccupation === 'business' ? 'business' : 'homemaker';
+  }
+
   if (stage === 'young_adults') {
-    return ['student', 'unemployed', 'business', 'salaried'].includes(String(currentOccupation || '').toLowerCase())
+    return ['student', 'unemployed', 'business', 'salaried'].includes(
+      String(currentOccupation || '').toLowerCase()
+    )
       ? currentOccupation
       : 'salaried';
   }
+
   return 'salaried';
 }
 
@@ -254,19 +281,24 @@ export function getSavingFor(profile) {
 
 export function getPersona(profile) {
   if (!profile || typeof profile !== 'object') return '';
+
   const savingFor = getSavingFor(profile);
   const raw = String(profile.persona || profile.life_stage || '').trim().toLowerCase();
+
   if (!raw) return '';
+
   if (isMinorBeneficiary(savingFor)) {
     return isValidLifeStageForBeneficiary(raw, 'minor')
       ? raw
       : getDefaultLifeStageForBeneficiary('minor', profile.child_age);
   }
+
   return isValidLifeStageForBeneficiary(raw, 'self') ? raw : 'workers';
 }
 
 export function isGoalCompatible(goalId, profile) {
   if (!goalId) return false;
+
   const savingFor = getSavingFor(profile);
   const persona = getPersona(profile);
   const occupation = String(profile?.occupation || '').trim().toLowerCase();
@@ -275,27 +307,47 @@ export function isGoalCompatible(goalId, profile) {
     return MINOR_ALLOWED_GOALS.has(goalId);
   }
 
-  // Child-specific marriage goal is never applicable when saving for oneself
+  // Child-specific marriage goal is never applicable when saving for oneself.
   if (goalId === 'marriage') {
     return false;
   }
 
-  // Education / Skill Growth goal for self is applicable for genuine students, unemployed learners,
-  // or young adults seeking higher study/certifications (never adult salaried masquerading under Students/Parents)
+  // Education / Skill Growth:
+  // - Students can pursue education and skill funding.
+  // - Young adults can pursue higher studies and certifications.
+  // - Working professionals can pursue further education and upskilling.
+  // - Unemployed learners can pursue training and education.
+  // - Senior citizens cannot see this as a general adult goal.
+  //
+  // A salaried occupation must not be treated as student-only education
+  // merely because the selected persona is "students".
   if (goalId === 'education') {
-    const isSalariedOcc = ['salaried', 'private', 'employee', 'corporate', 'formal'].some((w) => occupation.includes(w));
-    const isRetiredOcc = ['retired', 'senior'].some((w) => occupation.includes(w));
+    const isSalariedOcc = [
+      'salaried',
+      'private',
+      'employee',
+      'corporate',
+      'formal',
+    ].some((w) => occupation.includes(w));
+
+    const isRetiredOcc = ['retired', 'senior'].some(
+      (w) => occupation.includes(w)
+    );
+
     return (
       occupation === 'student'
       || occupation === 'unemployed'
       || (persona === 'students' && !isSalariedOcc && !isRetiredOcc)
       || (persona === 'young_adults' && !isRetiredOcc)
+      || (persona === 'workers' && !isRetiredOcc)
     );
   }
 
   const allowed = new Set(PERSONA_SELF_GOALS[persona] || DEFAULT_SELF_GOALS);
+
   if (occupation === 'farmer') allowed.add('farming');
   if (occupation === 'business') allowed.add('business');
+
   if (occupation === 'student' || occupation === 'unemployed') {
     allowed.add('education');
     allowed.add('employment');
@@ -306,6 +358,7 @@ export function isGoalCompatible(goalId, profile) {
 
 export function filterCompatibleGoals(goals, profile) {
   if (!Array.isArray(goals)) return [];
+
   return goals
     .filter((g) => isGoalCompatible(g.id, profile))
     .map((g) => resolveGoalForProfile(g, profile));
@@ -313,11 +366,13 @@ export function filterCompatibleGoals(goals, profile) {
 
 export function filterCompatibleOtherGoals(goals, primaryGoalId, profile) {
   const safePrimary = String(primaryGoalId || '').trim().toLowerCase();
+
   return filterCompatibleGoals(goals, profile).filter((g) => g.id !== safePrimary);
 }
 
 export function resolveGoalForProfile(goalItem, profile) {
   if (!goalItem) return goalItem;
+
   const savingFor = getSavingFor(profile);
   const persona = getPersona(profile);
   const isMinor = isMinorBeneficiary(savingFor);
@@ -330,10 +385,11 @@ export function resolveGoalForProfile(goalItem, profile) {
         desc: 'School support, scholarships & child education savings corpus',
       };
     }
+
     return {
       ...goalItem,
       name: 'Education & Skill Growth',
-      desc: persona === 'young_adults'
+      desc: persona === 'young_adults' || persona === 'workers'
         ? 'Higher education, scholarships, loans & professional certifications'
         : 'Scholarships, higher education & skill certification funding',
     };
@@ -363,9 +419,12 @@ export function resolveGoalForProfile(goalItem, profile) {
         desc: 'Job-seeker training programmes, skill certification & placement support',
       };
     }
+
     return {
       ...goalItem,
-      name: persona === 'young_adults' ? 'Career & Skill Development' : 'Skill Development & Training',
+      name: persona === 'young_adults'
+        ? 'Career & Skill Development'
+        : 'Skill Development & Training',
       desc: 'Certified vocational training, apprenticeship & career readiness',
     };
   }
@@ -396,12 +455,14 @@ export function resolvePreservedGoal(savedGoalId, profile) {
 
 export function reconcileGoalsForProfile({ primaryGoal = '', otherGoals = [] } = {}, profile) {
   const safePrimary = String(primaryGoal || '').trim().toLowerCase();
+
   const safeOtherList = Array.isArray(otherGoals)
     ? [...new Set(otherGoals.map((g) => String(g || '').trim().toLowerCase()).filter(Boolean))]
     : [];
 
   const removedGoals = [];
   let nextPrimary = '';
+
   if (safePrimary) {
     if (isGoalCompatible(safePrimary, profile)) {
       nextPrimary = safePrimary;
@@ -411,8 +472,10 @@ export function reconcileGoalsForProfile({ primaryGoal = '', otherGoals = [] } =
   }
 
   const nextOther = [];
+
   for (const gId of safeOtherList) {
     if (gId === nextPrimary) continue;
+
     if (isGoalCompatible(gId, profile)) {
       nextOther.push(gId);
     } else if (!removedGoals.includes(gId)) {
@@ -428,25 +491,33 @@ export function reconcileGoalsForProfile({ primaryGoal = '', otherGoals = [] } =
 }
 
 /**
- * Select a Primary Goal while removing it from secondary selections and preserving
- * all other compatible secondary goals in one atomic update.
+ * Select a Primary Goal while removing it from secondary selections and
+ * preserving all other compatible secondary goals in one atomic update.
  */
 export function selectPrimaryGoalState(selectionState = {}, goalId, profile) {
   const normalizedId = String(goalId || '').trim().toLowerCase();
   const prevPrimary = String(selectionState?.primaryGoal || '').trim().toLowerCase();
-  const prevOther = Array.isArray(selectionState?.otherGoals) ? selectionState.otherGoals : [];
+
+  const prevOther = Array.isArray(selectionState?.otherGoals)
+    ? selectionState.otherGoals
+    : [];
 
   if (!normalizedId || !isGoalCompatible(normalizedId, profile)) {
     return {
       primaryGoal: prevPrimary,
-      otherGoals: [...new Set(prevOther.map((g) => String(g || '').trim().toLowerCase()).filter(Boolean))],
+      otherGoals: [...new Set(
+        prevOther.map((g) => String(g || '').trim().toLowerCase()).filter(Boolean)
+      )],
     };
   }
 
   const nextOther = [];
+
   for (const rawId of prevOther) {
     const id = String(rawId || '').trim().toLowerCase();
+
     if (!id || id === normalizedId) continue;
+
     if (isGoalCompatible(id, profile) && !nextOther.includes(id)) {
       nextOther.push(id);
     }
@@ -459,23 +530,36 @@ export function selectPrimaryGoalState(selectionState = {}, goalId, profile) {
 }
 
 /**
- * Toggle a compatible secondary goal without ever duplicating or mutating the active Primary Goal.
+ * Toggle a compatible secondary goal without ever duplicating or mutating
+ * the active Primary Goal.
  */
 export function toggleOtherGoalState(selectionState = {}, goalId, profile) {
   const normalizedId = String(goalId || '').trim().toLowerCase();
   const currentPrimary = String(selectionState?.primaryGoal || '').trim().toLowerCase();
+
   const prevOther = Array.isArray(selectionState?.otherGoals)
-    ? [...new Set(selectionState.otherGoals.map((g) => String(g || '').trim().toLowerCase()).filter(Boolean))]
+    ? [...new Set(
+      selectionState.otherGoals.map((g) => String(g || '').trim().toLowerCase()).filter(Boolean)
+    )]
     : [];
 
-  if (!normalizedId || normalizedId === currentPrimary || !isGoalCompatible(normalizedId, profile)) {
+  if (
+    !normalizedId
+    || normalizedId === currentPrimary
+    || !isGoalCompatible(normalizedId, profile)
+  ) {
     return {
       primaryGoal: currentPrimary,
-      otherGoals: prevOther.filter((id) => id !== currentPrimary && isGoalCompatible(id, profile)),
+      otherGoals: prevOther.filter(
+        (id) => id !== currentPrimary && isGoalCompatible(id, profile)
+      ),
     };
   }
 
-  const cleanOther = prevOther.filter((id) => id !== currentPrimary && isGoalCompatible(id, profile));
+  const cleanOther = prevOther.filter(
+    (id) => id !== currentPrimary && isGoalCompatible(id, profile)
+  );
+
   const nextOther = cleanOther.includes(normalizedId)
     ? cleanOther.filter((id) => id !== normalizedId)
     : [...cleanOther, normalizedId];
@@ -497,6 +581,7 @@ export function buildGoalStoragePayload(selectionState = {}, profile) {
     },
     profile
   );
+
   return {
     goal: reconciled.primaryGoal,
     other_goals: reconciled.otherGoals,

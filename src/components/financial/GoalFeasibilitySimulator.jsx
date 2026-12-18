@@ -1,3 +1,4 @@
+import { useLanguage } from '../../context/LanguageContext';
 import React, { useState, useMemo } from 'react';
 import { 
   Target, 
@@ -34,6 +35,7 @@ export const GoalFeasibilitySimulator = ({
   onSaveGoal = null,
   overrideFinancialHealth = null
 }) => {
+  const { t } = useLanguage();
   // 1. Read available monthly surplus and emergency cushion from sessionStorage (or live override)
   // If data is missing, malformed, or does not contain a declared income, do NOT substitute a positive default.
   const financialHealthContext = useMemo(() => {
@@ -453,7 +455,7 @@ export const GoalFeasibilitySimulator = ({
         <div>
           <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#E7F1EB] border border-[#D5E4DC] text-[#176B50] text-xs font-mono font-medium mb-2">
             <Target className="w-3.5 h-3.5 text-[#176B50]" />
-            <span>Goal Feasibility & Surplus Simulator</span>
+            <span>{t('financial.goalSimulator')}</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-bold text-[#202B26] tracking-tight font-serif">
             {goalName} Planning
@@ -477,12 +479,12 @@ export const GoalFeasibilitySimulator = ({
             {planSavedNotice ? (
               <>
                 <CheckCircle2 className="w-3.5 h-3.5 text-white" />
-                <span>Plan Saved to Session</span>
+                <span>{t('financial.savedSession')}</span>
               </>
             ) : (
               <>
                 <Save className="w-3.5 h-3.5" />
-                <span>Save Simulation Plan</span>
+                <span>{t('financial.savePlan')}</span>
               </>
             )}
           </button>
@@ -517,7 +519,7 @@ export const GoalFeasibilitySimulator = ({
         <div className="lg:col-span-6 space-y-4">
           <div className="text-xs font-mono font-bold uppercase tracking-wider text-[#66736C] mb-1 flex items-center gap-1.5">
             <Calculator className="w-3.5 h-3.5 text-[#176B50]" />
-            <span>Goal Parameters</span>
+            <span>{t('financial.goalParameters')}</span>
           </div>
 
           {/* Target Amount */}
@@ -744,7 +746,7 @@ export const GoalFeasibilitySimulator = ({
         <div className="lg:col-span-6 space-y-4">
           <div className="text-xs font-mono font-bold uppercase tracking-wider text-[#66736C] mb-1 flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-[#176B50]" />
-            <span>Feasibility & Surplus Evaluation</span>
+            <span>{t('financial.evaluate')}</span>
           </div>
 
           {/* Primary Feasibility Output Card */}

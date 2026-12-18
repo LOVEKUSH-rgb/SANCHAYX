@@ -60,7 +60,8 @@
     "trustFramework": "विश्वास चौकट",
     "verifiedOfficialSources": "सत्यापित अधिकृत स्रोत",
     "central": "केंद्रीय",
-    "catalogHighlights": "कॅटलॉग ठळक वैशिष्ट्ये"
+    "catalogHighlights": "कॅटलॉग ठळक वैशिष्ट्ये",
+    "freeBenefits21": "21+ सक्रिय मोफत लाभ"
   },
   "featuredSchemes": {
     "exploreTitle": "शासकीय योजना पहा",
@@ -477,7 +478,8 @@
     "eligibleResult": "तुम्ही पात्र आहात!",
     "ineligibleResult": "वैधानिक आवश्यकता पूर्ण झाली नाही",
     "reviewResult": "पुनरावलोकन आवश्यक",
-    "statCount": "🎁 21 सक्रिय मोफत योजना"
+    "statCount": "🎁 21 सक्रिय मोफत योजना",
+    "viewAllButton": "सर्व 21 सक्रिय मोफत लाभ पहा →"
   },
   "auth": {
     "citizenLogin": "नागरिक लॉगिन",
@@ -678,5 +680,52 @@
     "title": "Zero sponsored products. 100% official gazette data.",
     "subtitle": "SANCHAY कोणतीही आर्थिक उत्पादने विकत नाही किंवा कमिशन घेत नाही. प्रत्येक योजना थेट अधिकृत मंत्रालयाच्या पोर्टल आणि राजपत्रांशी पडताळलेली आहे.",
     "viewSources": "सर्व Verified Sources पहा →"
+  },
+  "financial": {
+    "title": "स्मार्ट बजेट आणि आर्थिक स्थैर्य प्रणाली",
+    "intro": "पारदर्शक रोख प्रवाह विश्लेषण आणि आर्थिक स्थैर्याचे मूल्यांकन. 50/30/20 बजेट, उपलब्ध बचत आणि 100 गुणांचा आरोग्य स्कोअर पाहा.",
+    "budgetPlanner": "बजेट नियोजक",
+    "financialHealth": "आर्थिक आरोग्य",
+    "monthlyBudget": "मासिक बजेट नियोजक",
+    "planCashflow": "तुमच्या मासिक रोख प्रवाहाचे नियोजन करा",
+    "cashflowIntro": "मासिक उत्पन्न, घरखर्च आणि कर्जाचे EMI व्यवस्थित करून बचतीची क्षमता जाणून घ्या.",
+    "fillSample": "नमुना माहिती भरा",
+    "resetFields": "माहिती रीसेट करा",
+    "income": "घराचे मासिक निव्वळ उत्पन्न",
+    "basicExpenses": "मासिक आवश्यक खर्च",
+    "personalExpenses": "वैयक्तिक आणि मनोरंजन खर्च",
+    "loanPayments": "कर्ज आणि EMI देयके",
+    "emergencySavings": "आपत्कालीन बचत",
+    "incomeAllocation": "तुमच्या मासिक उत्पन्नाचे वाटप",
+    "insuranceStatus": "विमा संरक्षण स्थिती",
+    "lifeInsurance": "जीवन विमा (टर्म / LIC)",
+    "healthInsurance": "आरोग्य विमा (मेडिक्लेम)",
+    "financialScore": "आर्थिक स्थैर्य गुण",
+    "pendingInputs": "माहिती बाकी आहे",
+    "compositeGrade": "एकत्रित आरोग्य श्रेणी",
+    "resiliencePillars": "स्थैर्याचे चार आधार (प्रत्येकी 25 गुण)",
+    "surplusCapacity": "शिल्लक बचत क्षमता",
+    "emergencyRunway": "आपत्कालीन निधी कालावधी",
+    "emiRatio": "EMI कर्ज प्रमाण",
+    "protectionBuffer": "विमा संरक्षण",
+    "goalSimulator": "ध्येय व्यवहार्यता आणि बचत सिम्युलेटर",
+    "goalParameters": "ध्येय तपशील",
+    "savePlan": "योजना जतन करा",
+    "savedSession": "योजना या सत्रात जतन केली",
+    "evaluate": "ध्येय व्यवहार्यता आणि बचत मूल्यांकन",
+    "availableSurplus": "उपलब्ध मासिक बचत",
+    "essentialRunway": "आवश्यक आपत्कालीन निधी कालावधी",
+    "suggestedAllocation": "सुचवलेले ध्येय वाटप",
+    "nextSteps": "पुढील पावले",
+    "backToBudget": "बजेट नियोजकाकडे परत जा",
+    "findSchemes": "माझ्यासाठी योजना शोधा",
+    "signInSave": "जतन करण्यासाठी लॉग इन करा",
+    "saveProfile": "प्रोफाइलमध्ये जतन करा",
+    "saving": "जतन होत आहे...",
+    "brand": "संचय आर्थिक मार्गदर्शन",
+    "stepLabel": "टप्पा 2: स्मार्ट बजेट आणि आरोग्य",
+    "viewBreakdown": "आर्थिक आरोग्याचा संपूर्ण तपशील पाहा",
+    "enterDetails": "आर्थिक स्थैर्य गुण मिळवण्यासाठी तुमची आर्थिक माहिती भरा.",
+    "enterIncomeHint": "सत्यापित आर्थिक स्थैर्य गुण मिळवण्यासाठी बजेट नियोजकामध्ये मासिक उत्पन्न आणि खर्च भरा."
   }
 }

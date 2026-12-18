@@ -61,7 +61,9 @@ function getRequiredProfileFields(schemes) {
 
   if (!anyIncomeLimit) config.showIncome = false;
   if (!anySpecificOcc) config.showOccupation = false;
-  if (!anyStateReq) config.showState = false; // We can hide State if no scheme requires it
+  // State is a core discovery input: state schemes and central schemes available in a
+  // selected state cannot be discovered reliably if the field is hidden by mock data.
+  config.showState = true;
   
   if (allSameGender && requiredGender !== 'mixed' && requiredGender !== 'any' && requiredGender !== 'all') {
      config.showGender = false;

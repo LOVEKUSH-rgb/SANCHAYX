@@ -386,7 +386,15 @@ def test_minor_recommendations_adapt_across_primary_goals_and_stay_consistent():
     wealth_res = _post_rec(minor_female, goal="wealth", preferences=prefs)
     wealth_ids = [r["scheme_id"] for r in wealth_res["recommendations"]]
     assert {"ppf_001", "fin_po_rd_001", "nsc_001"} <= set(wealth_ids)
-    assert set(wealth_ids).isdisjoint({"edu_samagra_shiksha_001", "hlth_rbsk_001"})
+    assert set(wealth_ids).isdisjoint({
+        "edu_samagra_shiksha_001",
+        "hlth_rbsk_001",
+        "pmjdy_001",
+        "hlth_abdm_001",
+        "fin_ippb_account_001",
+        "pomis_001",
+        "wmn_mahila_ehaat_001",
+    })
 
     # 4. Child + Marriage permits eligible female <=10 (ssy_001), denies female >10 and male child
     marriage_girl_ok = _post_rec(minor_female, goal="marriage", preferences=prefs)

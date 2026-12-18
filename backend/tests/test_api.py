@@ -8,9 +8,16 @@ if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
 from app.main import app
+from app.routers.schemes import _normalized_verification_status
 from seed_data import seed_database
 
 client = TestClient(app)
+
+
+def test_missing_verification_status_defaults_to_review_required():
+    assert _normalized_verification_status({"scheme_id": "missing-status"}) == "review_required"
+    assert _normalized_verification_status({"verification": {"status": "REVIEW_REQUIRED"}}) == "review_required"
+    assert _normalized_verification_status({"verification_status": "VERIFIED"}) == "verified"
 
 
 @pytest.fixture(autouse=True)
@@ -60,6 +67,35 @@ def test_search_schemes():
     schemes = res.json()
     assert len(schemes) >= 1
     assert any(s["scheme_id"] in ["ppf_001", "ppf"] for s in schemes)
+
+
+def test_scheme_detail_missing_verification_defaults_to_review_required(monkeypatch):
+    from app.routers import schemes as schemes_router
+
+    class FakeSchemesCollection:
+        def find_one(self, query):
+            return {
+                "scheme_id": "test_missing_verification_detail",
+                "name": {"en": "Test Scheme Without Verification"},
+                "category": "EDUCATION",
+                "benefits": {},
+                "financial": {},
+                "ownership": {},
+                "eligibility": {},
+                "status": {},
+            }
+
+    monkeypatch.setattr(
+        schemes_router,
+        "get_schemes_collection",
+        lambda: FakeSchemesCollection(),
+    )
+
+    response = client.get("/api/schemes/test_missing_verification_detail")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["verification_status"] == "review_required"
+    assert data["verified"] is False
 
 
 def test_get_scheme_by_id():
@@ -190,3 +226,152 @@ def test_pre_deployment_audit_requires_admin_auth(monkeypatch):
         assert "audit_results" in body
     finally:
         users_col.delete_many({"email": {"$regex": r"^test_user_[ab]_\d+@sanchaytest\.org$"}})
+
+def test_scheme_search_lifecycle_filter_matches_frontend_historical_states(monkeypatch):
+    from app.services import scheme_search
+
+    captured = {}
+
+    class FakeCursor:
+        def skip(self, _value):
+            return self
+        def limit(self, _value):
+            return self
+        def __iter__(self):
+            return iter([])
+
+    class FakeSchemesCollection:
+        def count_documents(self, query):
+            captured["query"] = query
+            return 0
+        def find(self, query):
+            captured["query"] = query
+            return FakeCursor()
+
+    def contains_clause(value, expected):
+        if value == expected:
+            return True
+        if isinstance(value, dict):
+            return any(contains_clause(child, expected) for child in value.values())
+        if isinstance(value, list):
+            return any(contains_clause(child, expected) for child in value)
+        return False
+
+    monkeypatch.setattr(scheme_search, "get_schemes_collection", lambda: FakeSchemesCollection())
+
+    scheme_search.search_schemes(active_only=True, include_legacy=False)
+    default_query = captured["query"]
+    assert contains_clause(default_query, {"status.lifecycle_status": {"$in": [
+        "closed_to_new_applicants", "superseded", "discontinued", "legacy"
+    ]}})
+    assert contains_clause(default_query, {"lifecycle_status": {"$in": [
+        "closed_to_new_applicants", "superseded", "discontinued", "legacy"
+    ]}})
+    assert contains_clause(default_query, {"operational_status": {"$in": [
+        "closed_to_new_applicants", "superseded", "discontinued"
+    ]}})
+    assert contains_clause(default_query, {"$nor": [{
+        "$or": [
+            {"status.legacy": True}, {"legacy": True},
+            {"status.active": False}, {"active": False},
+            {"status.lifecycle_status": {"$in": ["closed_to_new_applicants", "superseded", "discontinued", "legacy"]}},
+            {"lifecycle_status": {"$in": ["closed_to_new_applicants", "superseded", "discontinued", "legacy"]}},
+            {"operational_status": {"$in": ["closed_to_new_applicants", "superseded", "discontinued"]}},
+        ]
+    }]})
+
+    scheme_search.search_schemes(active_only=True, include_legacy=True)
+    historical_query = captured["query"]
+    assert contains_clause(historical_query, {"status.legacy": True})
+    assert contains_clause(historical_query, {"lifecycle_status": {"$in": [
+        "closed_to_new_applicants", "superseded", "discontinued", "legacy"
+    ]}})
+
+
+def test_scheme_search_can_include_historical_records_when_active_filter_disabled(monkeypatch):
+    from app.services import scheme_search
+
+    captured = {}
+    class FakeCursor:
+        def skip(self, _value): return self
+        def limit(self, _value): return self
+        def __iter__(self): return iter([])
+    class FakeCollection:
+        def count_documents(self, query):
+            captured["query"] = query
+            return 0
+        def find(self, query):
+            captured["query"] = query
+            return FakeCursor()
+
+    monkeypatch.setattr(scheme_search, "get_schemes_collection", lambda: FakeCollection())
+    scheme_search.search_schemes(active_only=False, include_legacy=True)
+    assert captured["query"] == {}
+def test_inmemory_collection_supports_nor_operator_and_lifecycle_search(monkeypatch, tmp_path):
+    from app.database import InMemoryMongoCollection
+    from app.services import scheme_search
+
+    collection = InMemoryMongoCollection(
+        filename=tmp_path / "lifecycle_nor_test.json",
+        primary_key="scheme_id",
+    )
+    collection.insert_many([
+        {
+            "scheme_id": "active_test",
+            "status": {"active": True, "legacy": False, "lifecycle_status": "active"},
+        },
+        {
+            "scheme_id": "discontinued_test",
+            "status": {"active": False, "legacy": True, "lifecycle_status": "discontinued"},
+        },
+        {
+            "scheme_id": "superseded_test",
+            "status": {"active": False, "legacy": False, "lifecycle_status": "superseded"},
+        },
+    ])
+
+    monkeypatch.setattr(scheme_search, "get_schemes_collection", lambda: collection)
+
+    default_results, default_total = scheme_search.search_schemes(
+        active_only=True,
+        include_legacy=False,
+        page_size=20,
+    )
+    assert default_total == 1
+    assert [item["scheme_id"] for item in default_results] == ["active_test"]
+
+    historical_results, historical_total = scheme_search.search_schemes(
+        active_only=True,
+        include_legacy=True,
+        page_size=20,
+    )
+    assert historical_total == 3
+    assert {item["scheme_id"] for item in historical_results} == {
+        "active_test", "discontinued_test", "superseded_test"
+    }
+
+    all_results, all_total = scheme_search.search_schemes(
+        active_only=False,
+        include_legacy=True,
+        page_size=20,
+    )
+    assert all_total == 3
+    assert len(all_results) == 3
+
+
+def test_inmemory_collection_nor_matches_mongo_semantics(tmp_path):
+    from app.database import InMemoryMongoCollection
+
+    collection = InMemoryMongoCollection(
+        filename=tmp_path / "nor_operator_test.json",
+        primary_key="scheme_id",
+    )
+    collection.insert_many([
+        {"scheme_id": "keep", "status": {"active": True}},
+        {"scheme_id": "exclude", "status": {"active": False}},
+        {"scheme_id": "missing"},
+    ])
+
+    query = {"$nor": [{"status.active": False}]}
+    assert collection.count_documents(query) == 2
+    assert {item["scheme_id"] for item in collection.find(query)} == {"keep", "missing"}

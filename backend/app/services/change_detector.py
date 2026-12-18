@@ -25,6 +25,10 @@ def _extract_primary_signals(extraction: Dict[str, Any]) -> Dict[str, List[Dict[
         "incomes": list(sigs.get("incomes") or []),
         "deadlines": list(sigs.get("deadlines") or []),
         "documents": list(sigs.get("documents") or []),
+        "eligibility_criteria": list(sigs.get("eligibility_criteria") or []),
+        "application_process": list(sigs.get("application_process") or []),
+        "departments": list(sigs.get("departments") or []),
+        "jurisdictions": list(sigs.get("jurisdictions") or []),
     }
 
 
@@ -270,6 +274,10 @@ def detect_extraction_changes(
         "incomes": [],
         "deadlines": [],
         "documents": [],
+        "eligibility_criteria": [],
+        "application_process": [],
+        "departments": [],
+        "jurisdictions": [],
     }
 
     signal_specs = (
@@ -281,6 +289,10 @@ def detect_extraction_changes(
         ("incomes", CandidateChangeType.ELIGIBILITY_INCOME.value, "eligibility.income_limit", CandidateRiskLevel.HIGH.value, 0.85),
         ("deadlines", CandidateChangeType.DEADLINE_DATE.value, "status.deadline_date", CandidateRiskLevel.MEDIUM.value, 0.82),
         ("documents", CandidateChangeType.REQUIRED_DOCUMENTS.value, "required_documents", CandidateRiskLevel.MEDIUM.value, 0.80),
+        ("eligibility_criteria", CandidateChangeType.ELIGIBILITY_CRITERIA.value, "eligibility.criteria", CandidateRiskLevel.HIGH.value, 0.78),
+        ("application_process", CandidateChangeType.APPLICATION_PROCEDURE.value, "application_process", CandidateRiskLevel.MEDIUM.value, 0.72),
+        ("departments", CandidateChangeType.PORTAL_CONTENT_CHANGE.value, "ownership.department", CandidateRiskLevel.MEDIUM.value, 0.75),
+        ("jurisdictions", CandidateChangeType.PORTAL_CONTENT_CHANGE.value, "ownership.jurisdiction", CandidateRiskLevel.HIGH.value, 0.72),
     )
 
     for sig_key, change_type, field_path, risk, conf in signal_specs:
@@ -310,7 +322,7 @@ def detect_extraction_changes(
 
         # Baseline snapshot (no previous_extraction)
         if previous_extraction is None and sig_key != "lifecycle_cues":
-            if sig_key in ("fees", "ambiguous_amounts"):
+            if sig_key in ("fees", "ambiguous_amounts", "eligibility_criteria", "application_process", "departments", "jurisdictions"):
                 continue
             for item in added[:2]:
                 detected.append(

@@ -65,6 +65,73 @@ def run_lic_api_suite():
     print("✓ Test 2 Passed: Single plan retrieved successfully by ID and Number.")
 
     # -------------------------------------------------------------
+
+    # -------------------------------------------------------------
+    # Test 2C: LIC Translation Safety and Language Support
+    # -------------------------------------------------------------
+    print("Test 2C: LIC multilingual endpoints and translation safety...")
+
+    from unittest.mock import patch
+
+    original_response = client.get("/api/v1/lic/plans/LIC-003")
+    assert original_response.status_code == 200
+    original = original_response.json()
+
+    # List endpoint must use cache only, never generate translations.
+    with patch("app.routers.lic.get_cached_translation", return_value=None), \
+         patch("app.routers.lic.translate_content") as mock_translate:
+        response = client.get("/api/v1/lic/plans?language=hi")
+        assert response.status_code == 200, response.text
+        localized_list = response.json()
+        assert len(localized_list) == 38
+        assert localized_list[0].get("display_language") == "hi"
+        mock_translate.assert_not_called()
+
+    # Detail endpoint may generate missing translations.
+    def fake_translation(text, **kwargs):
+        return {
+            "text": "TEST_TRANSLATION " + text,
+            "status": "generated_unreviewed",
+            "review_required": True,
+        }
+
+    with patch("app.routers.lic.get_cached_translation", return_value=None), \
+         patch("app.routers.lic.translate_content", side_effect=fake_translation) as mock_translate:
+        response = client.get("/api/v1/lic/plans/LIC-003?language=hi")
+        assert response.status_code == 200, response.text
+        localized = response.json()
+
+        assert localized.get("display_language") == "hi"
+        assert localized.get("translation_status", {}).get("review_required") is True
+        assert localized.get("plan_name", "").startswith("TEST_TRANSLATION ")
+        assert localized.get("plan_number") == original.get("plan_number")
+        assert localized.get("uin") == original.get("uin")
+
+        for key in (
+            "age_rules",
+            "eligibility_rules",
+            "premium_rules",
+            "policy_term",
+            "premium_payment_term",
+        ):
+            assert localized.get(key) == original.get(key), (
+                f"LIC translation changed protected field: {key}"
+            )
+
+        assert mock_translate.called
+
+    # English must remain exactly unchanged.
+    english_response = client.get("/api/v1/lic/plans/LIC-003?language=en")
+    assert english_response.status_code == 200
+    assert english_response.json() == original
+
+    # Unsupported languages must be rejected.
+    assert client.get("/api/v1/lic/plans?language=fr").status_code == 400
+    assert client.get("/api/v1/lic/plans/LIC-003?language=fr").status_code == 400
+
+    passed_count += 1
+    print("Test 2C Passed: LIC translation and protected-field checks.")
+
     # Test 3: Invalid Plan ID (404 Not Found)
     # -------------------------------------------------------------
     print("Test 3: GET /api/v1/lic/plans/INVALID-99999 (404 Expectation)...")

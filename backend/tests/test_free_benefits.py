@@ -268,3 +268,124 @@ if __name__ == "__main__":
     test_deterministic_eligibility_engine_cases()
     test_sakhi_free_benefits_retrieval()
     print("All 22 Free Benefits expansion tests passed successfully!")
+
+
+def test_free_benefits_translation_safety_and_language_support(monkeypatch):
+    from app.routers import free_benefits as router_module
+
+    # English remains byte-for-byte equivalent at the JSON response level.
+    baseline = client.get("/api/v1/free-benefits/CENTRAL-PMGKAY")
+    explicit_en = client.get(
+        "/api/v1/free-benefits/CENTRAL-PMGKAY?language=en"
+    )
+    assert baseline.status_code == 200
+    assert explicit_en.status_code == 200
+    assert explicit_en.json() == baseline.json()
+
+    # A list request must never generate missing translations.
+    generated_calls = []
+
+    def unexpected_generation(*args, **kwargs):
+        generated_calls.append((args, kwargs))
+        raise AssertionError("List endpoint must not generate translations")
+
+    monkeypatch.setattr(
+        router_module, "get_cached_translation", lambda *a, **k: None
+    )
+    monkeypatch.setattr(
+        router_module, "translate_content", unexpected_generation
+    )
+
+    hindi_list = client.get("/api/v1/free-benefits?language=hi")
+    assert hindi_list.status_code == 200
+    assert len(hindi_list.json()) == 21
+    assert hindi_list.json()[0]["display_language"] == "hi"
+    assert hindi_list.json()[0]["translation_status"]["fields"] == {}
+    assert generated_calls == []
+
+    # Detail may generate translations, but only for the four approved
+    # descriptive fields. Rule data, amounts, IDs and metadata stay intact.
+    translated_fields = []
+
+    def fake_translation(text, **kwargs):
+        translated_fields.append(kwargs["field_name"])
+        return {
+            "text": "TEST_TRANSLATION",
+            "status": "generated_unreviewed",
+            "review_required": True,
+        }
+
+    monkeypatch.setattr(
+        router_module, "translate_content", fake_translation
+    )
+
+    hindi_detail = client.get(
+        "/api/v1/free-benefits/CENTRAL-PMGKAY?language=hi"
+    )
+    assert hindi_detail.status_code == 200
+    localized = hindi_detail.json()
+    original = baseline.json()
+
+    expected_fields = {
+        "name", "benefit", "eligibility_text", "application_steps"
+    }
+    assert set(translated_fields) == expected_fields
+    for field in expected_fields:
+        assert localized[field] == "TEST_TRANSLATION"
+
+    protected_fields = set(original) - expected_fields - {
+        "display_language", "translation_status"
+    }
+    for field in protected_fields:
+        assert localized[field] == original[field], (
+            f"Protected field changed: {field}"
+        )
+
+    assert localized["display_language"] == "hi"
+    assert localized["translation_status"]["review_required"] is True
+    assert all(
+        value == "generated_unreviewed"
+        for value in localized["translation_status"]["fields"].values()
+    )
+    assert localized["translation_status"]["source_fallback"] is False
+
+    # Gemini/provider failure must not break detail retrieval or replace
+    # authoritative source-language content with an error or empty value.
+    monkeypatch.setattr(
+        router_module, "get_cached_translation", lambda *a, **k: None
+    )
+
+    def failed_translation(*args, **kwargs):
+        raise RuntimeError("simulated Gemini outage")
+
+    monkeypatch.setattr(router_module, "translate_content", failed_translation)
+    fallback_response = client.get(
+        "/api/v1/free-benefits/CENTRAL-PMGKAY?language=hi"
+    )
+    assert fallback_response.status_code == 200
+    fallback = fallback_response.json()
+    for field in expected_fields:
+        assert fallback[field] == original[field]
+        assert fallback["translation_status"]["fields"][field] == "source"
+    assert fallback["translation_status"]["review_required"] is False
+    assert fallback["translation_status"]["source_fallback"] is True
+
+    # Translation-cache failure must also be non-fatal.
+    def failed_cache(*args, **kwargs):
+        raise RuntimeError("simulated translation cache outage")
+
+    monkeypatch.setattr(router_module, "get_cached_translation", failed_cache)
+    cache_fallback_response = client.get(
+        "/api/v1/free-benefits/CENTRAL-PMGKAY?language=hi"
+    )
+    assert cache_fallback_response.status_code == 200
+    assert cache_fallback_response.json()["name"] == original["name"]
+    assert cache_fallback_response.json()["translation_status"]["source_fallback"] is True
+
+    # Unsupported languages are rejected on both endpoints.
+    assert client.get(
+        "/api/v1/free-benefits?language=fr"
+    ).status_code == 400
+    assert client.get(
+        "/api/v1/free-benefits/CENTRAL-PMGKAY?language=fr"
+    ).status_code == 400

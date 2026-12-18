@@ -145,34 +145,72 @@ class SanchayComprehensiveQAAudit(unittest.TestCase):
     # PHASE 4, 5, 6: GOVERNMENT SCHEME RULE ENGINE & BOUNDARY TESTING
     # =========================================================================
     def test_04_government_engine_age_boundary_testing(self):
-        """[Phase 4 & 5] Test age boundaries (Limit-1, Limit, Limit+1) on APY, PM-SYM, and SCSS."""
-        # Atal Pension Yojana (APY) min_age=18, max_age=40
-        apy_scheme = next((s for s in self.all_schemes if "apy" in str(s.get("scheme_id", "")).lower() or "atal pension" in str(s.get("name", "")).lower()), None)
+        """Test APY age boundaries while respecting its taxpayer condition."""
+        apy_scheme = next(
+            (
+                s for s in self.all_schemes
+                if "apy" in str(s.get("scheme_id", "")).lower()
+                or "atal pension" in str(s.get("name", "")).lower()
+            ),
+            None,
+        )
         self.assertIsNotNone(apy_scheme)
 
-        # Age 17 (Min-1) -> INELIGIBLE
-        res_17 = evaluate_eligibility(apy_scheme, UserProfile(age=17, gender="male", residency_status="resident", occupation="worker"))
+        # Age 17: below minimum age, regardless of taxpayer information.
+        res_17 = evaluate_eligibility(
+            apy_scheme,
+            UserProfile(age=17, gender="male", residency_status="resident", occupation="worker"),
+        )
         self.assertEqual(res_17.status, "INELIGIBLE")
 
-        # Age 18 (Min) -> ELIGIBLE
-        res_18 = evaluate_eligibility(apy_scheme, UserProfile(age=18, gender="male", residency_status="resident", occupation="worker"))
-        self.assertEqual(res_18.status, "ELIGIBLE")
+        # Ages 18?40: eligible when the applicant confirms they have
+        # never been an income-tax payer.
+        for age in (18, 19, 39, 40):
+            with self.subTest(age=age):
+                result = evaluate_eligibility(
+                    apy_scheme,
+                    UserProfile(
+                        age=age,
+                        gender="male",
+                        residency_status="resident",
+                        occupation="worker",
+                        is_income_tax_payer=False,
+                    ),
+                )
+                self.assertEqual(result.status, "ELIGIBLE")
 
-        # Age 19 (Min+1) -> ELIGIBLE
-        res_19 = evaluate_eligibility(apy_scheme, UserProfile(age=19, gender="male", residency_status="resident", occupation="worker"))
-        self.assertEqual(res_19.status, "ELIGIBLE")
-
-        # Age 39 (Max-1) -> ELIGIBLE
-        res_39 = evaluate_eligibility(apy_scheme, UserProfile(age=39, gender="male", residency_status="resident", occupation="worker"))
-        self.assertEqual(res_39.status, "ELIGIBLE")
-
-        # Age 40 (Max) -> ELIGIBLE
-        res_40 = evaluate_eligibility(apy_scheme, UserProfile(age=40, gender="male", residency_status="resident", occupation="worker"))
-        self.assertEqual(res_40.status, "ELIGIBLE")
-
-        # Age 41 (Max+1) -> INELIGIBLE
-        res_41 = evaluate_eligibility(apy_scheme, UserProfile(age=41, gender="male", residency_status="resident", occupation="worker"))
+        # Age 41: above maximum age.
+        res_41 = evaluate_eligibility(
+            apy_scheme,
+            UserProfile(
+                age=41,
+                gender="male",
+                residency_status="resident",
+                occupation="worker",
+                is_income_tax_payer=False,
+            ),
+        )
         self.assertEqual(res_41.status, "INELIGIBLE")
+
+        # Age 18 with unknown taxpayer status must not be assumed eligible.
+        res_unknown = evaluate_eligibility(
+            apy_scheme,
+            UserProfile(age=18, gender="male", residency_status="resident", occupation="worker"),
+        )
+        self.assertEqual(res_unknown.status, "REVIEW_REQUIRED")
+
+        # An existing or former income-tax payer cannot newly join APY.
+        res_taxpayer = evaluate_eligibility(
+            apy_scheme,
+            UserProfile(
+                age=18,
+                gender="male",
+                residency_status="resident",
+                occupation="worker",
+                is_income_tax_payer=True,
+            ),
+        )
+        self.assertEqual(res_taxpayer.status, "INELIGIBLE")
 
     def test_05_government_engine_income_and_gender_boundaries(self):
         """[Phase 4 & 5] Test income boundaries and gender rules (Sukanya Samriddhi girl child <=10)."""

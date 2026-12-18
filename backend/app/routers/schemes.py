@@ -5,6 +5,9 @@ from app.database import get_schemes_collection
 from app.schemas import SchemeSchema
 from app.services.scheme_search import search_schemes
 from app.services.serialization import sanitize_mongo_value
+from app.services.translation_service import (
+    SUPPORTED_TRANSLATION_LANGUAGES, get_cached_translation, translate_content,
+)
 
 router = APIRouter(prefix="/schemes", tags=["Schemes & Catalog"])
 
@@ -25,6 +28,75 @@ MASTER_CATEGORIES = [
 ]
 
 
+def _normalized_verification_status(scheme: Dict[str, Any]) -> str:
+    """Return a conservative status; missing verification evidence is not verified."""
+    verification = scheme.get("verification")
+    verification = verification if isinstance(verification, dict) else {}
+    raw_status = scheme.get("verification_status") or verification.get("status") or "review_required"
+    return str(raw_status).strip().lower() or "review_required"
+
+
+def _localized_scheme_fields(scheme: Dict[str, Any], language: str, *, generate_missing: bool) -> Dict[str, Any]:
+    """Resolve display fields without modifying the approved scheme catalog."""
+    name_obj = scheme.get("name", {})
+    name_obj = name_obj if isinstance(name_obj, dict) else {"en": str(name_obj)}
+    scheme_id = str(scheme.get("scheme_id") or scheme.get("id") or "unknown")
+    name_en = str(name_obj.get("en") or "")
+    description_en = str(
+        scheme.get("description")
+        or (scheme.get("benefits") or {}).get("summary")
+        or scheme.get("short_description")
+        or f"Government of India verified {scheme.get('category')} scheme."
+    )
+    name_result = {"text": name_en, "status": "source", "review_required": False}
+    description_result = {"text": description_en, "status": "source", "review_required": False}
+
+    if language != "en":
+        curated_name = name_obj.get(language)
+        if curated_name:
+            name_result = {"text": str(curated_name), "status": "curated", "review_required": False}
+        else:
+            cached_name = get_cached_translation(
+                name_en, target_language=language, content_type="scheme",
+                content_id=scheme_id, field_name="name",
+            )
+            if cached_name:
+                name_result = cached_name
+            elif generate_missing and name_en:
+                try:
+                    name_result = translate_content(
+                        name_en, target_language=language, content_type="scheme",
+                        content_id=scheme_id, field_name="name", sensitive=True,
+                    )
+                except Exception:
+                    pass
+
+        cached_description = get_cached_translation(
+            description_en, target_language=language, content_type="scheme",
+            content_id=scheme_id, field_name="description",
+        )
+        if cached_description:
+            description_result = cached_description
+        elif generate_missing and description_en:
+            try:
+                description_result = translate_content(
+                    description_en, target_language=language, content_type="scheme",
+                    content_id=scheme_id, field_name="description", sensitive=True,
+                )
+            except Exception:
+                pass
+
+    return {
+        "name": name_result["text"] or name_en,
+        "description": description_result["text"] or description_en,
+        "translation_status": {
+            "name": name_result.get("status", "source"),
+            "description": description_result.get("status", "source"),
+            "review_required": bool(name_result.get("review_required") or description_result.get("review_required")),
+        },
+    }
+
+
 @router.get("", response_model=List[Dict[str, Any]])
 def get_all_schemes(
     category: Optional[str] = Query(None, description="Filter by category (SAVINGS, PENSION, INSURANCE, etc.)"),
@@ -38,8 +110,12 @@ def get_all_schemes(
     include_legacy: bool = Query(False, description="Include historical closed/superseded schemes with lifecycle notices"),
     compact: bool = Query(False, description="Omit duplicate raw scheme doc from list response for faster catalog loads"),
     page: int = Query(1, ge=1),
-    limit: int = Query(300, ge=1, le=1000)
+    limit: int = Query(300, ge=1, le=1000),
+    language: str = "en"
 ):
+    language = language.lower().strip()
+    if language not in SUPPORTED_TRANSLATION_LANGUAGES:
+        raise HTTPException(status_code=400, detail="Unsupported language; expected en, hi, mr, bn, or te.")
     if level and level.strip().lower() not in {"all", "central", "state", "ut"}:
         raise HTTPException(status_code=400, detail="Invalid level; expected one of central, state, ut.")
 
@@ -71,6 +147,7 @@ def get_all_schemes(
         elig = s.get("eligibility", {}) if isinstance(s.get("eligibility"), dict) else {}
 
         desc = s.get("description") or ben.get("summary") or s.get("short_description") or f"Government of India verified {s.get('category')} scheme."
+        localized = _localized_scheme_fields(s, language, generate_missing=False)
         authority_val = ownership.get("authority") or s.get("authority") or ownership.get("ministry") or "Government of India"
         raw_url = str(s.get("official_url") or ver.get("official_url") or "https://india.gov.in")
         if "wcd.nic.in/bbbp-schemes" in raw_url:
@@ -84,7 +161,7 @@ def get_all_schemes(
 
         last_verified_val = s.get("last_verified_date") or ver.get("last_verified")
         status_obj = s.get("status", {}) if isinstance(s.get("status"), dict) else {}
-        ver_status_raw = str(s.get("verification_status") or ver.get("status") or "verified").lower()
+        ver_status_raw = _normalized_verification_status(s)
         is_verified_bool = ver_status_raw == "verified"
         image_val = s.get("image")
 
@@ -93,16 +170,20 @@ def get_all_schemes(
         entry = {
             "scheme_id": s.get("scheme_id", s.get("id")),
             "id": s.get("scheme_id", s.get("id")),
-            "name": name_en,
+            "name": localized["name"],
             "name_en": name_en,
             "name_hi": name_hi,
+            "display_name": localized["name"],
+            "display_language": language,
+            "translation_status": localized["translation_status"],
             "short_name": s.get("short_name") or name_en,
             "category": s.get("category"),
             "sub_category": s.get("sub_category"),
             "scheme_type": s.get("scheme_type"),
-            "description": desc,
-            "short_description": desc,
-            "full_description": desc,
+            "description": localized["description"],
+            "description_en": desc,
+            "short_description": localized["description"],
+            "full_description": localized["description"],
             "target_users": s.get("target_users") or s.get("target_groups") or s.get("life_stages", []),
             "target_groups": s.get("target_groups") or s.get("target_users", []),
             "life_stages": s.get("life_stages", []),
@@ -116,7 +197,7 @@ def get_all_schemes(
             "level": ownership.get("level"),
             "official_url": official_url_val,
             "officialSourceUrl": official_url_val,
-            "application_url": s.get("application_url"),
+            "application_url": s.get("application_url") or None,
             "required_documents": s.get("required_documents") or [],
             "freshness": s.get("freshness"),
             "verified": is_verified_bool,
@@ -276,7 +357,13 @@ def get_schemes_stats():
 
 
 @router.get("/{scheme_id}")
-def get_scheme_by_id(scheme_id: str):
+def get_scheme_by_id(
+    scheme_id: str,
+    language: str = "en",
+):
+    language = language.lower().strip()
+    if language not in SUPPORTED_TRANSLATION_LANGUAGES:
+        raise HTTPException(status_code=400, detail="Unsupported language; expected en, hi, mr, bn, or te.")
     col = get_schemes_collection()
     s = col.find_one({"$or": [{"scheme_id": scheme_id}, {"id": scheme_id}, {"short_name": scheme_id}]})
     if not s:
@@ -293,11 +380,12 @@ def get_scheme_by_id(scheme_id: str):
     elig = s.get("eligibility", {}) if isinstance(s.get("eligibility"), dict) else {}
 
     desc = s.get("description") or ben.get("summary") or s.get("short_description") or f"Government of India verified {s.get('category')} scheme."
+    localized = _localized_scheme_fields(s, language, generate_missing=False)
     authority_val = s.get("authority") or ver.get("source_authority") or ownership.get("ministry") or "Government of India"
     official_url_val = s.get("official_url") or ver.get("official_url") or "https://india.gov.in"
     last_verified_val = s.get("last_verified_date") or ver.get("last_verified")
     status_obj = s.get("status", {}) if isinstance(s.get("status"), dict) else {}
-    ver_status_raw = str(s.get("verification_status") or ver.get("status") or "verified").lower()
+    ver_status_raw = _normalized_verification_status(s)
     is_verified_bool = ver_status_raw == "verified"
     image_val = s.get("image")
 
@@ -306,16 +394,20 @@ def get_scheme_by_id(scheme_id: str):
     return sanitize_mongo_value({
         "scheme_id": s.get("scheme_id", s.get("id")),
         "id": s.get("scheme_id", s.get("id")),
-        "name": name_en,
+        "name": localized["name"],
         "name_en": name_en,
         "name_hi": name_hi,
+        "display_name": localized["name"],
+        "display_language": language,
+        "translation_status": localized["translation_status"],
         "short_name": s.get("short_name") or name_en,
         "category": s.get("category"),
         "sub_category": s.get("sub_category"),
         "scheme_type": s.get("scheme_type"),
-        "description": desc,
-        "short_description": desc,
-        "full_description": desc,
+        "description": localized["description"],
+        "description_en": desc,
+        "short_description": localized["description"],
+        "full_description": localized["description"],
         "target_users": s.get("target_users") or s.get("target_groups") or s.get("life_stages", []),
         "target_groups": s.get("target_groups") or s.get("target_users", []),
         "life_stages": s.get("life_stages", []),

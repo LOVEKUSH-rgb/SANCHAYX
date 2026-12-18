@@ -1,3 +1,4 @@
+import { useLanguage } from '../context/LanguageContext';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Navbar } from '../components/layout/Navbar';
 import { Footer } from '../components/layout/Footer';
@@ -74,6 +75,7 @@ const isMatchingLegacyDemoDefaults = (data) => {
 };
 
 export const FinancialHealthPage = () => {
+  const { t } = useLanguage();
   const { user, token, isAuthenticated, openAuthModal } = useAuth();
 
   // Load from session storage or fallback to blank defaults
@@ -275,16 +277,15 @@ export const FinancialHealthPage = () => {
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E7F1EB] border border-[#D5E4DC] text-[#176B50] text-xs font-mono font-medium mb-3">
               <HeartPulse className="w-3.5 h-3.5 text-[#176B50]" />
-              <span>Sanchay Financial Intelligence</span>
+              <span>{t('financial.brand', 'Sanchay Financial Intelligence')}</span>
               <span className="text-[#66736C]/40">|</span>
-              <span className="text-[#176B50] font-semibold">Step 2: Smart Budget & Health</span>
+              <span className="text-[#176B50] font-semibold">{t('financial.stepLabel', 'Step 2: Smart Budget & Health')}</span>
             </div>
             <h1 className="text-2xl sm:text-4xl font-extrabold text-[#202B26] tracking-tight font-serif">
-              Smart Budget & Financial Resilience Engine
+              {t('financial.title')}
             </h1>
             <p className="text-sm sm:text-base text-[#66736C] mt-2 max-w-2xl leading-relaxed">
-              Transparent, deterministic cashflow analysis and resilience evaluation.
-              Calculate your 50/30/20 reference allocations, unallocated surplus, and 100-point Health Score.
+              {t('financial.intro')}
             </p>
           </div>
 
@@ -323,7 +324,7 @@ export const FinancialHealthPage = () => {
                   className="bg-[#E7F1EB] hover:bg-[#D5E4DC] text-[#176B50] hover:text-[#125540] px-3.5 py-1.5 rounded-xl text-xs font-mono font-bold border border-[#D5E4DC] transition-all flex items-center gap-1.5 cursor-pointer"
                 >
                   <Lock className="w-3 h-3 text-[#176B50]" />
-                  <span>Sign In to Save</span>
+                  <span>{t('financial.signInSave')}</span>
                 </button>
               </div>
             )}
@@ -395,7 +396,7 @@ export const FinancialHealthPage = () => {
             }`}
           >
             <Wallet className="w-4 h-4 text-[#176B50]" />
-            <span>1. Budget Planner</span>
+            <span>1. {t('financial.budgetPlanner')}</span>
             <span className="text-[10px] uppercase px-2 py-0.5 rounded-full bg-[#E7F1EB] text-[#176B50] border border-[#D5E4DC]">
               Default
             </span>
@@ -411,7 +412,7 @@ export const FinancialHealthPage = () => {
             }`}
           >
             <HeartPulse className="w-4 h-4 text-[#176B50]" />
-            <span>2. Financial Health</span>
+            <span>2. {t('financial.financialHealth')}</span>
             <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
               (inputs.monthly_income === '' && inputs.annual_income === '')
                 ? 'bg-slate-100 border-slate-200 text-[#66736C]'
@@ -550,7 +551,7 @@ export const FinancialHealthPage = () => {
                   onClick={() => setActiveTab('health')}
                   className="inline-flex items-center gap-1 text-[#176B50] hover:text-[#125540] font-mono font-bold cursor-pointer transition-colors self-start sm:self-auto"
                 >
-                  <span>View Full Health Breakdown & Pillars →</span>
+                  <span>{t('financial.viewBreakdown', 'View Full Health Breakdown & Pillars')} →</span>
                 </button>
               </div>
             </div>
@@ -762,7 +763,7 @@ export const FinancialHealthPage = () => {
                 <div className="p-5 rounded-3xl bg-white border border-[#E7ECE8] shadow-card flex flex-col gap-3">
                   <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#176B50] font-bold">
                     <Sparkles className="w-4 h-4 text-[#176B50]" />
-                    <span>Next Steps</span>
+                    <span>{t('financial.nextSteps')}</span>
                   </div>
                   <p className="text-xs text-[#66736C] leading-relaxed">
                     Optimize your budget to improve your resilience score, or discover verified statutory schemes matching your profile.
@@ -774,13 +775,13 @@ export const FinancialHealthPage = () => {
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#E7F1EB] hover:bg-[#D5E4DC] text-[#176B50] text-xs font-mono font-bold border border-[#D5E4DC] transition-colors cursor-pointer"
                     >
                       <ArrowLeft className="w-3.5 h-3.5" />
-                      <span>Back to Budget Planner</span>
+                      <span>{t('financial.backToBudget')}</span>
                     </button>
                     <Link
                       to="/profile"
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#176B50] hover:bg-[#125540] text-white text-xs font-mono font-bold shadow-sm transition-colors"
                     >
-                      <span>Find My Schemes</span>
+                      <span>{t('financial.findSchemes')}</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </Link>
                   </div>

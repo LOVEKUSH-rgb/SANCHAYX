@@ -9,11 +9,13 @@ import { MOCK_SCHEMES } from '../data/mockSchemes';
 import { INDIAN_STATES, INDIAN_UNION_TERRITORIES } from '../data/indiaJurisdictions';
 import { fetchSchemes } from '../services/api';
 import { useLocation } from 'react-router-dom';
+import { useLanguage } from '../context/LanguageContext';
 
 const STATE_NAMES = new Set(INDIAN_STATES.map((s) => s.name));
 const UT_NAMES = new Set(INDIAN_UNION_TERRITORIES.map((u) => u.name));
 
 export const SchemesPage = () => {
+  const { currentLang } = useLanguage();
   const [sakhiChatOpen, setSakhiChatOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
   const [schemesList, setSchemesList] = useState(
@@ -161,7 +163,7 @@ export const SchemesPage = () => {
         setIsSearching(false);
       }
     }
-  }, [selectedLevel, selectedState, stateOnly, includeLegacy, debouncedSearch]);
+  }, [selectedLevel, selectedState, stateOnly, includeLegacy, debouncedSearch, currentLang]);
 
   useEffect(() => {
     loadSchemes();

@@ -116,7 +116,7 @@ export const FreeBenefitsPage = () => {
         setLoading(false);
       }
     }
-  }, [selectedLevel, selectedState, selectedCategory, selectedBenefitType, activeOnly, debouncedSearch]);
+  }, [selectedLevel, selectedState, selectedCategory, selectedBenefitType, activeOnly, debouncedSearch, currentLang]);
 
   useEffect(() => {
     fetchBenefits();

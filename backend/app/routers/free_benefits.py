@@ -4,6 +4,11 @@ from fastapi import APIRouter, HTTPException, Query, Body, status
 from pydantic import BaseModel, Field
 
 from app.database import get_free_benefits_collection
+from app.services.translation_service import (
+    SUPPORTED_TRANSLATION_LANGUAGES,
+    get_cached_translation,
+    translate_content,
+)
 from app.free_benefits_engine import (
     FreeBenefitUserProfile,
     FreeBenefitEvaluationResult,
@@ -114,6 +119,91 @@ def _benefit_matches_query(doc: Dict[str, Any], raw_q: str) -> bool:
     return False
 
 
+def _normalize_free_benefit_language(language: str) -> str:
+    normalized = (language or "en").strip().lower()
+    if normalized not in SUPPORTED_TRANSLATION_LANGUAGES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported language. Supported languages: {', '.join(sorted(SUPPORTED_TRANSLATION_LANGUAGES))}",
+        )
+    return normalized
+
+
+def _localized_free_benefit_fields(
+    benefit: Dict[str, Any],
+    language: str,
+    *,
+    generate_missing: bool,
+) -> Dict[str, Any]:
+    """Localize descriptive text without changing benefit rules or source data."""
+    result = dict(benefit)
+
+    if language == "en":
+        return result
+
+    benefit_id = str(benefit.get("benefit_id") or "")
+    text_fields = ("name", "benefit", "eligibility_text", "application_steps")
+    field_status = {}
+    review_required = False
+
+    source_fallback = False
+
+    for field_name in text_fields:
+        original = benefit.get(field_name)
+        if not isinstance(original, str) or not original.strip():
+            continue
+
+        # Always retain the authoritative source text as the safe fallback.
+        field_status[field_name] = "source"
+        translation = None
+        try:
+            translation = get_cached_translation(
+                original,
+                target_language=language,
+                content_type="free_benefit",
+                content_id=benefit_id,
+                field_name=field_name,
+            )
+
+            if translation is None and generate_missing:
+                translation = translate_content(
+                    original,
+                    target_language=language,
+                    content_type="free_benefit",
+                    content_id=benefit_id,
+                    field_name=field_name,
+                    sensitive=True,
+                )
+        except Exception:
+            # Translation is optional; an unavailable provider/cache must never
+            # prevent a user from reading the verified source-language benefit.
+            translation = None
+
+        translated_text = (
+            translation.get("text") if isinstance(translation, dict) else None
+        )
+        if isinstance(translated_text, str) and translated_text.strip():
+            result[field_name] = translated_text.strip()
+            field_status[field_name] = translation.get(
+                "status", "generated_unreviewed"
+            )
+            review_required = review_required or (
+                translation.get("review_required") is True
+                or field_status[field_name] == "generated_unreviewed"
+            )
+        else:
+            result[field_name] = original
+            source_fallback = True
+
+    result["display_language"] = language
+    result["translation_status"] = {
+        "fields": field_status,
+        "review_required": review_required,
+        "source_fallback": source_fallback,
+    }
+    return result
+
+
 @router.get("", response_model=List[Dict[str, Any]], summary="List & filter Free Benefits & Assistance")
 def list_free_benefits(
     state: Optional[str] = Query(None, description="Filter by State or 'All India'"),
@@ -122,12 +212,14 @@ def list_free_benefits(
     benefit_type: Optional[str] = Query(None, description="Filter by benefit_type"),
     status: Optional[str] = Query(None, description="Filter by status, e.g. active_listed, discontinued"),
     include_discontinued: bool = Query(False, description="Include historical discontinued benefits with warnings"),
-    q: Optional[str] = Query(None, description="Search query")
+    q: Optional[str] = Query(None, description="Search query"),
+    language: str = "en"
 ):
     """
     Returns free benefits matching specified filter parameters.
     By default returns active_listed programs; pass include_discontinued=true or status=discontinued for historical records.
     """
+    language = _normalize_free_benefit_language(language)
     col = get_free_benefits_collection()
     query: Dict[str, Any] = {}
 
@@ -160,6 +252,14 @@ def list_free_benefits(
     # Search keyword filtering if query is provided
     if isinstance(q, str) and q.strip():
         docs = [d for d in docs if _benefit_matches_query(d, q)]
+
+    if language != "en":
+        docs = [
+            _localized_free_benefit_fields(
+                doc, language, generate_missing=False
+            )
+            for doc in docs
+        ]
 
     return docs
 
@@ -195,22 +295,32 @@ def get_latest_free_benefits(
 
 
 @router.get("/{benefit_id}", response_model=Dict[str, Any], summary="Get Free Benefit details by ID")
-def get_free_benefit_by_id(benefit_id: str):
+def get_free_benefit_by_id(
+    benefit_id: str,
+    language: str = "en",
+):
     """
     Returns full record for a verified Free Benefit.
     """
+    language = _normalize_free_benefit_language(language)
     col = get_free_benefits_collection()
     doc = col.find_one({"benefit_id": benefit_id}) or col.find_one({"benefit_id": benefit_id.upper()})
     if not doc:
         # Try case-insensitive scan
         for item in col.find({}):
             if str(item.get("benefit_id", "")).lower() == benefit_id.lower():
-                return serialize_doc(item)
+                serialized = serialize_doc(item)
+                return _localized_free_benefit_fields(
+                    serialized, language, generate_missing=True
+                )
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Free Benefit with ID '{benefit_id}' was not found in verified database."
         )
-    return serialize_doc(doc)
+    serialized = serialize_doc(doc)
+    return _localized_free_benefit_fields(
+        serialized, language, generate_missing=True
+    )
 
 
 @router.post("/evaluate", response_model=FreeBenefitsEvaluationResponse, summary="Deterministically evaluate Free Benefits eligibility")

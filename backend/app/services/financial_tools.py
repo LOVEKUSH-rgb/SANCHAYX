@@ -345,7 +345,7 @@ def calculate_financial_health(
 def calculate_sip_projection(
     monthly_investment: float,
     timeframe_years: float,
-    annual_rate_pct: float = 10.0,
+    annual_rate_pct: float = 0.0,
     initial_deposit: float = 0.0,
     frequency: str = "monthly"
 ) -> Dict[str, Any]:
@@ -359,7 +359,7 @@ def calculate_sip_projection(
     Args:
         monthly_investment: Recurring contribution (M) in INR (monthly or quarterly installment).
         timeframe_years: Investment horizon in years (y).
-        annual_rate_pct: Assumed illustrative annual return rate in percent (e.g. 10.0 for 10% p.a.). Default 10.0.
+        annual_rate_pct: User-supplied illustrative annual return rate. Defaults to 0.0 so no return is assumed unless specified.
         initial_deposit: Starting lump-sum principal (P) in INR. Default 0.0.
         frequency: Compounding & contribution frequency: "monthly" (default, 12 per year) or "quarterly" (4 per year).
 
@@ -535,7 +535,7 @@ def calculate_goal_feasibility(
     monthly_income: Optional[float] = None,
     initial_savings: float = 0.0,
     proposed_monthly_contribution: Optional[float] = None,
-    assumed_rate_pct: float = 7.0,
+    assumed_rate_pct: float = 0.0,
     goal_name: str = "Milestone Goal"
 ) -> Dict[str, Any]:
     """
@@ -741,9 +741,18 @@ def search_government_schemes(
         name_en = s.get("name", {}).get("en") if isinstance(s.get("name"), dict) else s.get("name")
         name_hi = s.get("name", {}).get("hi") if isinstance(s.get("name"), dict) else None
 
-        interest_rate = s.get("interest_rate") or s.get("financial_specs", {}).get("interest_rate")
-        lock_in = s.get("lock_in_period") or s.get("financial_specs", {}).get("lock_in_period")
-        tax = s.get("tax_benefit") or s.get("financial_specs", {}).get("tax_benefit")
+        financial = s.get("financial") if isinstance(s.get("financial"), dict) else {}
+        benefits = s.get("benefits") if isinstance(s.get("benefits"), dict) else {}
+        ownership = s.get("ownership") if isinstance(s.get("ownership"), dict) else {}
+        interest_rate = financial.get("interest_rate") or benefits.get("interest_rate")
+        lock_in = financial.get("lock_in_period") or financial.get("lock_in") or s.get("lock_in_period")
+        tax = benefits.get("tax_benefit") or s.get("tax_benefit") or s.get("tax_treatment")
+        summary = benefits.get("summary") or s.get("summary") or s.get("short_description") or s.get("description")
+        if isinstance(summary, dict):
+            summary = summary.get("en") or next(iter(summary.values()), None)
+        guarantee = financial.get("sovereign_guarantee")
+        if guarantee is None:
+            guarantee = ownership.get("sovereign_guarantee")
 
         formatted_results.append({
             "scheme_id": s.get("scheme_id") or s.get("id"),
@@ -753,9 +762,10 @@ def search_government_schemes(
             "interest_rate": interest_rate,
             "lock_in_period": lock_in,
             "tax_benefit": tax,
-            "summary": s.get("description", {}).get("en") if isinstance(s.get("description"), dict) else s.get("summary") or s.get("description"),
+            "summary": summary,
             "official_portal": s.get("official_url") or s.get("portal_url"),
-            "sovereign_guarantee": True
+            "application_url": s.get("application_url") or None,
+            "sovereign_guarantee": guarantee
         })
 
     return {

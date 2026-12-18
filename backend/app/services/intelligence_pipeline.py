@@ -1100,8 +1100,74 @@ def build_intelligence_health(
                     "custom_dir_configured": bool((os.getenv("SANCHAY_SNAPSHOT_DIR") or "").strip()),
                 },
                 "collector_ready": bool(snap_idx_ok and ext_idx_ok and cand_idx_ok and dir_writable and enabled_cnt > 0),
+                "scheduling": get_intelligence_schedule_config(),
             },
         }
+    )
+
+
+def get_intelligence_schedule_config() -> Dict[str, Any]:
+    """
+    Read configurable intelligence scheduling settings (strictly disabled & dry-run by default).
+    """
+    enabled = (os.getenv("SANCHAY_INTELLIGENCE_SCHEDULE_ENABLED") or "false").strip().lower() in {"1", "true", "yes"}
+    dry_run = (os.getenv("SANCHAY_INTELLIGENCE_SCHEDULE_DRY_RUN") or "true").strip().lower() not in {"0", "false", "no"}
+    try:
+        interval_hours = max(1, min(8760, int(os.getenv("SANCHAY_INTELLIGENCE_INTERVAL_HOURS", "168"))))
+    except ValueError:
+        interval_hours = 168
+    try:
+        batch_limit = max(1, min(MAX_PIPELINE_BATCH_LIMIT, int(os.getenv("SANCHAY_INTELLIGENCE_BATCH_LIMIT", "5"))))
+    except ValueError:
+        batch_limit = 5
+    return {
+        "enabled": enabled,
+        "dry_run": dry_run,
+        "interval_hours": interval_hours,
+        "batch_limit": batch_limit,
+        "mode": "scheduled_cron_tick" if enabled else "disabled_manual_only",
+    }
+
+
+def run_scheduled_intelligence_tick(
+    *,
+    registry_col=None,
+    snapshot_col=None,
+    extraction_col=None,
+    candidate_col=None,
+    schemes_col=None,
+    free_benefits_col=None,
+    run_col=None,
+    lock_col=None,
+    audit_col=None,
+    snapshot_dir: Optional[Path] = None,
+    transport: Optional[httpx.BaseTransport] = None,
+) -> Dict[str, Any]:
+    """
+    Execute a scheduled collection tick ONLY when explicitly enabled via environment configuration.
+    Fails closed (no-op) when disabled, and respects dry-run and bounded batch limits.
+    """
+    cfg = get_intelligence_schedule_config()
+    if not cfg["enabled"]:
+        return {
+            "status": "skipped_schedule_disabled",
+            "schedule": cfg,
+            "sources_attempted": 0,
+        }
+    return run_intelligence_pipeline_batch(
+        limit=cfg["batch_limit"],
+        dry_run=cfg["dry_run"],
+        transport=transport,
+        registry_col=registry_col,
+        snapshot_col=snapshot_col,
+        extraction_col=extraction_col,
+        candidate_col=candidate_col,
+        schemes_col=schemes_col,
+        free_benefits_col=free_benefits_col,
+        run_col=run_col,
+        lock_col=lock_col,
+        audit_col=audit_col,
+        snapshot_dir=snapshot_dir,
     )
 
 
@@ -1129,6 +1195,12 @@ def _run_cli(argv: Optional[List[str]] = None) -> int:
         default=False,
         help="Explicitly authorize non-dry-run batch execution across already-approved enabled sources.",
     )
+    parser.add_argument(
+        "--scheduled-tick",
+        action="store_true",
+        default=False,
+        help="Run controlled scheduled tick (no-op unless SANCHAY_INTELLIGENCE_SCHEDULE_ENABLED=true).",
+    )
     args = parser.parse_args(argv)
 
     if args.dry_run and args.execute_live:
@@ -1143,7 +1215,10 @@ def _run_cli(argv: Optional[List[str]] = None) -> int:
         from app.database import init_db
         if os.getenv("MONGODB_URI") or os.getenv("SANCHAY_CLI_INIT_DB", "true").lower() == "true":
             init_db()
-        res = run_intelligence_pipeline_batch(limit=args.limit, dry_run=eff_dry_run)
+        if args.scheduled_tick:
+            res = run_scheduled_intelligence_tick()
+        else:
+            res = run_intelligence_pipeline_batch(limit=args.limit, dry_run=eff_dry_run)
         print(json.dumps(sanitize_mongo_value(res), indent=2, default=str))
         return 1 if res.get("status") in {"failed", "lease_lost"} else 0
     except Exception as exc:

@@ -120,6 +120,9 @@ export const FeaturedSchemesSection = ({
     { id: 'social_security', num: '11', label: t('featuredSchemes.socialSecurity', 'SOCIAL SECURITY') },
     { id: 'business', num: '12', label: t('featuredSchemes.business', 'BUSINESS & MSME') },
     { id: 'financial_inclusion', num: '13', label: t('featuredSchemes.financialInclusion', 'FINANCIAL INCLUSION') },
+    { id: 'senior_citizen', num: '14', label: t('featuredSchemes.seniorCitizen', 'SENIOR CITIZENS') },
+    { id: 'disability', num: '15', label: t('featuredSchemes.disability', 'DISABILITY SUPPORT') },
+    { id: 'child_welfare', num: '16', label: t('featuredSchemes.childWelfare', 'CHILD WELFARE') },
   ];
 
   const goalsList = [
@@ -311,7 +314,7 @@ export const FeaturedSchemesSection = ({
             targetGroups.some(tg => tg.includes('parent') || tg.includes('family') || tg.includes('children') || tg.includes('mother') || tg.includes('girl')) ||
             goals.includes('education') || goals.includes('marriage') ||
             allText.includes('sukanya') || allText.includes('child') || allText.includes('family') || allText.includes('minor') || allText.includes('matru') || allText.includes('shishu') || allText.includes('kanya') ||
-            scheme.eligibility?.guardian_required === true || scheme.eligibility?.child_age_limit !== null
+            scheme.eligibility?.guardian_required === true || scheme.eligibility?.child_age_limit != null
           );
         } else if (selectedLifeStage === 'women') {
           matchesStage = (

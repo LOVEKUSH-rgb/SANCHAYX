@@ -3,7 +3,6 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { LanguageProvider } from './context/LanguageContext';
 import { AuthProvider } from './context/AuthContext';
 import { AuthModal } from './components/auth/AuthModal';
-import { CustomCursor } from './components/common/CustomCursor';
 import { ScrollToTop } from './components/common/ScrollToTop';
 import { LandingPage } from './pages/LandingPage';
 
@@ -27,7 +26,7 @@ const FinancialHealthPage = lazyNamed(() => import('./pages/FinancialHealthPage'
 const AdminReviewPage = lazyNamed(() => import('./pages/AdminReviewPage'), 'AdminReviewPage');
 
 const RouteLoadingFallback = () => (
-  <div className="min-h-screen flex items-center justify-center bg-[#F8FAF8] text-[#176B50]">
+  <div className="min-h-screen flex items-cgiventer justify-center bg-[#F8FAF8] text-[#176B50]">
     <div className="flex flex-col items-center gap-3">
       <div className="w-8 h-8 rounded-full border-2 border-[#176B50] border-t-transparent animate-spin" />
       <span className="text-xs font-mono uppercase tracking-wider font-semibold">Loading SANCHAY...</span>
@@ -41,7 +40,6 @@ export default function App() {
       <AuthProvider>
         <Router>
           <ScrollToTop />
-          <CustomCursor />
           <div className="min-h-screen bg-[#F8FAF8] text-[#202B26] font-sans overflow-x-hidden w-full relative">
             <Suspense fallback={<RouteLoadingFallback />}>
               <Routes>

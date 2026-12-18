@@ -87,6 +87,7 @@ FALLBACK_SCHEME_VERSIONS_FILE = DATA_DIR / "scheme_versions_store.json"
 FALLBACK_COLLECTOR_RUNS_FILE = DATA_DIR / "collector_runs_store.json"
 FALLBACK_AUDIT_LOGS_FILE = DATA_DIR / "audit_logs_store.json"
 FALLBACK_COLLECTOR_LOCKS_FILE = DATA_DIR / "collector_locks_store.json"
+FALLBACK_TRANSLATION_CACHE_FILE = DATA_DIR / "translation_cache_store.json"
 
 _PRIMARY_KEY_ORDER: Tuple[str, ...] = (
     "source_id",
@@ -269,6 +270,10 @@ class InMemoryMongoCollection:
                 continue
             if k == "$and":
                 if not all(self._match_doc(doc, sub_q) for sub_q in v):
+                    return False
+                continue
+            if k == "$nor":
+                if any(self._match_doc(doc, sub_q) for sub_q in v):
                     return False
                 continue
 
@@ -672,6 +677,11 @@ class MongoDatabaseWrapper:
             primary_key="lock_id",
             enforce_unique_key=True,
         )
+        self._fallback_translation_cache = InMemoryMongoCollection(
+            FALLBACK_TRANSLATION_CACHE_FILE,
+            primary_key="cache_key",
+            enforce_unique_key=True,
+        )
         self._collection_map = {
             "schemes": self._fallback_schemes,
             "users": self._fallback_users,
@@ -686,6 +696,7 @@ class MongoDatabaseWrapper:
             "collector_runs": self._fallback_collector_runs,
             "audit_logs": self._fallback_audit_logs,
             "collector_locks": self._fallback_collector_locks,
+            "translation_cache": self._fallback_translation_cache,
         }
 
     def get_collection(self, name: str):
@@ -971,6 +982,11 @@ def init_db():
         run_col.create_index([("started_at", -1), ("run_id", -1)])
         run_col.create_index("status")
 
+        translation_col = _db["translation_cache"]
+        translation_col.create_index("cache_key", unique=True)
+        translation_col.create_index([("content_type", 1), ("content_id", 1), ("language", 1)])
+        translation_col.create_index("status")
+
         audit_col = _db["audit_logs"]
         audit_col.create_index("audit_id", unique=True)
         audit_col.create_index("target_type")
@@ -1137,4 +1153,10 @@ def get_audit_logs_collection():
 def get_collector_locks_collection():
     db = get_db()
     return db["collector_locks"]
+
+
+def get_translation_cache_collection():
+    """Return isolated persistent translations; never the approved catalog."""
+    db = get_db()
+    return db["translation_cache"]
 
