@@ -78,7 +78,7 @@ export const LandingPage = () => {
                 <HeroHeadline />
               </div>
               <div className="relative flex w-full min-w-0 items-center justify-center md:col-span-5">
-                <FloatingCardComposition />
+                <FloatingCardComposition onOpenSakhi={() => setSakhiChatOpen(true)} />
               </div>
             </div>
           </div>
