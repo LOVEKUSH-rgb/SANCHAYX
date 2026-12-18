@@ -511,102 +511,98 @@ const FREE_BENEFIT_LOCALIZATIONS = {
 
 // LIC Localized Content Map
 const LIC_LOCALIZATIONS = {
-  '717': {
-    plan_name: {
-      hi: 'एलआईसी सिंगल प्रीमियम एंडोवमेंट प्लान (Plan 717)',
-      mr: 'एलआयसी सिंगल प्रीमियम एंडॉवमेंट प्लॅन (Plan 717)',
-      bn: 'এলআইসি সিঙ্গেল প্রিমিয়াম এনডাউমেন্ট প্ল্যান (Plan 717)',
-      te: 'ఎల్‌ఐసీ సింగిల్ ప్రీమియం ఎండోమెంట్ ప్లాన్ (Plan 717)'
-    },
-    short_description: {
-      hi: 'एकमुश्त एकल प्रीमियम निवेश योजना जो सुरक्षा, गारंटीड बोनस भागीदारी और परिपक्वता पर एकमुश्त कर-मुक्त लाभ प्रदान करती है।',
-      mr: 'एकवेळचा सिंगल प्रीमियम गुंतवणूक प्लॅन, जो संरक्षण, हमीदार बोनस सहभाग आणि मुदतपूर्तीवर एकरकमी लाभ देतो.',
-      bn: 'এককালীন সিঙ্গেল প্রিমিয়াম বিনিয়োগ পলিসি যা আর্থিক সুরক্ষা, লভ্যাংশ এবং মেয়াদপূর্তিতে এককালীন করমুক্ত সুবিধা প্রদান করে।',
-      te: 'ఒకసారి మాత్రమే ప్రీమియం చెల్లించే సురక్షిత పొదుపు ప్లాన్, ఇది జీవిత రక్షణ, బోనస్ మరియు మెచ్యూరిటీపై ఒకేసారి ఏకమొత్తం ప్రయోజనాన్ని అందిస్తుంది.'
-    },
-    main_purpose: {
-      hi: 'वित्तीय सुरक्षा और गारंटीड बोनस के साथ एकमुश्त निवेश।',
-      mr: 'आर्थिक संरक्षण आणि हमीदार बोनसह एकरकमी गुंतवणूक.',
-      bn: 'আর্থিক সুরক্ষা এবং নিশ্চিত বোনাস সহ এককালীন বিনিয়োগ।',
-      te: 'ఆర్థిక భద్రత మరియు బోనస్‌తో కూడిన ఒకేసారి చేసే దీర్ఘకాలిక పెట్టుబడి.'
-    }
-  },
-  '714': {
-    plan_name: {
-      hi: 'एलआईसी न्यू एंडोवमेंट प्लान (Plan 714)',
-      mr: 'एलआयसी न्यू एंडॉवमेंट प्लॅन (Plan 714)',
-      bn: 'এলআইসি নিউ এনডাউমেন্ট প্ল্যান (Plan 714)',
-      te: 'ఎల్‌ఐసీ న్యూ ఎండోమెంట్ ప్లాన్ (Plan 714)'
-    },
-    short_description: {
-      hi: 'पारिवारिक वित्तीय सुरक्षा और अनुशासित बचत का सबसे लोकप्रिय कॉम्बिनेशन, जिसमें पॉलिसी अवधि के दौरान पूर्ण मृत्यु हितलाभ और परिपक्वता पर बोनस सहित पूरी राशि मिलती है।',
-      mr: 'कौटुंबिक आर्थिक सुरक्षा आणि शिस्तबद्ध बचतीचा लोकप्रिय प्लॅन, ज्यामध्ये मुदतपूर्तीवर संपूर्ण विमा रक्कम बोनसह मिळते.',
-      bn: 'পারিবারিক আর্থিক সুরক্ষা এবং নিয়মিত সঞ্চয়ের এক অনন্য সংমিশ্রণ, যা মেয়াদপূর্তিতে বোনাস সহ সম্পূর্ণ সাম অ্যাসিওর্ড প্রদান করে।',
-      te: 'కుటుంబ ఆర్థిక రక్షణ మరియు క్రమశిక్షణతో కూడిన పొదుపు యొక్క అత్యంత ప్రజాదరణ పొందిన ప్లాన్, ఇది మెచ్యూరిటీపై బోనస్‌తో కలిపి పూర్తి సొమ్మును అందిస్తుంది.'
-    }
-  },
-  '715': {
-    plan_name: {
-      hi: 'एलआईसी न्यू जीवन आनंद (Plan 715)',
-      mr: 'एलआयसी न्यू जीवन आनंद (Plan 715)',
-      bn: 'এলআইসি নিউ জীবন আনন্দ (Plan 715)',
-      te: 'ఎల్‌ఐసీ న్యూ జీవన్ ఆనంద్ (Plan 715)'
-    },
-    short_description: {
-      hi: 'दोहरा लाभ: परिपक्वता पर बोनस सहित पूरी बीमा राशि का भुगतान और उसके बाद 100 वर्ष की आयु तक आजीवन 100% सम एश्योर्ड जीवन सुरक्षा कवर बिल्कुल मुफ्त।',
-      mr: 'दुहेरी लाभ: मुदतपूर्तीवर संपूर्ण परतावा आणि त्यानंतर वयाच्या १०० वर्षांपर्यंत मोफत आजीवन १००% विमा संरक्षण.',
-      bn: 'দ্বৈত সুবিধা: মেয়াদপূর্তিতে বোনাস সহ এককালীন অর্থপ্রদান এবং পরবর্তীতে ১০০ বছর বয়স পর্যন্ত বিনামূল্যে আজীবন পূর্ণ জীবন বীমা কভারেজ।',
-      te: 'రెట్టింపు ప్రయోజనం: మెచ్యూరిటీ సమయంలో బోనస్‌తో పాటు మొత్తం చెల్లింపు మరియు ఆ తర్వాత 100 సంవత్సరాల వరకు ఉచితంగా జీవితాంతం 100% లైఫ్ కవర్.'
-    }
-  },
-  '733': {
-    plan_name: {
-      hi: 'एलआईसी न्यू जीवन अमर (टर्म इंश्योरेंस)',
-      mr: 'एलआयसी न्यू जीवन अमर (टर्म प्लॅन)',
-      bn: 'এলআইসি নিউ জীবন অমর (টার্ম ইন্স্যুরেন্স)',
-      te: 'ఎల్‌ఐసీ న్యూ జీవన్ అమర్ (టర్మ్ ఇన్సూరెన్స్)'
-    },
-    short_description: {
-      hi: 'अत्यंत किफायती प्रीमियम पर परिवार के लिए करोड़ों रुपये का उच्च जीवन सुरक्षा कवर प्रदान करने वाला शुद्ध टर्म इंश्योरेंस प्लान।',
-      mr: 'अत्यंत परवडणाऱ्या प्रीमियमवर कुटुंबासाठी उच्च जीवन विमा संरक्षण देणारा सर्वोत्कृष्ट टर्म इन्शुरन्स प्लॅन.',
-      bn: 'অত্যন্ত স্বল্প প্রিমিয়ামে পরিবারের জন্য কোটি টাকার উচ্চ সুরক্ষা কভার প্রদানকারী খাঁটি টার্ম ইন্স্যুরেন্স পলিসি।',
-      te: 'అత్యంత తక్కువ ప్రీమియంతో కుటుంబానికి భారీ ఆర్థిక రక్షణను అందించే ప్యూర్ టర్మ్ ఇన్సూరెన్స్ ప్లాన్.'
-    }
-  },
-  '748': {
-    plan_name: {
-      hi: 'एलआईसी जीवन उमंग (आजीवन 8% गारंटीड पेंशन)',
-      mr: 'एलआयसी जीवन उमंग (आजीवन ८% हमीदार पेन्शन)',
-      bn: 'এলআইসি জীবন উমঙ্গ (আজীবন ৮% নিশ্চিত পেনশন)',
-      te: 'ఎల్‌ఐసీ జీవన్ ఉమంగ్ (జీవితాంతం 8% హామీ పెన్షన్)'
-    },
-    short_description: {
-      hi: 'प्रीमियम भुगतान अवधि पूरी होने के बाद 100 वर्ष की आयु तक प्रति वर्ष मूल सम एश्योर्ड का 8% आजीवन गारंटीड सर्वाइवल लाभ और अंत में बड़ा मैच्योरिटी फंड।',
-      mr: 'प्रीमियम भरण्याची मुदत संपल्यानंतर वयाच्या १०० वर्षांपर्यंत दरवर्षी विमा रकमेच्या ८% हमीदार परतावा आणि शेवटी मोठी परिपक्वता रक्कम.',
-      bn: 'প্রিমিয়াম জমা দেওয়ার মেয়াদ শেষ হওয়ার পর ১০০ বছর পর্যন্ত প্রতি বছর মূল বীমা রাশির ৮% আজীবন নিশ্চিত ক্যাশব্যাক এবং শেষে বিশাল মেয়াদপূর্তি তহবিল।',
-      te: 'ప్రీమియం చెల్లింపు గడువు ముగిసిన తర్వాత 100 ఏళ్ల వరకు ప్రతి సంవత్సరం బేసిక్ సమ్ అస్యూర్డ్‌లో 8% గ్యారెంటీడ్ రాబడి మరియు ఆఖరులో భారీ మెచ్యూరిటీ ఫండ్.'
-    }
-  }
+  '717': { plan_name: { hi: "एलआईसी सिंगल प्रीमियम एंडोमेंट प्लान" } },
+  '714': { plan_name: { hi: "एलआईसी न्यू एंडोमेंट प्लान" } },
+  '715': { plan_name: { hi: "एलआईसी न्यू जीवन आनंद" } },
+  '733': { plan_name: { hi: "एलआईसी जीवन लक्ष्य" } },
+  '736': { plan_name: { hi: "एलआईसी जीवन लाभ प्लान" } },
+  '774': { plan_name: { hi: "एलआईसी अमृतबाल" } },
+  '890': { plan_name: { hi: "एलआईसी न्यू बीमा ज्योति" } },
+  '912': { plan_name: { hi: "एलआईसी नव जीवन श्री" } },
+  '881': { plan_name: { hi: "एलआईसी बीमा लक्ष्मी" } },
+  '888': { plan_name: { hi: "एलआईसी न्यू जीवन साथी – सिंगल प्रीमियम" } },
+  '889': { plan_name: { hi: "एलआईसी न्यू जीवन साथी – लिमिटेड प्रीमियम" } },
+  '745': { plan_name: { hi: "एलआईसी जीवन उमंग" } },
+  '771': { plan_name: { hi: "एलआईसी जीवन उत्सव" } },
+  '883': { plan_name: { hi: "एलआईसी जीवन उत्सव सिंगल प्रीमियम" } },
+  '748': { plan_name: { hi: "एलआईसी बीमा श्री" } },
+  '720': { plan_name: { hi: "एलआईसी न्यू मनी बैक प्लान – 20 वर्ष" } },
+  '721': { plan_name: { hi: "एलआईसी न्यू मनी बैक प्लान – 25 वर्ष" } },
+  '732': { plan_name: { hi: "एलआईसी न्यू चिल्ड्रन्स मनी बैक प्लान" } },
+  '734': { plan_name: { hi: "एलआईसी जीवन तरुण" } },
+  '876': { plan_name: { hi: "एलआईसी डिजी टर्म" } },
+  '878': { plan_name: { hi: "एलआईसी डिजी क्रेडिट लाइफ" } },
+  '877': { plan_name: { hi: "एलआईसी युवा क्रेडिट लाइफ" } },
+  '875': { plan_name: { hi: "एलआईसी युवा टर्म" } },
+  '954': { plan_name: { hi: "एलआईसी न्यू टेक-टर्म" } },
+  '955': { plan_name: { hi: "एलआईसी न्यू जीवन अमर" } },
+  '859': { plan_name: { hi: "एलआईसी सरल जीवन बीमा" } },
+  '887': { plan_name: { hi: "एलआईसी बीमा कवच" } },
+  '867': { plan_name: { hi: "एलआईसी न्यू पेंशन प्लस" } },
+  '857': { plan_name: { hi: "एलआईसी जीवन अक्षय-VII" } },
+  '758': { plan_name: { hi: "एलआईसी न्यू जीवन शांति" } },
+  '862': { plan_name: { hi: "एलआईसी सरल पेंशन" } },
+  '879': { plan_name: { hi: "एलआईसी स्मार्ट पेंशन" } },
+  '873': { plan_name: { hi: "एलआईसी इंडेक्स प्लस" } },
+  '749': { plan_name: { hi: "एलआईसी निवेश प्लस" } },
+  '752': { plan_name: { hi: "एलआईसी एसआईआईपी" } },
+  '886': { plan_name: { hi: "एलआईसी प्रोटेक्शन प्लस" } },
+  '751': { plan_name: { hi: "एलआईसी माइक्रो बचत" } },
+  '880': { plan_name: { hi: "एलआईसी जन सुरक्षा" } }
 };
 
 /**
  * Localize Government Scheme Item
  */
+const ELIGIBILITY_LABELS = {
+  min_age: { en: 'Minimum age', hi: 'न्यूनतम आयु', mr: 'किमान वय', bn: 'ন্যূনতম বয়স', te: 'కనీస వయస్సు' },
+  max_age: { en: 'Maximum age', hi: 'अधिकतम आयु', mr: 'कमाल वय', bn: 'সর্বোচ্চ বয়স', te: 'గరిష్ఠ వయస్సు' },
+  gender: { en: 'Gender', hi: 'लिंग', mr: 'लिंग', bn: 'লিঙ্গ', te: 'లింగం' },
+  residency: { en: 'Residency', hi: 'निवास स्थिति', mr: 'रहिवास स्थिती', bn: 'বসবাসের অবস্থা', te: 'నివాస స్థితి' },
+  income_limit: { en: 'Income limit', hi: 'आय सीमा', mr: 'उत्पन्न मर्यादा', bn: 'আয়ের সীমা', te: 'ఆదాయ పరిమితి' },
+  occupation: { en: 'Occupation', hi: 'व्यवसाय', mr: 'व्यवसाय', bn: 'পেশা', te: 'వృత్తి' },
+  education: { en: 'Education', hi: 'शिक्षा', mr: 'शिक्षण', bn: 'শিক্ষা', te: 'విద్య' },
+  marital_status: { en: 'Marital status', hi: 'वैवाहिक स्थिति', mr: 'वैवाहिक स्थिती', bn: 'বৈবাহিক অবস্থা', te: 'వైవాహిక స్థితి' },
+  special_conditions: { en: 'Special conditions', hi: 'विशेष शर्तें', mr: 'विशेष अटी', bn: 'বিশেষ শর্ত', te: 'ప్రత్యేక షరతులు' }
+};
+
+function formatEligibility(eligibility, lang) {
+  if (!eligibility || typeof eligibility !== 'object') return typeof eligibility === 'string' ? eligibility : '';
+  const parts = [];
+  const add = (key, value) => {
+    if (value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0)) return;
+    const label = ELIGIBILITY_LABELS[key]?.[lang] || ELIGIBILITY_LABELS[key]?.en || key.replace(/_/g, ' ');
+    let rendered = Array.isArray(value) ? value.join(', ') : String(value);
+    if (key === 'gender' && value === 'all') rendered = ({ hi: 'सभी', mr: 'सर्व', bn: 'সকল', te: 'అందరూ' }[lang] || 'All');
+    parts.push(`${label}: ${rendered}`);
+  };
+  add('min_age', eligibility.min_age);
+  add('max_age', eligibility.max_age);
+  add('gender', eligibility.gender);
+  add('residency', eligibility.residency);
+  add('income_limit', eligibility.income_limit);
+  add('occupation', eligibility.occupation);
+  add('education', eligibility.education);
+  add('marital_status', eligibility.marital_status);
+  add('special_conditions', eligibility.special_conditions);
+  return parts.join(' • ');
+}
+
 export function localizeScheme(scheme, lang = 'en') {
   if (!scheme) return scheme;
 
   const id = String(scheme.scheme_id || scheme.id || '').toLowerCase();
   const loc = SCHEME_LOCALIZATIONS[id];
+  const names = typeof scheme.name === 'object' && scheme.name !== null ? scheme.name : {};
+  const defaultName = names.en || (typeof scheme.name === 'string' ? scheme.name : null) || scheme.short_name || scheme.shortName;
+  const sourceLocalizedName = names[lang] || scheme[`name_${lang}`] || (lang === 'hi' ? scheme.name_hi : null);
+  const localizedName = lang === 'en' ? defaultName : (loc?.name?.[lang] || sourceLocalizedName || defaultName);
 
-  const defaultName = typeof scheme.name === 'object' ? (scheme.name?.en || Object.values(scheme.name)[0] || scheme.shortName) : (scheme.name || scheme.shortName);
-  const localizedName = lang === 'en' ? defaultName : (loc?.name?.[lang] || (typeof scheme.name === 'object' ? (scheme.name[lang] || scheme.name.en) : scheme.name));
-  
-  const defaultDesc = scheme.descriptionSimple || scheme.short_description || scheme.full_description || scheme.description;
+  const defaultDesc = scheme.descriptionSimple || scheme.short_description || scheme.full_description || scheme.description || scheme.benefits?.summary;
   const localizedDesc = lang === 'en' ? defaultDesc : (loc?.description?.[lang] || defaultDesc);
-
-  const defaultElig = scheme.eligibilitySummary || (typeof scheme.eligibility === 'string' ? scheme.eligibility : null);
-  const localizedElig = lang === 'en' ? defaultElig : (loc?.eligibility?.[lang] || defaultElig);
-
+  const rawEligibility = scheme.eligibilitySummary || scheme.eligibility;
+  const defaultElig = formatEligibility(rawEligibility, 'en');
+  const localizedElig = lang === 'en' ? defaultElig : (loc?.eligibility?.[lang] || formatEligibility(rawEligibility, lang) || defaultElig);
   const categoryObj = CATEGORY_NAMES[scheme.category] || CATEGORY_NAMES[String(scheme.category).toLowerCase()];
   const localizedCategory = categoryObj?.[lang] || scheme.category;
 
@@ -615,7 +611,13 @@ export function localizeScheme(scheme, lang = 'en') {
     displayName: localizedName || defaultName,
     displayDescription: localizedDesc || defaultDesc,
     displayEligibility: localizedElig || defaultElig,
-    displayCategory: localizedCategory || scheme.category
+    displayBenefitsSummary: localizedDesc || scheme.benefits?.summary || defaultDesc,
+    displayCategory: localizedCategory || scheme.category,
+    translationStatus: {
+      name: lang === 'en' || Boolean(loc?.name?.[lang] || sourceLocalizedName),
+      description: lang === 'en' || Boolean(loc?.description?.[lang]),
+      eligibilityLabels: lang === 'en' || Boolean(ELIGIBILITY_LABELS.min_age?.[lang])
+    }
   };
 }
 
@@ -628,16 +630,20 @@ export function localizeLICPlan(plan, lang = 'en') {
   const planNum = String(plan.plan_number || '').trim();
   const loc = LIC_LOCALIZATIONS[planNum];
 
-  const localizedName = lang === 'en' ? plan.plan_name : (loc?.plan_name?.[lang] || plan.plan_name);
-  const localizedDesc = lang === 'en' ? (plan.short_description || plan.description) : (loc?.short_description?.[lang] || plan.short_description || plan.description);
-  const localizedPurpose = lang === 'en' ? plan.main_purpose : (loc?.main_purpose?.[lang] || plan.main_purpose);
+  const officialName = plan.plan_name || plan.name || '';
+  const localizedName = lang === 'en' ? officialName : (loc?.plan_name?.[lang] || officialName);
+  // Do not present English descriptions as translated content. Description localization
+  // remains pending until reviewed translations are available for the selected language.
+  const localizedDesc = plan.short_description || plan.description;
+  const localizedPurpose = plan.main_purpose;
 
   const categoryObj = CATEGORY_NAMES[plan.category];
   const localizedCategory = categoryObj?.[lang] || plan.category;
 
   return {
     ...plan,
-    displayName: localizedName || plan.plan_name,
+    officialName,
+    displayName: localizedName || officialName,
     displayDescription: localizedDesc || plan.short_description,
     displayPurpose: localizedPurpose || plan.main_purpose,
     displayCategory: localizedCategory || plan.category
@@ -653,9 +659,27 @@ export function localizeFreeBenefit(benefit, lang = 'en') {
   const bId = String(benefit.benefit_id || '').trim();
   const loc = FREE_BENEFIT_LOCALIZATIONS[bId];
 
-  const localizedName = lang === 'en' ? benefit.name : (loc?.name?.[lang] || benefit.name);
-  const localizedBenefit = lang === 'en' ? benefit.benefit : (loc?.benefit?.[lang] || benefit.benefit);
-  const localizedElig = lang === 'en' ? (benefit.eligibility_text || benefit.eligibility) : (loc?.eligibility?.[lang] || benefit.eligibility_text || benefit.eligibility);
+  const backendFields = benefit.display_language === lang
+    ? (benefit.translation_status?.fields || {})
+    : {};
+
+  const backendName = backendFields.name ? benefit.name : null;
+  const backendBenefit = backendFields.benefit ? benefit.benefit : null;
+  const backendEligibility = backendFields.eligibility_text
+    ? benefit.eligibility_text
+    : null;
+
+  const localizedName = lang === 'en'
+    ? benefit.name
+    : (backendName || loc?.name?.[lang] || benefit.name);
+
+  const localizedBenefit = lang === 'en'
+    ? benefit.benefit
+    : (backendBenefit || loc?.benefit?.[lang] || benefit.benefit);
+
+  const localizedElig = lang === 'en'
+    ? (benefit.eligibility_text || benefit.eligibility)
+    : (backendEligibility || loc?.eligibility?.[lang] || benefit.eligibility_text || benefit.eligibility);
 
   const typeObj = BENEFIT_TYPE_NAMES[benefit.benefit_type];
   const localizedBenefitType = typeObj?.[lang] || (benefit.benefit_type ? benefit.benefit_type.replace(/_/g, ' ') : 'Benefit');

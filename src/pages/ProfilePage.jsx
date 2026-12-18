@@ -47,6 +47,7 @@ export const ProfilePage = () => {
   const [adultPersona, setAdultPersona] = useState(initialSelection.adultPersona);
   const [minorPersona, setMinorPersona] = useState(initialSelection.minorPersona);
   const [age, setAge] = useState(savedProfile.age !== undefined ? savedProfile.age : 25);
+  const [ageTouched, setAgeTouched] = useState(savedProfile.age_confirmed === true);
   const [gender, setGender] = useState(savedProfile.gender || 'all');
 
   // Prefer the explicitly saved child gender.
@@ -64,8 +65,9 @@ export const ProfilePage = () => {
   const [childGender, setChildGender] = useState(initialChildGender);
 
   const [residencyStatus, setResidencyStatus] = useState(savedProfile.residency_status || savedProfile.residencyStatus || 'resident');
+  const [residencyTouched, setResidencyTouched] = useState(savedProfile.residency_confirmed === true);
   const [state, setState] = useState(savedProfile.state || 'All India / Central');
-  const [annualIncome, setAnnualIncome] = useState(savedProfile.annual_income || savedProfile.income || 350000);
+  const [annualIncome, setAnnualIncome] = useState(savedProfile.annual_income ?? savedProfile.income ?? '');
   // Keep unknown separate from No: APY needs an explicit taxpayer declaration.
   const [incomeTaxPayerStatus, setIncomeTaxPayerStatus] = useState(
     savedProfile.is_income_tax_payer === true
@@ -81,7 +83,7 @@ export const ProfilePage = () => {
   const [hasDisability, setHasDisability] = useState(Boolean(savedProfile.has_disability));
   const [hasGuardian, setHasGuardian] = useState(initialSelection.hasGuardian);
   const [childAge, setChildAge] = useState(initialSelection.childAge);
-  const [occupationTouched, setOccupationTouched] = useState(false);
+  const [occupationTouched, setOccupationTouched] = useState(savedProfile.occupation_confirmed === true);
 
   const visibleLifeStages = getLifeStagesForBeneficiary(savingFor);
 
@@ -158,6 +160,7 @@ export const ProfilePage = () => {
       saving_for: finalSavingFor,
       savingFor: finalSavingFor,
       age: Number(age),
+      age_confirmed: ageTouched || savedProfile.age_confirmed === true,
 
       // Applicant / account holder gender.
       gender,
@@ -166,10 +169,11 @@ export const ProfilePage = () => {
       child_gender: isMinorMode ? childGender : null,
 
       residency_status: residencyStatus,
+      residency_confirmed: residencyTouched || savedProfile.residency_confirmed === true,
       residency: residencyStatus === 'nri' ? 'NRI' : 'Resident Indian',
       state: state === 'All India / Central' ? null : state,
-      annual_income: Number(annualIncome),
-      income: Number(annualIncome),
+      annual_income: annualIncome === '' || annualIncome === null || annualIncome === undefined ? null : Number(annualIncome),
+      income: annualIncome === '' || annualIncome === null || annualIncome === undefined ? null : Number(annualIncome),
       is_income_tax_payer:
         incomeTaxPayerStatus === 'yes'
           ? true
@@ -177,6 +181,7 @@ export const ProfilePage = () => {
             ? false
             : null,
       occupation,
+      occupation_confirmed: occupationTouched || savedProfile.occupation_confirmed === true,
       residence_type: residenceType !== 'all' ? residenceType : null,
       social_category: socialCategory !== 'all' ? socialCategory : null,
       marital_status: maritalStatus !== 'all' ? maritalStatus : null,
@@ -441,7 +446,10 @@ export const ProfilePage = () => {
                       min="0"
                       max="120"
                       value={age}
-                      onChange={(e) => setAge(e.target.value === '' ? '' : Number(e.target.value))}
+                      onChange={(e) => {
+                        setAgeTouched(true);
+                        setAge(e.target.value === '' ? '' : Number(e.target.value));
+                      }}
                       required
                       className="w-full bg-[#060b08] border border-emerald-500/25 rounded-xl px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-emerald-400 shadow-2xs"
                     />
@@ -476,7 +484,10 @@ export const ProfilePage = () => {
                   </label>
                   <select
                     value={residencyStatus}
-                    onChange={(e) => setResidencyStatus(e.target.value)}
+                    onChange={(e) => {
+                      setResidencyTouched(true);
+                      setResidencyStatus(e.target.value);
+                    }}
                     className="w-full bg-[#060b08] border border-emerald-500/25 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-emerald-400 shadow-2xs cursor-pointer"
                   >
                     <option value="resident">{t('profile.residencyResident', 'Resident Indian')}</option>

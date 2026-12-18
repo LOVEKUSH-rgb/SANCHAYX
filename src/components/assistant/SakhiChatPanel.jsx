@@ -212,9 +212,56 @@ const CONTEXTUAL_PROMPTS = {
 };
 
 // Markdown Formatter Helper with full Table support
+const renderInlineMarkdown = (value, keyPrefix) => {
+  const text = String(value ?? '');
+  const tokenPattern = /(\*\*.+?\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\))/g;
+  const nodes = [];
+  let cursor = 0;
+  let match;
+  let index = 0;
+
+  while ((match = tokenPattern.exec(text)) !== null) {
+    if (match.index > cursor) nodes.push(text.slice(cursor, match.index));
+    if (match[0].startsWith('**')) {
+      nodes.push(
+        <strong key={`${keyPrefix}-strong-${index}`} className="font-bold text-sanchay-navy-950">
+          {match[0].slice(2, -2)}
+        </strong>
+      );
+    } else {
+      const href = match[3];
+      nodes.push(
+        <a
+          key={`${keyPrefix}-link-${index}`}
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-emerald-700 underline underline-offset-2 break-all"
+        >
+          {match[2]}
+        </a>
+      );
+    }
+    cursor = match.index + match[0].length;
+    index += 1;
+  }
+
+  if (cursor < text.length) nodes.push(text.slice(cursor));
+  return nodes;
+};
+
 const renderMarkdown = (content) => {
   if (!content) return null;
-  const rawLines = content.split('\n');
+  // Normalize common model-emitted escaped Markdown and HTML entities before
+  // the safe text-only renderer parses headings, lists and emphasis.
+  const normalizedContent = String(content)
+    .replace(/\\(?=[#*_[\]()-])/g, '')
+    .replace(/&#x20;|&#32;|&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/\]\(\[(https?:\/\/[^)\]]+)\]\((https?:\/\/[^)]+)\)\)/g, ']($1)');
+  const rawLines = normalizedContent.split('\n');
   const elements = [];
   let i = 0;
 
@@ -278,10 +325,10 @@ const renderMarkdown = (content) => {
       }
     }
 
-    if (line.startsWith('### ')) {
+    if (/^#{1,6}\s+/.test(line)) {
       elements.push(
         <h4 key={`h-${i}`} className="font-serif font-bold text-sm text-sanchay-navy-950 mt-2 mb-1 flex items-center gap-1.5">
-          {line.replace('### ', '')}
+          {line.replace(/^#{1,6}\s+/, '')}
         </h4>
       );
     } else if (line.startsWith('• ') || line.startsWith('* ') || line.startsWith('- ')) {
@@ -644,7 +691,7 @@ export const SakhiChatPanel = ({
     const selectedVoice = getBestVoiceForLang(targetLang);
 
     // Split text into natural sentence chunks to prevent Chrome/Edge speech timeouts
-    const rawChunks = cleanSpeechText.split(/([।\n.!?]+)/);
+    const rawChunks = cleanSpeechText.split(/([à¥¤\n.!?]+)/);
     const sentenceChunks = [];
     for (let i = 0; i < rawChunks.length; i += 2) {
       const sentence = (rawChunks[i] || '') + (rawChunks[i + 1] || '');
@@ -701,11 +748,10 @@ export const SakhiChatPanel = ({
           intent: 'WELCOME',
           sources: [],
           suggestedPrompts: [
-            'How should I manage my ₹30,000 salary?',
-            'How much money do I need for a USA trip?',
-            'Can I buy a bike next year?',
-            'Explain compound interest in simple words.',
-            'Which government savings schemes are available?'
+            'Help me understand my household budget.',
+            'Explain inflation in simple words.',
+            'Which government benefits can families explore?',
+            'Explain compound interest with an example.'
           ],
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         }
@@ -758,18 +804,34 @@ export const SakhiChatPanel = ({
     setIsLoading(true);
 
     try {
+      const readStored = (key) => {
+        try { return JSON.parse(sessionStorage.getItem(key) || 'null'); } catch { return null; }
+      };
+      const storedProfile = readStored('sanchay_profile');
+      const storedGoal = readStored('sanchay_goal');
+      const storedGoalPlan = readStored('sanchay_goal_plan');
+      const storedFinancialHealth = readStored('sanchay_financial_health');
+      const profileForSakhi = {
+        ...(storedProfile && typeof storedProfile === 'object' ? storedProfile : {}),
+        ...(context.profile && typeof context.profile === 'object' ? context.profile : {})
+      };
+      const sakhiProfile = Object.keys(profileForSakhi).length > 0
+        ? { ...profileForSakhi, source: profileForSakhi.source || 'USER_EXPLICIT' }
+        : undefined;
       const response = await sendSakhiChat({
         message: textToSend.trim(),
         language: currentLang,
         context: {
           ...context,
+          profile: sakhiProfile,
+          goal: context.goal || storedGoal?.goal || storedGoal || undefined,
+          goal_plan: context.goal_plan || storedGoalPlan || undefined,
+          financial_health: context.financial_health || storedFinancialHealth || undefined,
           page: activePage,
           scheme_id: context.scheme_id,
           recommendation_id: context.recommendation_id,
-          profile: context.profile,
           top_scheme: context.top_scheme,
           fit_score: context.fit_score,
-          goal: context.goal,
           monthly_budget: context.monthly_budget,
           horizon_years: context.horizon_years,
           history: messages.slice(-10).map(m => ({ sender: m.sender, text: m.text }))
@@ -786,6 +848,9 @@ export const SakhiChatPanel = ({
         guardrailApplied: response.guardrail_applied,
         suggestedPrompts: response.suggested_prompts || [],
         actionButtons: response.action_buttons || [],
+        responseProvider: response.response_provider || null,
+        modelName: response.model_name || null,
+        fallbackReason: response.fallback_reason || null,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
 
@@ -794,6 +859,15 @@ export const SakhiChatPanel = ({
       console.warn('Sakhi assistant API error:', err);
       const localFallback = resolveLocalSakhiAnswer(textToSend.trim(), currentLang);
       if (localFallback) {
+        const offlineLabels = {
+          en: "OFFLINE ANSWER â€” Not checked against the live scheme catalogue. Rates and rules may be outdated.",
+          hi: "ऑफ़लाइन उत्तर — लाइव योजना कैटलॉग से सत्यापित नहीं। दरें और नियम पुराने हो सकते हैं।",
+          mr: "ऑफलाइन उत्तर — थेट योजना कॅटलॉगमधून पडताळलेले नाही. दर आणि नियम जुने असू शकतात.",
+          bn: "অফলাইন উত্তর — লাইভ প্রকল্প তালিকা থেকে যাচাই করা হয়নি। হার ও নিয়ম পুরোনো হতে পারে।",
+          te: "ఆఫ్‌లైన్ సమాధానం — ప్రత్యక్ష పథకాల జాబితాతో ధృవీకరించబడలేదు. రేట్లు, నియమాలు పాతవి కావచ్చు."
+        };
+        localFallback.text = `⚠️ **${offlineLabels[currentLang] || offlineLabels.en}**\n\n${localFallback.text || ''}`;
+        localFallback.offlineFallback = true;
         setMessages(prev => [...prev, localFallback]);
       } else {
         setMessages(prev => [
@@ -1042,6 +1116,10 @@ export const SakhiChatPanel = ({
                   
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     {verdictBadge}
+                    {msg.offlineFallback && <span className="text-[10px] font-bold tracking-wide rounded-full px-2 py-1 bg-amber-50 text-amber-800 border border-amber-200">OFFLINE · NOT LIVE-VERIFIED</span>}
+                    {msg.responseProvider === 'gemini' && <span className="text-[10px] font-bold tracking-wide rounded-full px-2 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200">GEMINI{msg.modelName ? ` · ${msg.modelName}` : ''}</span>}
+                    {msg.responseProvider === 'offline' && <span className="text-[10px] font-bold tracking-wide rounded-full px-2 py-1 bg-amber-50 text-amber-800 border border-amber-200">OFFLINE RESPONSE</span>}
+                    {msg.responseProvider === 'deterministic' && <span className="text-[10px] font-bold tracking-wide rounded-full px-2 py-1 bg-slate-100 text-slate-700 border border-slate-200">RULE-BASED RESPONSE</span>}
                     {msg.sender === 'sakhi' && (() => {
                       const readOutLabels = {
                         en: { read: 'Read Out', stop: 'Stop' },
@@ -1095,11 +1173,10 @@ export const SakhiChatPanel = ({
                       </span>
                       <div className="grid grid-cols-1 gap-1.5">
                         {[
-                          { label: 'How should I manage my ₹30,000 salary?', icon: '💰' },
-                          { label: 'How much money do I need for a USA trip?', icon: '✈️' },
-                          { label: 'Can I buy a bike next year?', icon: '🏍️' },
-                          { label: 'Explain compound interest in simple words.', icon: '📈' },
-                          { label: 'Which government savings schemes are available?', icon: '🏛️' }
+                          { label: 'Help me understand my household budget.', icon: '💰' },
+                          { label: 'Explain inflation in simple words.', icon: '📘' },
+                          { label: 'Which government benefits can families explore?', icon: '🏛️' },
+                          { label: 'Explain compound interest with an example.', icon: '📈' }
                         ].map((sq, sIdx) => (
                           <button
                             key={sIdx}
@@ -1168,8 +1245,8 @@ export const SakhiChatPanel = ({
                       {msg.sources && msg.sources.length > 0 
                         ? 'Single Source of Truth: Verified Gazette Master' 
                         : (msg.id === 'welcome' 
-                            ? "Namaste! I'm Sakhi. What would you like help with today?" 
-                            : 'AI Assistant • Sanchay')}
+                            ? "Sakhi • SANCHAY"
+                            : 'Sakhi • SANCHAY')}
                     </span>
                     <span>{msg.timestamp}</span>
                   </div>
@@ -1177,7 +1254,7 @@ export const SakhiChatPanel = ({
                 </div>
 
                 {/* Suggested Prompts Pill Row */}
-                {msg.suggestedPrompts && msg.suggestedPrompts.length > 0 && (
+                {msg.id !== 'welcome' && msg.intent !== 'GENERAL_CONVERSATION' && msg.suggestedPrompts && msg.suggestedPrompts.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 pl-2">
                     {msg.suggestedPrompts.map((prompt, pIdx) => (
                       <button
@@ -1217,7 +1294,7 @@ export const SakhiChatPanel = ({
         </div>
 
         {/* Contextual Suggested Prompt Chips */}
-        {((pagePrompts && pagePrompts.length > 0) || (quickChips && quickChips.length > 0)) && (
+        {messages.length <= 1 && ((pagePrompts && pagePrompts.length > 0) || (quickChips && quickChips.length > 0)) && (
           <div className="px-4 py-2 bg-white border-t border-slate-100 overflow-x-auto no-scrollbar flex items-center gap-2">
             <span className="text-[9px] font-mono font-bold uppercase text-slate-400 shrink-0">
               {t('sakhi.contextQuestions', 'Suggested:')}
@@ -1372,3 +1449,4 @@ export const SakhiChatPanel = ({
     </div>
   );
 };
+

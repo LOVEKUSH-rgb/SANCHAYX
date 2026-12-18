@@ -82,7 +82,7 @@ _GOAL_EQUIVALENTS = {
     "health": {"health", "healthcare", "medical_cover"},
     "housing": {"housing", "home_purchase", "home_construction"},
     "business": {"business", "self_employment", "entrepreneurship", "credit", "livelihood_support"},
-    "employment": {"employment", "skill_development", "livelihood_support", "self_employment", "business"},
+    "employment": {"employment", "skill_development", "livelihood_support"},
     "tax": {"tax", "tax_saving", "long_term_savings"},
     "emergency": {"emergency", "emergency_support", "short_term_savings", "healthcare"},
     "marriage": {"marriage"},
@@ -939,8 +939,24 @@ def evaluate_eligibility(
                         failed_criteria.append("Additional information required: Scheme requires senior citizen (age 60+) or retired status.")
                 else:
                     failed_criteria.append(f"Occupational mismatch: Scheme requires senior citizen or retired status, applicant is '{user_occ}'.")
+            elif tg_set & {"micro_entrepreneurs", "small_business_owners", "aquaculture_entrepreneurs", "fishers", "fish_farmers"}:
+                required_groups = sorted(tg_set & {"micro_entrepreneurs", "small_business_owners", "aquaculture_entrepreneurs", "fishers", "fish_farmers"})
+                business_match = any(x in user_occ for x in ("business", "self", "entrepreneur", "vendor", "artisan", "msme"))
+                fishery_match = any(x in user_occ for x in ("fish", "fisher", "aquaculture"))
+                if business_match and not (tg_set & {"fishers", "fish_farmers", "aquaculture_entrepreneurs"}):
+                    reasons.append("Business-owner occupational profile is consistent with the scheme target group; statutory conditions still require verification.")
+                elif fishery_match and tg_set & {"fishers", "fish_farmers", "aquaculture_entrepreneurs"}:
+                    reasons.append("Fisheries occupational profile is consistent with the scheme target group; statutory conditions still require verification.")
+                elif not user_occ or user_occ in ["any", "all"]:
+                    review_required_fields.append("occupation")
+                    failed_criteria.append(f"Additional information required: Confirm target-group status ({', '.join(required_groups)}).")
+                else:
+                    failed_criteria.append(f"Occupational mismatch: Scheme targets {', '.join(required_groups)}, applicant is '{user_occ}'.")
             else:
-                reasons.append("Compatible with applicant occupational profile.")
+                # Unknown specific audience tags are not proof of compatibility.
+                # Keep the result in review rather than silently approving a match.
+                review_required_fields.append("target_group_confirmation")
+                failed_criteria.append(f"Additional information required: Confirm whether the applicant belongs to the scheme's specific target group ({', '.join(sorted(tg_set))}).")
         else:
             reasons.append("Open to all occupational categories (Salaried, Self-employed, Farmers, Students, Homemakers, Retired, Unemployed).")
 

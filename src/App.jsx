@@ -26,7 +26,7 @@ const FinancialHealthPage = lazyNamed(() => import('./pages/FinancialHealthPage'
 const AdminReviewPage = lazyNamed(() => import('./pages/AdminReviewPage'), 'AdminReviewPage');
 
 const RouteLoadingFallback = () => (
-  <div className="min-h-screen flex items-center justify-center bg-[#F8FAF8] text-[#176B50]">
+  <div className="min-h-screen flex items-cgiventer justify-center bg-[#F8FAF8] text-[#176B50]">
     <div className="flex flex-col items-center gap-3">
       <div className="w-8 h-8 rounded-full border-2 border-[#176B50] border-t-transparent animate-spin" />
       <span className="text-xs font-mono uppercase tracking-wider font-semibold">Loading SANCHAY...</span>

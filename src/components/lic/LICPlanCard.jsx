@@ -95,6 +95,9 @@ export const LICPlanCard = ({ plan, onViewDetails }) => {
         {/* Plan Title & UIN */}
         <h3 className="font-serif font-bold text-lg sm:text-xl text-[#202B26] leading-snug group-hover:text-[#176B50] transition-colors">
           {displayName}
+          {currentLang !== 'en' && locPlan.officialName && locPlan.officialName !== displayName && (
+            <span className="block mt-1 text-xs font-medium text-[#77827C]">Official name: {locPlan.officialName}</span>
+          )}
         </h3>
 
         <div className="flex items-center gap-2 mt-1 mb-3">

@@ -4,6 +4,11 @@ from typing import List, Optional, Dict, Any, Union
 from pydantic import BaseModel, Field, ConfigDict
 
 from app.database import get_lic_plans_collection, get_lic_information_collection
+from app.services.translation_service import (
+    SUPPORTED_TRANSLATION_LANGUAGES,
+    get_cached_translation,
+    translate_content,
+)
 from app.lic_engine import (
     LICUserProfile,
     evaluate_lic_plan_eligibility,
@@ -13,6 +18,99 @@ from app.lic_engine import (
 )
 
 router = APIRouter(tags=["LIC Plans & Guidance"])
+
+
+def _localized_lic_plan_fields(
+    plan: Dict[str, Any],
+    language: str,
+    *,
+    generate_missing: bool,
+) -> Dict[str, Any]:
+    """Localize LIC display fields without modifying the approved catalogue."""
+    result = dict(plan)
+
+    if language == "en":
+        return result
+
+    plan_id = str(plan.get("plan_id") or plan.get("plan_number") or "unknown")
+    benefits = plan.get("benefits")
+    benefits = dict(benefits) if isinstance(benefits, dict) else {}
+
+    fields = [
+        "plan_name",
+        "short_description",
+        "main_purpose",
+        "detailed_description",
+        "death_benefit",
+        "maturity_benefit",
+    ]
+
+    for key in ("death_benefit_summary", "maturity_benefit_summary"):
+        if key in benefits:
+            fields.append("benefits." + key)
+
+    statuses = {}
+    review_required = False
+
+    for field_name in fields:
+        if field_name.startswith("benefits."):
+            key = field_name.split(".", 1)[1]
+            original = benefits.get(key)
+        else:
+            original = plan.get(field_name)
+
+        if not isinstance(original, str) or not original.strip():
+            continue
+
+        translated = None
+        try:
+            translated = get_cached_translation(
+                original,
+                target_language=language,
+                content_type="lic_plan",
+                content_id=plan_id,
+                field_name=field_name,
+            )
+
+            if not translated and generate_missing:
+                translated = translate_content(
+                    original,
+                    target_language=language,
+                    content_type="lic_plan",
+                    content_id=plan_id,
+                    field_name=field_name,
+                    sensitive=True,
+                )
+        except Exception:
+            translated = None
+
+        if translated and translated.get("text"):
+            display_text = translated["text"]
+            field_status = translated.get("status", "source")
+            field_review = bool(translated.get("review_required", True))
+        else:
+            display_text = original
+            field_status = "source"
+            field_review = False
+
+        if field_name.startswith("benefits."):
+            benefits[key] = display_text
+        else:
+            result[field_name] = display_text
+
+        statuses[field_name] = field_status
+        review_required = review_required or field_review
+
+    if isinstance(plan.get("benefits"), dict):
+        result["benefits"] = benefits
+
+    result["display_language"] = language
+    result["translation_status"] = {
+        "fields": statuses,
+        "review_required": review_required,
+    }
+    return result
+
 
 
 # ==========================================
@@ -64,13 +162,21 @@ class LICPlanSummary(BaseModel):
 @router.get("/plans", response_model=List[Dict[str, Any]])
 def get_all_lic_plans(
     category: Optional[str] = Query(None, description="Filter by category (Endowment, Whole Life, Money Back, Term Assurance, Pension, Unit Linked, Micro Insurance)"),
-    search: Optional[str] = Query(None, description="Search query across plan name, number, UIN, or description")
+    search: Optional[str] = Query(None, description="Search query across plan name, number, UIN, or description"),
+    language: str = "en"
 ):
     """
     1. GET /api/v1/lic/plans
     Returns all active LIC plans from the dedicated lic_plans database.
     Does NOT return withdrawn plans.
     """
+    language = language.lower().strip()
+    if language not in SUPPORTED_TRANSLATION_LANGUAGES:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported language; expected en, hi, mr, bn, or te."
+        )
+
     col = get_lic_plans_collection()
     
     # Strictly filter active plans only
@@ -106,13 +212,20 @@ def get_all_lic_plans(
     for p in plans:
         # Exclude internal mongo id if present
         clean_p = {k: v for k, v in p.items() if k != "_id"}
+        if language != "en":
+            clean_p = _localized_lic_plan_fields(
+                clean_p, language, generate_missing=False
+            )
         result.append(clean_p)
 
     return result
 
 
 @router.get("/plans/{plan_id}", response_model=Dict[str, Any])
-def get_single_lic_plan(plan_id: str):
+def get_single_lic_plan(
+    plan_id: str,
+    language: str = "en",
+):
     """
     2. GET /api/v1/lic/plans/{plan_id}
     Returns complete details of one LIC plan by plan_id (e.g. 'LIC-001') or plan_number (e.g. '717').
@@ -120,6 +233,13 @@ def get_single_lic_plan(plan_id: str):
     """
     if not plan_id or not str(plan_id).strip():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Plan ID parameter is required.")
+
+    language = language.lower().strip()
+    if language not in SUPPORTED_TRANSLATION_LANGUAGES:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported language; expected en, hi, mr, bn, or te."
+        )
 
     col = get_lic_plans_collection()
     clean_id = str(plan_id).strip()
@@ -148,6 +268,12 @@ def get_single_lic_plan(plan_id: str):
 
     # Clean internal MongoDB keys
     clean_plan = {k: v for k, v in plan.items() if k != "_id"}
+
+    if language != "en":
+        clean_plan = _localized_lic_plan_fields(
+            clean_plan, language, generate_missing=True
+        )
+
     return clean_plan
 
 
@@ -234,30 +360,70 @@ def recommend_lic_plans_endpoint(request: LICRecommendRequest = Body(...)):
     }
 
 
+# Curated, fixed translations for LIC's official corporate-information page.
+# Official names, dates, identifiers, addresses and URLs remain unchanged.
+_LIC_INFO_TRANSLATIONS = {
+    "hi": {
+        "organization_type": "वैधानिक सार्वजनिक क्षेत्र की जीवन बीमा निगम (भारत सरकार के पूर्ण स्वामित्व वाली)",
+        "purpose": "जीवन बीमा का व्यापक विस्तार करना, विशेषकर ग्रामीण क्षेत्रों तथा सामाजिक और आर्थिक रूप से वंचित वर्गों तक, ताकि उन्हें उचित लागत पर मृत्यु के विरुद्ध पर्याप्त वित्तीय सुरक्षा मिल सके। साथ ही, बीमा से जुड़ी बचत को पर्याप्त रूप से आकर्षक बनाकर लोगों की बचत का अधिकतम संकलन करना।",
+        "source": "LIC की आधिकारिक वेबसाइट",
+    },
+    "mr": {
+        "organization_type": "वैधानिक सार्वजनिक क्षेत्रातील जीवन विमा महामंडळ (भारत सरकारच्या पूर्ण मालकीचे)",
+        "purpose": "जीवन विम्याचा व्यापक प्रसार करणे, विशेषतः ग्रामीण भागात तसेच सामाजिक आणि आर्थिकदृष्ट्या वंचित घटकांपर्यंत, जेणेकरून त्यांना वाजवी खर्चात मृत्यूविरुद्ध पुरेसे आर्थिक संरक्षण मिळेल. तसेच, विम्याशी जोडलेली बचत पुरेशी आकर्षक करून लोकांच्या बचतीचे जास्तीत जास्त संकलन करणे.",
+        "source": "LIC ची अधिकृत वेबसाइट",
+    },
+    "bn": {
+        "organization_type": "বিধিবদ্ধ সরকারি খাতের জীবন বিমা নিগম (সম্পূর্ণভাবে ভারত সরকারের মালিকানাধীন)",
+        "purpose": "জীবন বিমার প্রসার ব্যাপকভাবে ঘটানো, বিশেষত গ্রামীণ অঞ্চলে এবং সামাজিক ও অর্থনৈতিকভাবে বঞ্চিত শ্রেণির মানুষের মধ্যে, যাতে তাঁরা যুক্তিসঙ্গত খরচে মৃত্যুর বিরুদ্ধে পর্যাপ্ত আর্থিক সুরক্ষা পান। পাশাপাশি, বিমা-সংযুক্ত সঞ্চয়কে যথেষ্ট আকর্ষণীয় করে মানুষের সঞ্চয়ের সর্বাধিক সংস্থান করা।",
+        "source": "LIC-এর সরকারি ওয়েবসাইট",
+    },
+    "te": {
+        "organization_type": "చట్టబద్ధమైన ప్రభుత్వ రంగ జీవిత బీమా సంస్థ (పూర్తిగా భారత ప్రభుత్వ యాజమాన్యంలో ఉంది)",
+        "purpose": "జీవిత బీమాను విస్తృతంగా, ముఖ్యంగా గ్రామీణ ప్రాంతాల్లో మరియు సామాజికంగా, ఆర్థికంగా వెనుకబడిన వర్గాల ప్రజలకు అందుబాటులోకి తీసుకురావడం; తద్వారా వారికి సరసమైన ఖర్చుతో మరణానికి వ్యతిరేకంగా తగిన ఆర్థిక రక్షణ కల్పించడం. అలాగే, బీమాతో అనుసంధానమైన పొదుపులను ఆకర్షణీయంగా చేసి ప్రజల పొదుపుల సమీకరణను గరిష్ఠం చేయడం.",
+        "source": "LIC అధికారిక వెబ్‌సైట్",
+    },
+}
+
+
 @router.get("/info", response_model=Dict[str, Any])
-def get_lic_information():
-    """
-    4. GET /api/v1/lic/info
-    Returns verified official LIC corporate details, establishment act, and category links.
-    """
+def get_lic_information(language: str = Query("en")):
+    """Return LIC corporate information with curated, safe display translations."""
+    language = (language or "en").lower().strip()
+    if language not in SUPPORTED_TRANSLATION_LANGUAGES:
+        raise HTTPException(status_code=400, detail="Unsupported language")
+
     col = get_lic_information_collection()
     info = col.find_one({"organization_name": "Life Insurance Corporation of India"})
-
     if not info:
-        # Fallback to any document in lic_information collection
         info = col.find_one({})
 
     if not info:
-        return {
+        info = {
             "organization_name": "Life Insurance Corporation of India",
             "short_name": "LIC",
             "establishment_date": "1 September 1956",
-            "statutory_act": "Life Insurance Corporation Act, 1956",
+            "statutory_act": "Life Insurance Corporation Act, 1956 (Act No. 31 of 1956 passed by Parliament of India)",
             "irdai_registration_number": "512",
             "official_website": "https://www.licindia.in/",
             "source": "LIC Official Website",
-            "last_verified": "2026-08-31"
+            "last_verified": "2026-08-31",
         }
 
     clean_info = {k: v for k, v in info.items() if k != "_id"}
-    return clean_info
+    if language == "en":
+        return clean_info
+
+    localized = dict(clean_info)
+    localized_fields = _LIC_INFO_TRANSLATIONS[language]
+    translation_status = {}
+    for field_name, translated_text in localized_fields.items():
+        if isinstance(clean_info.get(field_name), str) and clean_info[field_name].strip():
+            localized[field_name] = translated_text
+            translation_status[field_name] = "curated_translation"
+
+    # Keep the statutory title, legal citation, organization name, address, dates,
+    # registration number, catalogue counts and all URLs in their official form.
+    localized["display_language"] = language
+    localized["translation_status"] = translation_status
+    return localized

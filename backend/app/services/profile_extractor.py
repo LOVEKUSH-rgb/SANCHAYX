@@ -9,6 +9,7 @@ class ExtractedProfile:
     state: Optional[str] = None
     district: Optional[str] = None
     annual_family_income: Optional[float] = None
+    monthly_income: Optional[float] = None  # Personal or household monthly earnings; never treated as annual eligibility income.
     occupation: Optional[str] = None  # e.g. "job_seeker", "farmer", "student", "salaried", "business", "homemaker", "retired", "unorganized", "widow"
     occupation_label: str = "General Citizen"
     gender: Optional[str] = None  # "male", "female"
@@ -149,6 +150,24 @@ def extract_district_from_text(text: str) -> Optional[str]:
     return None
 
 
+def extract_monthly_income_from_text(text: str) -> Optional[float]:
+    """Extract explicitly monthly earnings without converting them to annual family income."""
+    if not text:
+        return None
+    value = text.lower()
+    if not re.search(r"\b(?:per\s+month|monthly|a\s+month|each\s+month|/month|/mo|mahine|mahina|pratimaah)\b", value):
+        return None
+    m = re.search(r"(?:₹|rs\.?|inr)?\s*(\d{1,3}(?:,\d{3})+|\d{1,9})(?:\s*(?:rupees|रुपये))?\s*(?:per\s+month|monthly|a\s+month|each\s+month|/month|/mo|mahine|mahina|pratimaah)", value)
+    if not m:
+        m = re.search(r"(?:earn|earning|salary|income|कमाता|कमाती|आय)\D{0,20}(?:₹|rs\.?|inr)?\s*(\d{1,3}(?:,\d{3})+|\d{1,9})\s*(?:per\s+month|monthly|a\s+month|each\s+month|/month|/mo)", value)
+    if not m:
+        return None
+    try:
+        return float(m.group(1).replace(',', ''))
+    except (ValueError, IndexError):
+        return None
+
+
 def extract_income_from_text(text: str) -> Optional[float]:
     """
     Extracts annual family income accurately from text.
@@ -157,6 +176,9 @@ def extract_income_from_text(text: str) -> Optional[float]:
     if not text:
         return None
     t_lower = text.lower()
+    # A monthly amount is not annual family income. Keep it in its own field.
+    if re.search(r"\b(?:per\s+month|monthly|a\s+month|each\s+month|/month|/mo|mahine|mahina|pratimaah)\b", t_lower):
+        return None
 
     # Decimal / whole with lakh / thousand / crore
     m = (
@@ -261,9 +283,13 @@ def extract_occupation_from_text(text: str) -> Tuple[Optional[str], str]:
     if any(w in t_lower for w in ["गृहणी", "गृहिणी", "homemaker", "housewife"]):
         return "homemaker", "Homemaker"
 
-    # 8. UNORGANISED / GIG WORKER
-    if any(w in t_lower for w in ["gig worker", "unorganized", "unorganised", "daily wage", "मजदूर", "कामगार", "shramik", "कूली"]):
-        return "unorganized", "Unorganised / Gig Worker"
+    # 8. CONSTRUCTION / DAILY-WAGE / UNORGANISED WORKER
+    construction_terms = ["construction worker", "construction-site worker", "construction site", "building worker", "building site", "निर्माण श्रमिक", "निर्माण मजदूर"]
+    daily_wage_terms = ["daily wage", "daily-wage", "dailywage", "labourer", "laborer", "labour worker", "labor worker", "मजदूर", "कामगार", "shramik", "कूली"]
+    if any(w in t_lower for w in ["gig worker", "unorganized", "unorganised"] + construction_terms + daily_wage_terms):
+        if any(w in t_lower for w in construction_terms):
+            return "unorganized", "Construction Worker / Unorganised Sector"
+        return "unorganized", "Daily-Wage / Unorganised Worker"
 
     # 9. SALARIED / FORMAL EMPLOYEE (ONLY if NOT negated and NOT job seeker)
     if not is_salaried_negated:
@@ -292,7 +318,7 @@ def extract_goal_from_text(text: str, occupation: Optional[str] = None) -> Tuple
     is_farmer_negated = bool(FARMER_NEGATION_REGEX.search(t_lower))
 
     # 1. Skill training / Employment
-    if any(w in t_lower for w in ["skill training", "skill", "training", "कौशल", "ट्रेनिंग", "नौकरी", "job", "रोजगार", "employment", "work"]):
+    if any(w in t_lower for w in ["skill training", "skill development", "vocational training", "training course", "कौशल प्रशिक्षण", "ट्रेनिंग चाहिए", "नौकरी की तलाश", "job search", "looking for a job", "seeking a job", "want a job", "need a job", "employment opportunity", "employment support", "रोजगार चाहिए", "रोजगार की तलाश"]):
         return "employment", "Employment & Skill Development"
 
     if occupation == "job_seeker":
@@ -379,9 +405,10 @@ def extract_user_profile_facts(
         # Check if context_profile has a non-default age from authenticated profile
         c_age = context_profile.get("age")
         if c_age is not None and isinstance(c_age, (int, float)) and c_age > 0:
-            # Only use if explicitly flagged as verified auth or not a dummy default
+            # Age 25 is the profile form's initial default; require explicit confirmation.
             is_explicit = context_profile.get("is_authenticated") or context_profile.get("source") == "USER_EXPLICIT"
-            if is_explicit:
+            age_confirmed = context_profile.get("age_confirmed") is True or float(c_age) != 25.0
+            if is_explicit and age_confirmed:
                 profile.age = int(c_age)
                 provenance["age"] = "EXISTING_AUTH_PROFILE"
 
@@ -425,6 +452,18 @@ def extract_user_profile_facts(
     # -------------------------------------------------------------
     # 3. INCOME EXTRACTION
     # -------------------------------------------------------------
+    monthly_income_val = extract_monthly_income_from_text(current_message)
+    if monthly_income_val is not None:
+        profile.monthly_income = monthly_income_val
+        provenance["monthly_income"] = "USER_EXPLICIT"
+    else:
+        for prev_text in reversed(user_history_texts):
+            prev_monthly = extract_monthly_income_from_text(prev_text)
+            if prev_monthly is not None:
+                profile.monthly_income = prev_monthly
+                provenance["monthly_income"] = "USER_EXPLICIT"
+                break
+
     income_val = extract_income_from_text(current_message)
     if income_val is not None:
         profile.annual_family_income = income_val
@@ -438,8 +477,10 @@ def extract_user_profile_facts(
                 break
 
     if profile.annual_family_income is None and context_profile:
-        c_inc = context_profile.get("annual_income") or context_profile.get("income")
-        if c_inc is not None and isinstance(c_inc, (int, float)) and c_inc > 0:
+        c_inc = context_profile.get("annual_income")
+        if c_inc is None:
+            c_inc = context_profile.get("income")
+        if c_inc is not None and isinstance(c_inc, (int, float)) and c_inc >= 0:
             if context_profile.get("is_authenticated") or context_profile.get("source") == "USER_EXPLICIT":
                 profile.annual_family_income = float(c_inc)
                 provenance["annual_family_income"] = "EXISTING_AUTH_PROFILE"
@@ -475,7 +516,10 @@ def extract_user_profile_facts(
         # Strictly require genuine authenticated profile; NEVER use unauthenticated / demo fallback
         if context_profile.get("is_authenticated") or context_profile.get("source") == "USER_EXPLICIT":
             c_occ = context_profile.get("occupation")
-            if c_occ and str(c_occ).strip() and str(c_occ).lower() not in ["salaried", "farmer", "general"]:
+            if c_occ and str(c_occ).strip() and (
+                str(c_occ).lower() not in ["salaried", "farmer", "general"]
+                or context_profile.get("occupation_confirmed") is True
+            ):
                 profile.occupation = str(c_occ).strip()
                 profile.occupation_label = str(c_occ).title()
                 provenance["occupation"] = "EXISTING_AUTH_PROFILE"
@@ -494,6 +538,35 @@ def extract_user_profile_facts(
                 profile.gender = prev_g
                 provenance["gender"] = "USER_EXPLICIT"
                 break
+
+    # Saved SANCHAY profile values are trusted only when the frontend marks
+    # the submitted profile as USER_EXPLICIT. This avoids demo/default guessing.
+    if profile.gender is None and context_profile:
+        if context_profile.get("is_authenticated") or context_profile.get("source") == "USER_EXPLICIT":
+            saved_gender = str(context_profile.get("gender") or "").strip().lower()
+            if saved_gender in ("male", "female"):
+                profile.gender = saved_gender
+                provenance["gender"] = "EXISTING_AUTH_PROFILE"
+
+    if context_profile and (context_profile.get("is_authenticated") or context_profile.get("source") == "USER_EXPLICIT"):
+        saved_residency = str(context_profile.get("residency_status") or "").strip().lower()
+        if saved_residency in ("nri", "non-resident") or (
+            saved_residency in ("resident", "resident indian") and context_profile.get("residency_confirmed") is True
+        ):
+            profile.residency_status = "nri" if "nri" in saved_residency or "non-resident" in saved_residency else "resident"
+            provenance["residency_status"] = "EXISTING_AUTH_PROFILE"
+        saved_category = context_profile.get("social_category") or context_profile.get("category") or context_profile.get("caste")
+        if saved_category and str(saved_category).strip().lower() not in ("all", "general", "not specified", "none"):
+            profile.caste = str(saved_category).strip()
+            provenance["caste"] = "EXISTING_AUTH_PROFILE"
+        profile.is_disabled = bool(context_profile.get("has_disability") or context_profile.get("is_disabled"))
+        profile.is_retired = bool(context_profile.get("is_retired") or context_profile.get("persona") == "retired")
+        saved_marital = context_profile.get("marital_status")
+        if saved_marital and str(saved_marital).lower() not in ("all", "none", "not specified"):
+            profile.marital_status = str(saved_marital)
+        saved_area = context_profile.get("residence_type") or context_profile.get("rural_urban")
+        if saved_area and str(saved_area).lower() not in ("all", "none", "not specified"):
+            profile.rural_urban = str(saved_area).lower()
 
     # -------------------------------------------------------------
     # 6. CHILD AGE & BENEFICIARY TARGET

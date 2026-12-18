@@ -96,6 +96,9 @@ export const LICPlanDetailsModal = ({ plan, onClose }) => {
 
           <h2 className="font-serif font-bold text-xl sm:text-2xl text-[#202B26] pr-10">
             {displayName}
+            {currentLang !== 'en' && locPlan.officialName && locPlan.officialName !== displayName && (
+              <span className="block mt-1 text-xs font-medium text-[#77827C]">Official name: {locPlan.officialName}</span>
+            )}
           </h2>
 
           <div className="flex items-center gap-3 mt-2 text-xs font-mono text-[#66736C] flex-wrap">

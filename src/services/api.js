@@ -33,6 +33,15 @@ const getApiBaseUrl = () => {
 
 export const API_BASE_URL = getApiBaseUrl();
 
+const getSelectedLanguage = () => {
+  try {
+    const language = localStorage.getItem('sanchay_language') || 'en';
+    return ['en', 'hi', 'mr', 'bn', 'te'].includes(language) ? language : 'en';
+  } catch (error) {
+    return 'en';
+  }
+};
+
 import { calculateLocalRecommendations } from './clientEngine.js';
 import {
   FALLBACK_FREE_BENEFITS,
@@ -141,6 +150,7 @@ export async function fetchSchemes(params = {}, options = {}) {
       if (params.limit) query.append('limit', params.limit);
     }
 
+    query.set('language', getSelectedLanguage());
     const url = `${API_BASE_URL}/api/schemes?${query.toString()}`;
 
     return await dedupeCachedGet(
@@ -218,7 +228,7 @@ export async function fetchSchemeCount() {
 export async function fetchSchemeById(schemeId) {
   try {
     const res = await fetch(
-      `${API_BASE_URL}/api/schemes/${encodeURIComponent(schemeId)}`
+      `${API_BASE_URL}/api/schemes/${encodeURIComponent(schemeId)}?language=${encodeURIComponent(getSelectedLanguage())}`
     );
 
     if (!res.ok) throw new Error('Scheme not found');
@@ -591,7 +601,7 @@ export async function sendSakhiChat({ message, language = 'en', context = null }
       headers: { 'Content-Type': 'application/json' },
       signal:
         typeof AbortSignal !== 'undefined' && AbortSignal.timeout
-          ? AbortSignal.timeout(10000)
+          ? AbortSignal.timeout(30000)
           : undefined,
       body: JSON.stringify({
         message: message,
@@ -955,6 +965,7 @@ export async function fetchLicPlans(params = {}) {
       query.append('search', params.search.trim());
     }
 
+    query.set('language', getSelectedLanguage());
     const url = `${API_BASE_URL}/api/v1/lic/plans?${query.toString()}`;
     const res = await fetch(url);
 
@@ -968,8 +979,9 @@ export async function fetchLicPlans(params = {}) {
 
 export async function fetchLicPlanById(planId) {
   try {
+    const language = encodeURIComponent(getSelectedLanguage());
     const res = await fetch(
-      `${API_BASE_URL}/api/v1/lic/plans/${encodeURIComponent(planId)}`
+      `${API_BASE_URL}/api/v1/lic/plans/${encodeURIComponent(planId)}?language=${language}`
     );
 
     if (!res.ok) throw new Error('LIC Plan not found');
@@ -985,7 +997,7 @@ export async function recommendLicPlans(profileData) {
     const res = await fetch(`${API_BASE_URL}/api/v1/lic/recommend`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(profileData)
+      body: JSON.stringify({ ...profileData, language: getSelectedLanguage() })
     });
 
     if (!res.ok) throw new Error('LIC Recommendation API error');
@@ -998,7 +1010,8 @@ export async function recommendLicPlans(profileData) {
 
 export async function fetchLicInfo() {
   try {
-    const res = await fetch(`${API_BASE_URL}/api/v1/lic/info`);
+    const language = encodeURIComponent(getSelectedLanguage());
+    const res = await fetch(`${API_BASE_URL}/api/v1/lic/info?language=${language}`);
     if (!res.ok) throw new Error('Could not fetch LIC information');
     return await res.json();
   } catch (err) {
@@ -1042,6 +1055,8 @@ export async function getFreeBenefits(params = {}, options = {}) {
       query.append('q', params.q.trim());
     }
 
+    query.set('language', getSelectedLanguage());
+
     const url = `${API_BASE_URL}/api/v1/free-benefits?${query.toString()}`;
 
     return await dedupeCachedGet(
@@ -1084,8 +1099,9 @@ export async function getFreeBenefits(params = {}, options = {}) {
 
 export async function getFreeBenefitById(benefitId) {
   try {
+    const language = encodeURIComponent(getSelectedLanguage());
     const res = await fetch(
-      `${API_BASE_URL}/api/v1/free-benefits/${encodeURIComponent(benefitId)}`
+      `${API_BASE_URL}/api/v1/free-benefits/${encodeURIComponent(benefitId)}?language=${language}`
     );
 
     if (!res.ok) {

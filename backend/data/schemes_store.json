@@ -3,7 +3,7 @@
     "scheme_id": "apy_001",
     "name": {
       "en": "Atal Pension Yojana",
-      "hi": "अटल पेंशн योजнा"
+      "hi": "अटल पेंशन योजना"
     },
     "short_name": "APY",
     "ownership": {
@@ -596,7 +596,7 @@
     "scheme_id": "nps_001",
     "name": {
       "en": "National Pension System",
-      "hi": "राष्ट्रीय पेंशн प्रणाली"
+      "hi": "राष्ट्रीय पेंशन प्रणाली"
     },
     "short_name": "NPS",
     "ownership": {
@@ -679,7 +679,7 @@
     "scheme_id": "eps_001",
     "name": {
       "en": "Employees' Pension Scheme",
-      "hi": "कर्मचारी पेंशн योजना"
+      "hi": "कर्मचारी पेंशन योजना"
     },
     "short_name": "EPS-95",
     "ownership": {

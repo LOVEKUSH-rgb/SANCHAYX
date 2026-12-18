@@ -2,6 +2,7 @@ import os
 import math
 import re
 import json
+import logging
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Tuple, Union
 from dotenv import load_dotenv
@@ -39,6 +40,98 @@ from app.services.financial_tools import (
     calculate_goal_feasibility,
     search_government_schemes
 )
+
+logger = logging.getLogger(__name__)
+
+
+def normalize_gemini_history(history: Optional[List[Dict[str, Any]]], max_messages: int = 10) -> List[Dict[str, str]]:
+    """Normalize UI history for Gemini: start with user, alternate roles, omit unfinished turn."""
+    normalized: List[Dict[str, str]] = []
+    for turn in history or []:
+        if not isinstance(turn, dict):
+            continue
+        sender = str(turn.get("sender") or "").strip().lower()
+        text = str(turn.get("text") or "").strip()
+        if not text:
+            continue
+        if sender == "user":
+            role = "user"
+        elif sender in {"sakhi", "assistant", "model"}:
+            role = "model"
+        else:
+            continue
+        # Gemini chat history must begin with a user message.
+        if not normalized and role != "user":
+            continue
+        if normalized and normalized[-1]["role"] == role:
+            normalized[-1]["text"] += "\n\n" + text
+        else:
+            normalized.append({"role": role, "text": text})
+    normalized = normalized[-max_messages:]
+    while normalized and normalized[0]["role"] != "user":
+        normalized.pop(0)
+    # Current message is sent separately to send_message().
+    if normalized and normalized[-1]["role"] == "user":
+        normalized.pop()
+    return normalized
+
+
+def extract_conversation_name(message: str, history: Optional[List[Dict[str, Any]]] = None) -> Optional[str]:
+    """Return a name only from an explicit name declaration, never a descriptive phrase."""
+    excluded = {
+        "a", "an", "the", "worker", "student", "farmer", "salaried", "retired", "person", "man", "woman",
+        "citizen", "resident", "looking", "interested", "planning", "saving", "investing", "unemployed",
+        "from", "based", "living", "currently", "working", "trying", "fine", "good", "okay", "happy",
+        "eligible", "ineligible", "married", "single", "daily", "wage", "labourer", "laborer", "construction",
+        "employed", "earning", "poor", "rich", "disabled", "senior", "young", "first", "time"
+    }
+    explicit_patterns = [
+        re.compile(r"\bmy\s+name\s+is\s+([A-Za-z][A-Za-z'-]{1,29})", re.I),
+        re.compile(r"\bcall\s+me\s+([A-Za-z][A-Za-z'-]{1,29})", re.I),
+        re.compile(r"\bmera\s+naam(?:\s+hai)?\s+([A-Za-z][A-Za-z'-]{1,29})", re.I),
+        re.compile(r"मेरा\s+नाम(?:\s+है)?\s+([\u0900-\u097F]{2,30})"),
+    ]
+    candidates = [message] + [str(t.get("text") or "") for t in reversed(history or []) if isinstance(t, dict) and str(t.get("sender", "")).lower() == "user"]
+    # Prefer the most recent valid explicit name, but ignore generic descriptors.
+    for text in candidates:
+        for pattern in explicit_patterns:
+            match = pattern.search(text)
+            if match:
+                name = match.group(1).strip("'-")
+                if name.lower() not in excluded:
+                    return name[:1].upper() + name[1:]
+    # “I am Rahul” is accepted only when it is a standalone identity statement.
+    standalone = re.compile(r"^\s*(?:hello[, ]+)?(?:i\s+am|i'm)\s+([A-Z][a-zA-Z'-]{1,29})[.! ]*$")
+    for text in reversed(candidates):
+        match = standalone.match(text)
+        if match and match.group(1).lower() not in excluded:
+            return match.group(1)
+    return None
+
+
+def detect_sakhi_clarification(message: str) -> Optional[str]:
+    """Ask targeted questions for worker and family-benefit requests; avoid premature recommendations."""
+    value = str(message or "").lower()
+    asks = any(x in value for x in ("scheme", "schemes", "best", "which", "suitable", "recommend", "options", "pension", "benefit", "benefits", "support", "family", "wife", "children", "child", "योजना", "कौन सा", "कौन सी", "लाभ", "परिवार"))
+    if not asks:
+        return None
+    worker = ("worker", "labourer", "laborer", "daily wage", "daily-wage", "मजदूर", "कामगार", "श्रमिक", "construction", "निर्माण")
+    family = any(x in value for x in ("wife", "husband", "children", "child", "family", "परिवार", "बच्चे", "पत्नी"))
+    no_registration = any(x in value for x in ("don't have a labour card", "do not have a labour card", "no labour card", "without a labour card", "not registered", "no construction-worker registration", "no construction worker registration", "labour card nahi", "श्रमिक कार्ड नहीं"))
+    if no_registration and any(x in value for x in worker):
+        return "NO_LABOUR_REGISTRATION"
+    specific = ("construction", "building worker", "factory", "industrial", "delivery", "gig worker", "street vendor", "vendor", "domestic worker", "security guard", "agriculture worker", "farm worker", "निर्माण", "फैक्टरी")
+    if any(x in value for x in worker) and not any(x in value for x in specific):
+        return "WORKER_TYPE"
+    if any(x in value for x in worker) and family:
+        return "WORKER_FAMILY_DETAILS"
+    senior = ("old age", "old-age", "old people", "older people", "elderly", "senior citizen", "senior citizens", "senior people", "retired people", "बुजुर्ग", "वृद्ध", "वृद्धावस्था", "बुढ़ापे", "वरिष्ठ नागरिक")
+    if any(x in value for x in senior):
+        age_present = bool(re.search(r"\b(?:age(?:\s+is)?|aged|father\s+is|mother\s+is|parent\s+is|i\s+am|i'm)\s*\d{1,3}\b|\b\d{1,3}\s*(?:years?\s+old|yrs?\s+old|साल|वर्ष)", value, re.I))
+        if not age_present:
+            return "SENIOR_DETAILS"
+    return None
+
 
 load_dotenv()
 
@@ -311,7 +404,7 @@ def build_evidence_block(scheme: Dict[str, Any]) -> Dict[str, Any]:
             "authority": ver.get("source_authority") or own.get("ministry") or scheme.get("authority") or "Government of India",
             "official_url": ver.get("official_url") or scheme.get("official_url") or "https://india.gov.in",
             "last_verified": ver.get("last_verified") or scheme.get("last_verified_date"),
-            "status": ver.get("status", "VERIFIED"),
+            "status": ver.get("status") or scheme.get("verification_status") or "REVIEW_REQUIRED",
             "verification_note": ver.get("verification_note")
         },
         "lifecycle": {
@@ -519,6 +612,7 @@ class GeminiSakhiAdapter:
     def __init__(self, api_key: Optional[str] = None):
         self.api_key = api_key
         self.client = None
+        self.client_model_name = None
         self._init_client()
 
     def _init_client(self):
@@ -541,12 +635,16 @@ class GeminiSakhiAdapter:
                 for model_name in ["gemini-flash-lite-latest", "gemini-3.8-flash", "gemini-flash-latest"]:
                     try:
                         self.client = genai.GenerativeModel(model_name)
+                        self.client_model_name = model_name
+                        logger.info("SAKHI_GEMINI event=client_ready sdk=google.generativeai model=%s", model_name)
                         break
-                    except Exception:
-                        continue
-            except Exception as e:
-                print(f"Notice: Gemini SDK client configuration notice")
+                    except Exception as exc:
+                        logger.warning("SAKHI_GEMINI event=model_client_init_failed model=%s error_type=%s", model_name, type(exc).__name__)
+            except Exception as exc:
+                logger.warning("SAKHI_GEMINI event=client_init_failed error_type=%s", type(exc).__name__)
                 self.client = None
+        else:
+            logger.warning("SAKHI_GEMINI event=unavailable reason=missing_api_key")
 
     def get_client(self):
         if not self.client:
@@ -570,9 +668,8 @@ class GeminiSakhiAdapter:
         cleaned_msg = re.sub(r'[^\w\s]', '', msg_lower).strip()
         if cleaned_msg in greeting_words or any(cleaned_msg == f"{gw} sakhi" or cleaned_msg == f"sakhi {gw}" for gw in greeting_words):
             return "GREETING", []
-        if any(msg_lower.startswith(gw + " ") for gw in ["hello", "hi", "hey", "namaste", "नमस्ते", "नमस्कार"]):
-            if not any(w in msg_lower for w in ["ppf", "ssy", "apy", "nps", "sukanya", "pension", "compare", "rate", "interest", "save", "invest", "eligible", "scheme", "years old", "earning", "budget"]):
-                return "GREETING", []
+        if any(term in msg_lower for term in ("introduce yourself", "tell me about yourself", "who are you", "what can you do")):
+            return "GREETING", []
 
         # 2. Extract mentioned scheme identifiers from dynamic database
         extracted_schemes = self._extract_scheme_names(msg_lower)
@@ -629,7 +726,8 @@ class GeminiSakhiAdapter:
             return "HOW_TO_APPLY", extracted_schemes
 
         # 7. Eligibility check intent with typo & Hinglish/Code-mixed tolerance
-        if any(w in msg_lower for w in [
+        eligibility_is_negated = bool(re.search(r"(?:don't|do not|never|not)\s+(?:assume|say|think|claim)\s+(?:that\s+)?(?:i\s+am\s+)?eligible|don't\s+assume\s+(?:that\s+)?i\s+am\s+eligible", msg_lower))
+        if not eligibility_is_negated and any(w in msg_lower for w in [
             "eligible", "eligibility", "eligiblity", "eligibliti", "qualify", "patrata", "yogyata",
             "पात्र", "पात्रता", "योग्य", "अर्हता", "kaise milega", "mil sakta hai", "kya mil sakta hai",
             "can a 25", "can i", "am i eligible", "what can i consider", "what can i use",
@@ -863,7 +961,9 @@ class GeminiSakhiAdapter:
                     {"short_name": {"$regex": f"^{re.escape(sid)}$", "$options": "i"}}
                 ]
             })
-            if doc and doc.get("scheme_id", doc.get("id")) not in found_ids:
+            verification = doc.get("verification") if isinstance(doc, dict) and isinstance(doc.get("verification"), dict) else {}
+            verification_status = str(verification.get("status") or doc.get("verification_status") or "REVIEW_REQUIRED").upper() if doc else "REVIEW_REQUIRED"
+            if doc and verification_status == "VERIFIED" and doc.get("scheme_id", doc.get("id")) not in found_ids:
                 resolved.append(doc)
                 found_ids.add(doc.get("scheme_id", doc.get("id")))
 
@@ -1020,6 +1120,9 @@ class GeminiSakhiAdapter:
                         resolved.append(d)
                         found_ids.add(did)
 
+        # Final trust boundary: no unverified or status-missing record may reach Sakhi evidence.
+        resolved = [d for d in resolved if str(((d.get("verification") or {}).get("status") if isinstance(d.get("verification"), dict) else None) or d.get("verification_status") or "REVIEW_REQUIRED").upper() == "VERIFIED"]
+
         # Fallback default flagship schemes if empty and allow_defaults is True
         if not resolved and allow_defaults:
             all_active = list(collection.find({
@@ -1028,7 +1131,7 @@ class GeminiSakhiAdapter:
                     {"status.legacy": {"$ne": True}}
                 ]
             }))
-            return all_active[:8]
+            return [d for d in all_active if str(((d.get("verification") or {}).get("status") if isinstance(d.get("verification"), dict) else None) or d.get("verification_status") or "REVIEW_REQUIRED").upper() == "VERIFIED"][:8]
 
         return resolved
 
@@ -1057,29 +1160,26 @@ class GeminiSakhiAdapter:
         if not evidence_blocks or not answer_text:
             return answer_text, None
 
-        evidence_str = json.dumps(evidence_blocks)
-        evidence_str_clean = evidence_str.replace(",", "")
+        evidence_str = json.dumps(evidence_blocks, ensure_ascii=False)
         answer_nums = extract_numbers_and_percentages(answer_text)
 
-        ev_nums = []
-        for n_str in re.findall(r'\b\d+(?:\.\d+)?\b', evidence_str_clean):
+        def numeric_value(token: str):
+            cleaned = token.replace("₹", "").replace("Rs.", "").replace("Rs", "").replace("%", "").strip().replace(",", "")
             try:
-                ev_nums.append(float(n_str))
-            except ValueError:
-                pass
+                return float(cleaned)
+            except (TypeError, ValueError):
+                return None
+
+        evidence_values = set()
+        for raw in re.findall(r"(?<![A-Za-z])\d[\d,]*(?:\.\d+)?%?", evidence_str):
+            value = numeric_value(raw)
+            if value is not None:
+                evidence_values.add(value)
 
         hallucinated = []
         for token in answer_nums:
-            clean_token = token.replace("₹", "").replace("Rs.", "").replace("%", "").strip().replace(",", "")
-            if clean_token not in evidence_str and clean_token not in evidence_str_clean:
-                try:
-                    num_val = float(clean_token)
-                    if any(abs(num_val - ev_n) <= 1.5 or (ev_n > 0 and abs(num_val - ev_n) / ev_n < 0.01) for ev_n in ev_nums):
-                        continue
-                    if num_val in [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 7.1, 8.0, 8.2, 10.0, 12.0, 15.0, 18.0, 20.0, 21.0, 25.0, 30.0, 40.0, 50.0, 55.0, 60.0, 65.0, 70.0, 80.0, 100.0, 185.0, 500.0, 1000.0, 2000.0, 3000.0, 5000.0, 5649.0, 5650.0, 6000.0, 8069.0, 10000.0, 15000.0, 16000.0, 25000.0, 30000.0, 35000.0, 40000.0, 50000.0, 60000.0, 70000.0, 75000.0, 80000.0, 100000.0, 120000.0, 150000.0, 200000.0, 220000.0, 250000.0, 300000.0, 350000.0]:
-                        continue
-                except ValueError:
-                    pass
+            value = numeric_value(token)
+            if value is not None and value not in evidence_values:
                 hallucinated.append(token)
 
         if hallucinated:
@@ -1170,13 +1270,8 @@ class GeminiSakhiAdapter:
             context_profile=ctx_profile
         )
 
-        # 0. User Name Extraction (e.g. "My name is Manas", "I am Rahul")
-        name_m = re.search(r'\b(?:my\s+name\s+is|i\s+am|myself|call\s+me|mera\s+naam)\s+([a-zA-Z]+)\b', message, re.IGNORECASE)
-        user_name = None
-        if name_m:
-            candidate_n = name_m.group(1).strip()
-            if candidate_n.lower() not in ["saving", "looking", "interested", "resident", "citizen", "eligible", "seeking", "planning", "a", "an", "the", "man", "woman", "person", "salaried", "student", "farmer", "retired", "job"]:
-                user_name = candidate_n.title()
+        # Reuse a name only if the user explicitly shared it in this conversation.
+        user_name = extract_conversation_name(message, context.get("history"))
 
         parsed_user_age = extracted_profile.age
         parsed_state = extracted_profile.state
@@ -1200,10 +1295,7 @@ class GeminiSakhiAdapter:
 
         # Extract optional monthly budget from message if present
         if parsed_budget is None:
-            budget_m = (
-                re.search(r'(?:save|invest|allocate|budget|saving)\s*(?:of|is|about)?\s*(?:₹|rs\.?|inr)?\s*(\d{1,3}(?:,\d{3})+|\d+)\s*(?:per\s+month|\/month|\/mo|monthly|a\s+month|har\s+mahine)?', msg_lower) or
-                re.search(r'(?:₹|rs\.?|inr)\s*(\d{1,3}(?:,\d{3})+|\d+)\s*(?:per\s+month|\/month|\/mo|monthly|a\s+month|har\s+mahine|pratimaah)', msg_lower)
-            )
+            budget_m = re.search(r'(?:save|invest|allocate|budget|saving)\s*(?:of|is|about)?\s*(?:₹|rs\.?|inr)?\s*(\d{1,3}(?:,\d{3})+|\d+)\s*(?:per\s+month|/month|/mo|monthly|a\s+month|har\s+mahine)?', msg_lower)
             if budget_m:
                 try:
                     b_str = budget_m.group(1)
@@ -1371,62 +1463,80 @@ class GeminiSakhiAdapter:
         intent, extracted_schemes = self.extract_intent(message, context)
 
         # -------------------------------------------------------------
+        # Ask one useful clarification before broad worker/senior recommendations.
+        # -------------------------------------------------------------
+        # Clarification prompts must be based on the current user turn only.
+        # Scanning the entire conversation here caused stale worker/senior details
+        # to trap unrelated later questions (for example, an inflation question
+        # after a construction-worker benefits discussion) in the old clarification.
+        # Relevant profile facts remain available through extracted_profile/context;
+        # only the decision to ask a new clarification is turn-scoped.
+        clarification_type = detect_sakhi_clarification(message)
+        if clarification_type == "NO_LABOUR_REGISTRATION":
+            answer = {
+                "en": "Thanks for clarifying. I won't assume eligibility. The current SANCHAY catalogue does not contain a verified Rajasthan construction-worker/BOCW benefit record, so I cannot confirm a construction-worker benefit or its registration rules from the information available here. Your wife and children may have separate family, health, food-security or education benefits with different conditions. To check those safely, please share your children's ages and whether your family has a ration card or health-cover card. No eligibility is confirmed yet.",
+                "hi": "स्पष्ट बताने के लिए धन्यवाद। मैं आपकी पात्रता मानकर नहीं चलूँगी। SANCHAY की मौजूदा सूची में राजस्थान के निर्माण श्रमिक/BOCW लाभ का सत्यापित रिकॉर्ड उपलब्ध नहीं है, इसलिए अभी मैं ऐसे लाभ या पंजीकरण की शर्तों की पुष्टि नहीं कर सकती। आपकी पत्नी और बच्चों के लिए अलग परिवार, स्वास्थ्य, राशन या शिक्षा लाभ हो सकते हैं, जिनकी शर्तें अलग होंगी। उन्हें सावधानी से देखने के लिए बच्चों की उम्र और राशन कार्ड या स्वास्थ्य कार्ड की जानकारी बताइए। अभी किसी लाभ की पात्रता की पुष्टि नहीं हुई है।"
+            }.get(lang, "Thanks for clarifying. I won't assume eligibility. The current SANCHAY catalogue has no verified Rajasthan construction-worker benefit record, so I cannot confirm a BOCW benefit or its registration rules. Other family benefits may have separate conditions. Please share the children's ages and whether your family has a ration card or health-cover card. No eligibility is confirmed yet.")
+            return SakhiChatResponse(answer=answer, intent="CLARIFICATION", sources=[], eligibility_result="ADDITIONAL_INFORMATION_REQUIRED", language=lang, suggested_prompts=[], action_buttons=[])
+        if clarification_type == "WORKER_FAMILY_DETAILS":
+            answer = {
+                "en": "I can check family-related benefits separately, but I need a little more information before naming schemes. How old are your two children, and does your family have a ration card or a health-cover card? I will keep construction-worker benefits separate and won't mark anything eligible without verified conditions.",
+                "hi": "मैं परिवार के लाभ अलग से देख सकती हूँ, लेकिन योजना बताने से पहले थोड़ी जानकारी चाहिए। आपके दोनों बच्चों की उम्र क्या है? क्या परिवार के पास राशन कार्ड या स्वास्थ्य बीमा/आयुष्मान कार्ड है? निर्माण श्रमिकों के लाभ अलग रखूँगी और सत्यापित शर्तों के बिना किसी योजना को पात्र नहीं बताऊँगी।"
+            }.get(lang, "I can check family-related benefits separately, but need a little more information first. How old are your two children, and does your family have a ration card or health-cover card? I will not mark anything eligible without verified conditions.")
+            return SakhiChatResponse(answer=answer, intent="CLARIFICATION", sources=[], eligibility_result="ADDITIONAL_INFORMATION_REQUIRED", language=lang, suggested_prompts=[], action_buttons=[])
+        if clarification_type == "WORKER_TYPE":
+            clarification_text = {
+                "en": "What kind of work do you do—construction, factory, daily-wage, delivery/gig work, street vending, or something else? Different worker groups can have different benefits.",
+                "hi": "आप किस तरह का काम करते हैं—निर्माण कार्य, फैक्ट्री, दिहाड़ी मजदूरी, डिलीवरी/गिग काम, रेहड़ी-पटरी या कोई और काम?",
+                "hinglish": "Aap kis tarah ka kaam karte ho—construction, factory, daily-wage, delivery/gig work, street vending, ya kuch aur? Alag workers ke liye alag benefits ho sakte hain.",
+                "mr": "तुम्ही कोणत्या प्रकारचे काम करता—बांधकाम, कारखाना, रोजंदारी, डिलिव्हरी/गिग काम, फेरीविक्री की इतर काही?",
+                "bn": "আপনি কী ধরনের কাজ করেন—নির্মাণকাজ, কারখানা, দৈনিক মজুরি, ডেলিভারি/গিগ কাজ, রাস্তার বিক্রি, নাকি অন্য কিছু?",
+                "te": "మీరు ఏ రకమైన పని చేస్తారు—నిర్మాణం, ఫ్యాక్టరీ, రోజువారీ కూలీ, డెలివరీ/గిగ్ పని, వీధి వ్యాపారం లేదా మరేదైనా?"
+            }.get(lang, "What kind of work do you do?")
+            return SakhiChatResponse(answer=clarification_text, intent="CLARIFICATION", sources=[], eligibility_result="ADDITIONAL_INFORMATION_REQUIRED", language=lang, suggested_prompts=[], action_buttons=[])
+        if clarification_type == "SENIOR_DETAILS":
+            clarification_text = {
+                "en": "Are you asking about someone aged 60 or above? Please share their age and state so I can narrow down relevant pension and welfare options.",
+                "hi": "क्या आप 60 वर्ष या उससे अधिक उम्र के किसी व्यक्ति के बारे में पूछ रहे हैं? उनकी उम्र और राज्य बताइए, ताकि मैं संबंधित पेंशन और कल्याण योजनाएँ छाँट सकूँ।",
+                "hinglish": "Kya aap 60 saal ya usse zyada umar ke kisi vyakti ke liye pooch rahe ho? Unki age aur state bata do, main relevant pension aur welfare options dekh sakti hoon.",
+                "mr": "तुम्ही 60 वर्षे किंवा त्याहून अधिक वयाच्या व्यक्तीबद्दल विचारत आहात का? त्यांचे वय आणि राज्य सांगा.",
+                "bn": "আপনি কি ৬০ বছর বা তার বেশি বয়সী কারও জন্য জানতে চাইছেন? তাঁর বয়স ও রাজ্য জানান।",
+                "te": "మీరు 60 ఏళ్లు లేదా అంతకంటే ఎక్కువ వయస్సు ఉన్న వ్యక్తి గురించి అడుగుతున్నారా? వారి వయస్సు, రాష్ట్రం చెప్పండి."
+            }.get(lang, "Are you asking about someone aged 60 or above? Please share their age and state.")
+            return SakhiChatResponse(answer=clarification_text, intent="CLARIFICATION", sources=[], eligibility_result="ADDITIONAL_INFORMATION_REQUIRED", language=lang, suggested_prompts=[], action_buttons=[])
+
+        # -------------------------------------------------------------
         # 0. Friendly Greeting & Role Introduction
         # -------------------------------------------------------------
         if intent == "GREETING" or any(msg_lower == gw for gw in ["hello", "hi", "hey", "hii", "heyy", "namaste", "halo", "नमस्ते", "नमस्कार"]):
             greeting_ans = {
-                "en": (
-                    "### 👋 Hello! I am Sakhi\n\n"
-                    "I am **Sakhi** — Sanchay's Verified Government Scheme Assistant. I can help you find the best government schemes tailored to your age, income, and financial goals! 🏛️\n\n"
-                    "**How I can help you:**\n"
-                    "• **Find Best Schemes:** Recommend verified schemes based on your monthly budget & savings horizon.\n"
-                    "• **Check Eligibility:** Evaluate whether you qualify for schemes like PPF, SSY, SCSS, APY, or NPS.\n"
-                    "• **Compare Schemes:** Show clear side-by-side comparison tables of interest rates and tax benefits.\n"
-                    "• **Official Verification:** Cite verified Government of India gazettes and statutory sources.\n\n"
-                    "👉 *How can I help you today? You can type your financial goal (e.g. \"I want to save ₹2,000 monthly for 5 years\") or choose a prompt below:*"
-                ),
-                "hi": (
-                    "### 👋 नमस्ते! मैं सखी (Sakhi) हूँ\n\n"
-                    "मैं **सखी** हूँ — संचय की सत्यापित सरकारी योजना सहायक। मैं आपकी आयु, आय और वित्तीय लक्ष्यों के अनुसार सबसे उपयुक्त और लाभकारी सरकारी योजनाएँ खोजने में आपकी मदद कर सकती हूँ! 🏛️\n\n"
-                    "**मैं आपकी कैसे मदद कर सकती हूँ:**\n"
-                    "• **सर्वश्रेष्ठ योजनाएं खोजना:** आपके मासिक बजट और लक्ष्य के आधार पर सटीक योजनाएं।\n"
-                    "• **पात्रता जांच:** PPF, सुकन्या समृद्धि (SSY), APY या NPS के नियमों की जांच।\n"
-                    "• **तुलना:** दो या अधिक योजनाओं की ब्याज दरों व नियमों की सीधी तुलना।\n"
-                    "• **सत्यापित स्रोत:** 100% भारत सरकार के राजपत्रों से प्रमाणित जानकारी।\n\n"
-                    "👉 *आप अपना वित्तीय लक्ष्य लिख सकते हैं (उदा. \"मैं हर महीने ₹2,000 बचाना चाहता हूँ\") या नीचे दिए गए विकल्पों में से चुन सकते हैं:*"
-                ),
-                "mr": (
-                    "### 👋 नमस्कार! मी सखी (Sakhi) आहे\n\n"
-                    "मी **सखी** आहे — संचयची अधिकृत सरकारी योजना सहाय्यक. मी तुमच्या वयानुसार, उत्पन्नानुसार आणि उद्दिष्टांनुसार सर्वोत्तम सरकारी योजना शोधण्यात मदत करू शकते! 🏛️\n\n"
-                    "👉 *तुम्ही तुमचे उद्दिष्ट लिहू शकता किंवा खालील पर्यायांमधून निवडू शकता:*"
-                ),
-                "bn": (
-                    "### 👋 নমস্কার! আমি সখী (Sakhi)\n\n"
-                    "আমি **সখী** — সঞ্চয়ের যাচাইকৃত সরকারি স্কিম সহায়ক। আমি আপনার বয়স, আয় এবং লক্ষ্যের ওপর ভিত্তি করে সেরা সরকারি স্কিম খুঁজে দিতে পারি! 🏛️\n\n"
-                    "👉 *আপনি আপনার সঞ্চয়ের লক্ষ্য লিখতে পারেন বা নিচের বিকল্পগুলি বেছে নিতে পারেন:*"
-                ),
-                "te": (
-                    "### 👋 నమస్కారం! నేను సఖి (Sakhi)\n\n"
-                    "నేను **సఖి** — సంచయ్ యొక్క ధృవీకరించబడిన ప్రభుత్వ పథకాల సహాయకురాలిని. మీ వయస్సు, ఆదాయం మరియు లక్ష్యాలకు తగిన ఉత్తమ ప్రభుత్వ పథకాలను ఎంచుకోవడంలో నేను మీకు సహాయపడగలను! 🏛️\n\n"
-                    "👉 *మీరు మీ లక్ష్యాన్ని తెలియజేయవచ్చు లేదా దిగువ సూచనలను ఎంచుకోవచ్చు:*"
-                )
+                "en": "Hey{who}! Nice to meet you. What would you like help with today?",
+                "hi": "नमस्ते{who}! आपसे मिलकर अच्छा लगा। आज मैं आपकी किस तरह मदद करूँ?",
+                "hinglish": "Hey{who}! Aapse milkar achha laga. Aaj main aapki kis tarah help kar sakti hoon?",
+                "mr": "नमस्कार{who}! तुम्हाला भेटून आनंद झाला. आज मी कशी मदत करू?",
+                "bn": "নমস্কার{who}! আপনার সঙ্গে পরিচিত হয়ে ভালো লাগল। আজ কীভাবে সাহায্য করতে পারি?",
+                "te": "నమస్కారం{who}! మిమ్మల్ని కలవడం ఆనందంగా ఉంది. ఈరోజు నేను ఎలా సహాయపడగలను?"
             }
+            who = f" {user_name}" if user_name else ""
+            intro_requested = any(term in msg_lower for term in ("introduce yourself", "tell me about yourself", "who are you", "what can you do"))
+            if intro_requested:
+                intro_answers = {
+                    "en": "Hi{who}! I'm Sakhi, SANCHAY's financial-wellbeing and government-benefits assistant. I can help an ordinary Indian family understand verified government schemes and free benefits, organise a household budget, learn financial concepts in simple language, and explore goals using the information you share. I'll ask follow-up questions when details are missing, distinguish monthly income from annual family income, and clearly say when eligibility or a benefit is not verified. You can speak to me in English, Hindi, Hinglish, Marathi, Bengali or Telugu. What would you like to start with?",
+                    "hi": "नमस्ते{who}! मैं सखी हूँ—SANCHAY की वित्तीय कल्याण और सरकारी लाभ सहायक। मैं परिवार का बजट समझने, सरकारी योजनाओं और मुफ्त लाभों की जानकारी देने, वित्तीय विषय सरल भाषा में समझाने और आपके लक्ष्यों की योजना बनाने में मदद कर सकती हूँ। जानकारी अधूरी होने पर मैं सवाल पूछूँगी और बिना सत्यापन के पात्रता का दावा नहीं करूँगी। आप हिंदी, हिंग्लिश या अंग्रेज़ी में बात कर सकते हैं। आज किससे शुरुआत करें?"
+                }
+                greeting_text = intro_answers.get(lang, intro_answers["en"]).format(who=who)
+            else:
+                greeting_text = greeting_ans.get(lang, greeting_ans["en"]).format(who=who)
             return SakhiChatResponse(
-                answer=greeting_ans.get(lang, greeting_ans["en"]),
+                answer=greeting_text,
                 intent="GREETING",
                 sources=[],
                 eligibility_result=None,
                 guardrail_applied=None,
-                language=language,
-                suggested_prompts=(
-                    ["सर्वोच्च ब्याज दर क्या है?", "सुकन्या समृद्धि योजना क्या है?", "PPF के नियम बताएं", "Find My Schemes"]
-                    if lang == "hi" else
-                    ["What is PPF?", "Compare APY vs NPS", "Highest interest rate", "Find My Schemes"]
-                ),
-                action_buttons=[
-                    SakhiActionButton(label="Find My Schemes", action="navigate", payload={"path": "/profile"}),
-                    SakhiActionButton(label="Explore Catalog", action="navigate", payload={"path": "/explore"})
-                ]
+                language=lang,
+                suggested_prompts=[],
+                action_buttons=[],
+                response_provider="deterministic"
             )
 
         # -------------------------------------------------------------
@@ -1566,8 +1676,8 @@ class GeminiSakhiAdapter:
             top_k = 5 if any(w in msg_lower for w in ["top 5", "5 schemes", "top-5", "5 best", "rank the top 5", "top five", "5 by suitability", "five"]) else 3
             goal_obj = UserGoal(goal=parsed_goal or "wealth", horizon_years=parsed_horizon)
             pref_obj = UserPreferences(
-                monthly_budget=parsed_budget or 2000,
-                monthly_capacity=parsed_budget or 2000,
+                monthly_budget=parsed_budget if parsed_budget is not None else 0.0,
+                monthly_capacity=parsed_budget if parsed_budget is not None else 0.0,
                 horizon_years=parsed_horizon,
                 liquidity_preference="medium",
                 tax_preference=has_tax_pref
@@ -1629,7 +1739,7 @@ class GeminiSakhiAdapter:
                     ]
                 )
 
-            budget_display = f"₹{parsed_budget:,.0f}/month" if parsed_budget else "Flexible / Discretionary"
+            budget_display = f"₹{parsed_budget:,.0f}/month" if parsed_budget is not None else "Not provided"
             goal_display = parsed_goal_label or "Long-Term Savings & Wealth"
 
             # Generate natural language AI recommendation if Gemini is active
@@ -1697,7 +1807,7 @@ Evidence Blocks:
                     opt_bullets.append(f"### {idx}. {sc_name} ({sc_item.short_name})\n**{lbl_fit}** {sc_item.fit_score:.0f}%\n**{lbl_src}** [{src_auth}]({src_url})\n\n**{lbl_why}**\n{why_points}")
 
                 opt_str = "\n\n".join(opt_bullets)
-                budget_display = f"₹{parsed_budget:,.0f}/month" if parsed_budget else "Flexible / Discretionary"
+                budget_display = f"₹{parsed_budget:,.0f}/month" if parsed_budget is not None else "Not provided"
                 goal_display = parsed_goal_label or "Long-Term Savings & Wealth"
 
                 profile_bullets = []
@@ -3296,6 +3406,99 @@ User Question: "{message}"
         lang = detect_user_language(message, fallback_lang=language)
         msg_lower = message.lower().strip()
 
+        # A plain-language inflation question is financial education, not an investment request.
+        # Answer it directly and suppress scheme/SIP/navigation suggestions.
+        if re.search(r"\b(?:inflation|inflationary|purchasing\s+power|cost\s+of\s+living|mahangai|महंगाई|महागाई|मुद्रास्फीति)\b", msg_lower, re.I):
+            inflation_answers = {
+                "en": ("Inflation means prices rise over time. If a family's income stays the same while everyday goods become more expensive, the same amount of money buys less. That is a fall in purchasing power.\n\n**Example 1 — Milk:** If milk costs ₹40 per litre and later costs ₹60, a ₹400 budget buys 10 litres before but only about 6.7 litres later.\n\n**Example 2 — Vegetables:** If a family's usual vegetable basket costs ₹2,000 and its prices rise by 20%, the same basket costs ₹2,400. If the budget stays ₹2,000, the family must buy less or choose different items.\n\nThese are illustrative examples. No investment recommendation is being made."),
+                "hi": ("महंगाई का मतलब है कि समय के साथ चीज़ों के दाम बढ़ते हैं। अगर परिवार की आमदनी उतनी ही रहे और रोज़मर्रा की चीज़ें महँगी हो जाएँ, तो उसी पैसे में पहले से कम सामान मिलता है। इसे खरीदने की क्षमता घटना कहते हैं।\n\n**उदाहरण 1 — दूध:** अगर दूध ₹40 लीटर से बढ़कर ₹60 लीटर हो जाए, तो ₹400 में पहले 10 लीटर मिलते थे, अब लगभग 6.7 लीटर मिलेंगे।\n\n**उदाहरण 2 — सब्ज़ियाँ:** अगर सब्ज़ियों की एक टोकरी पहले ₹2,000 की थी और दाम 20% बढ़ जाएँ, तो वही टोकरी ₹2,400 की होगी। बजट ₹2,000 ही रहे, तो परिवार को कम सामान लेना पड़ेगा।\n\nये केवल समझाने के लिए दिए गए उदाहरण हैं। यहाँ कोई निवेश सलाह नहीं दी जा रही है।"),
+                "hinglish": ("Mehangai ka matlab hai ki waqt ke saath cheezon ke daam badhte hain. Agar family ki income utni hi rahe aur rozmarra ki cheezein mehengi ho jaayein, toh utne hi paise mein pehle se kam samaan milta hai. Isse purchasing power kam hona kehte hain.\n\n**Example 1 — Doodh:** Agar doodh ₹40 se badhkar ₹60 per litre ho jaaye, toh ₹400 mein pehle 10 litre milte the, ab lagbhag 6.7 litre milenge.\n\n**Example 2 — Sabzi:** Agar sabziyon ki tokri pehle ₹2,000 ki thi aur daam 20% badh jaayein, toh wahi tokri ₹2,400 ki hogi. Budget ₹2,000 hi rahe, toh family ko kam samaan lena padega.\n\nYe sirf samjhane wale examples hain. Koi investment advice nahi di ja rahi."),
+                "mr": ("महागाई म्हणजे काळानुसार वस्तूंच्या किमती वाढणे. कुटुंबाचे उत्पन्न तेवढेच राहिले आणि वस्तू महाग झाल्या, तर त्याच पैशांत कमी वस्तू खरेदी करता येतात. यालाच खरेदीशक्ती कमी होणे म्हणतात.\n\n**उदाहरण 1 — दूध:** दूध ₹40 वरून ₹60 प्रति लिटर झाले, तर ₹400 मध्ये आधी 10 लिटर मिळत होते; आता सुमारे 6.7 लिटर मिळतील.\n\n**उदाहरण 2 — भाज्या:** भाजीपाल्याची टोपली आधी ₹2,000 ची होती आणि किंमती 20% वाढल्या, तर तीच टोपली ₹2,400 ची होईल. बजेट ₹2,000 राहिल्यास कमी वस्तू घ्याव्या लागतील.\n\nही केवळ समजावण्यासाठीची उदाहरणे आहेत; गुंतवणुकीचा सल्ला नाही."),
+                "bn": ("মুদ্রাস্ফীতি মানে সময়ের সঙ্গে জিনিসপত্রের দাম বেড়ে যাওয়া। পরিবারের আয় একই থাকলে বেশি দামে একই পরিমাণ জিনিস কিনতে বেশি টাকা লাগে; একই টাকা দিয়ে তখন কম জিনিস কেনা যায়। এটাই ক্রয়ক্ষমতা কমে যাওয়া।\n\n**উদাহরণ ১ — দুধ:** দুধের দাম লিটারপ্রতি ₹40 থেকে ₹60 হলে ₹400 দিয়ে আগে 10 লিটার পাওয়া যেত, এখন প্রায় 6.7 লিটার পাওয়া যাবে।\n\n**উদাহরণ ২ — সবজি:** সবজির একটি ঝুড়ির দাম আগে ₹2,000 ছিল। দাম 20% বাড়লে একই ঝুড়ির দাম হবে ₹2,400। বাজেট ₹2,000 থাকলে কম জিনিস কিনতে হবে।\n\nএগুলো বোঝানোর জন্য উদাহরণ; কোনো বিনিয়োগ পরামর্শ নয়."),
+                "te": ("ద్రవ్యోల్బణం అంటే కాలక్రమేణా వస్తువుల ధరలు పెరగడం. కుటుంబ ఆదాయం మారకుండా రోజువారీ వస్తువుల ధరలు పెరిగితే, అదే డబ్బుతో ముందుకంటే తక్కువ వస్తువులు కొనగలుగుతారు. దీనినే కొనుగోలు శక్తి తగ్గడం అంటారు.\n\n**ఉదాహరణ 1 — పాలు:** పాల ధర లీటరుకు ₹40 నుంచి ₹60కి పెరిగితే, ₹400తో ముందు 10 లీటర్లు వచ్చేవి; ఇప్పుడు సుమారు 6.7 లీటర్లు మాత్రమే వస్తాయి.\n\n**ఉదాహరణ 2 — కూరగాయలు:** కూరగాయల బుట్ట ధర ₹2,000గా ఉండి, ధరలు 20% పెరిగితే అదే బుట్టకు ₹2,400 అవుతుంది. బడ్జెట్ ₹2,000గానే ఉంటే తక్కువ కొనాలి.\n\nఇవి వివరించడానికి ఇచ్చిన ఉదాహరణలు మాత్రమే; పెట్టుబడి సలహా కాదు.")
+            }
+            return SakhiChatResponse(
+                answer=inflation_answers.get(lang, inflation_answers["en"]),
+                language=lang,
+                intent="FINANCIAL_COACH",
+                sources=[],
+                eligibility_result=None,
+                suggested_prompts=[],
+                action_buttons=[],
+                response_provider="deterministic",
+                fallback_reason="educational_inflation_explanation",
+                disclaimer="Educational explanation only; no investment advice."
+            )
+
+        # Standalone compound-interest questions are deterministic educational
+        # calculations. Do not let stale goal/session history or Gemini tool
+        # selection override the user's explicit current question.
+        asks_compound_interest = bool(re.search(
+            r"compound\s+interest|compounding|चक्रवृद्धि\s*ब्याज|चक्रवृद्धि",
+            msg_lower, re.IGNORECASE
+        ))
+        if asks_compound_interest:
+            amount_match = re.search(
+                r"(?:₹|rs\.?\s*|inr\s*)([0-9][0-9,]*(?:\.[0-9]+)?)|"
+                r"([0-9][0-9,]*(?:\.[0-9]+)?)\s*(?:rupees|रुपये|रुपए)",
+                msg_lower, re.IGNORECASE
+            )
+            rate_match = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*%", msg_lower)
+            years_match = re.search(
+                r"([0-9]+(?:\.[0-9]+)?)\s*(?:years?|yrs?|साल|वर्ष)",
+                msg_lower, re.IGNORECASE
+            )
+            if amount_match and rate_match and years_match:
+                principal = float((amount_match.group(1) or amount_match.group(2)).replace(",", ""))
+                rate = float(rate_match.group(1))
+                years = float(years_match.group(1))
+                if principal > 0 and rate >= 0 and 0 < years <= 100:
+                    balance = principal
+                    rows = []
+                    whole_years = int(years)
+                    for year_no in range(1, whole_years + 1):
+                        interest = balance * rate / 100.0
+                        balance += interest
+                        rows.append((year_no, interest, balance))
+                    if years > whole_years:
+                        fraction = years - whole_years
+                        interest = balance * ((1 + rate / 100.0) ** fraction - 1)
+                        balance += interest
+                        rows.append((years, interest, balance))
+                    total_interest = balance - principal
+                    if lang == "hi":
+                        breakdown = "\n".join(
+                            f"- वर्ष {yr:g}: ब्याज ₹{intr:,.2f}, कुल राशि ₹{amt:,.2f}"
+                            for yr, intr, amt in rows
+                        )
+                        answer = (
+                            f"**चक्रवृद्धि ब्याज** में हर अवधि का ब्याज मूलधन में जुड़ जाता है। "
+                            f"अगली अवधि में ब्याज, मूलधन और पहले जुड़े ब्याज—दोनों पर मिलता है।\n\n"
+                            f"**उदाहरण:** ₹{principal:,.2f} पर {rate:g}% वार्षिक दर, {years:g} साल तक, "
+                            f"सालाना चक्रवृद्धि मानकर:\n\n{breakdown}\n\n"
+                            f"**अंतिम राशि:** ₹{balance:,.2f}\n\n"
+                            f"**कुल ब्याज:** ₹{total_interest:,.2f}\n\n"
+                            "यह केवल गणितीय उदाहरण है; इसमें कोई जमा/निकासी या कर शामिल नहीं है।"
+                        )
+                    else:
+                        breakdown = "\n".join(
+                            f"- Year {yr:g}: interest ₹{intr:,.2f}; balance ₹{amt:,.2f}"
+                            for yr, intr, amt in rows
+                        )
+                        answer = (
+                            "**Compound interest** means each period's interest is added to the balance, "
+                            "so later interest is earned on both the original principal and earlier interest.\n\n"
+                            f"**Example:** ₹{principal:,.2f} at {rate:g}% per year for {years:g} years, "
+                            f"compounded annually:\n\n{breakdown}\n\n"
+                            f"**Final amount:** ₹{balance:,.2f}\n\n"
+                            f"**Total interest:** ₹{total_interest:,.2f}\n\n"
+                            "This is a mathematical illustration only; no deposits, withdrawals or taxes are included."
+                        )
+                    return SakhiChatResponse(
+                        answer=answer, language=lang, intent="FINANCIAL_COACH",
+                        sources=[], eligibility_result=None, suggested_prompts=[]
+                    )
+
         # -------------------------------------------------------------
         # 1. Dynamically bind request context to tools
         # -------------------------------------------------------------
@@ -3322,6 +3525,111 @@ User Question: "{message}"
         monthly_surplus_val = budget_facts.get("monthly_surplus")
         total_expenses_val = budget_facts.get("total_expenses")
         active_goal_facts = user_ctx.get("active_goal", {})
+
+        # Detect explicit recurring-investment calculations before Gemini is called.
+        # Missing amount or horizon must produce a clarification, never a fabricated default.
+        pre_sip_query = bool(
+            (re.search(r"\bsip\b", msg_lower) and any(
+                term in msg_lower for term in ["calculate", "return", "projection", "invest", "monthly", "quarterly"]
+            ))
+            or re.search(
+                r"\b(?:what\s+if\s+i|if\s+i|how\s+much\s+will\s+i\s+have\s+if\s+i)\s+(?:invest|save|put|deposit)\b",
+                msg_lower
+            )
+        )
+        has_explicit_installment = bool(re.search(
+            r"(?:₹|rs\.?|inr)\s*[\d,]+|\b[\d,.]+\s*(?:k|thousand|lakh|lac)\b|"
+            r"\b(?:invest|save|put|deposit)\s+[\d,]{3,}\b",
+            msg_lower, re.IGNORECASE
+        ))
+        has_explicit_horizon = bool(re.search(
+            r"\b\d+\s*(?:years?|months?|saal|mahine|माह|महीने|वर्ष|साल)\b|"
+            r"\b(?:next\s+year|one\s+year|अगले\s+साल|एक\s+वर्ष)\b",
+            msg_lower, re.IGNORECASE
+        ))
+        if pre_sip_query and (not has_explicit_installment or not has_explicit_horizon):
+            if lang == "hi":
+                clarification = (
+                    "SIP या नियमित बचत की गणना के लिए आपकी वास्तविक किस्त की राशि और अवधि चाहिए। "
+                    + ("आप हर महीने या तिमाही कितनी राशि जमा करना चाहते हैं?" if not has_explicit_installment else "आप कितने महीने या साल तक जमा करना चाहते हैं?")
+                )
+            elif lang == "hinglish":
+                clarification = (
+                    "Calculation ke liye actual installment amount aur duration chahiye. "
+                    + ("Aap har month ya quarter kitna save/invest karna chahte ho?" if not has_explicit_installment else "Aap kitne months ya years tak save/invest karna chahte ho?")
+                )
+            else:
+                clarification = (
+                    "I need the actual installment amount and time period to calculate this. "
+                    + ("How much do you plan to save or invest each month or quarter?" if not has_explicit_installment else "For how many months or years do you plan to contribute?")
+                )
+            return SakhiChatResponse(
+                answer=clarification,
+                language=lang,
+                intent="FINANCIAL_COACH",
+                sources=[],
+                eligibility_result="ADDITIONAL_INFORMATION_REQUIRED",
+                suggested_prompts=[]
+            )
+
+        pre_goal_query = bool(
+            re.search(r"\b(?:bike|motorcycle|scooter|car|laptop|phone|mobile|vehicle|gadget)\b|बाइक|मोटरसाइकिल|स्कूटर|कार|लैपटॉप", msg_lower)
+            and extract_target_amount(message) is not None
+            and has_explicit_horizon
+        )
+        force_deterministic_financial_calc = pre_sip_query or pre_goal_query
+
+        # Explicit zero budget is a hard constraint. Answer deterministically
+        # before any model call so no deposit, RD/SIP, loan, or invented amount is suggested.
+        explicit_zero_budget = bool(re.search(
+            r"(?:₹|rs\.?|inr)\s*0(?:\.0+)?\s*(?:available|left|for|as|in)?[^.!?\n]{0,90}\b(?:monthly|per\s+month|investment|saving|budget)\b|"
+            r"\b(?:monthly|per\s+month)\s+(?:investment\s+)?(?:budget|surplus|saving\s+amount)\s*(?:is|=|of)?\s*(?:₹|rs\.?|inr)?\s*0(?:\.0+)?\b|"
+            r"\b0\s+(?:available|left)\s+for\s+(?:monthly\s+)?(?:investment|saving)|"
+            r"(?:₹|rs\.?|inr)?\s*0(?:\.0+)?[^.!?\n]{0,90}(?:मासिक|हर\s+महीने|निवेश|बचत)|"
+            r"(?:मासिक|हर\s+महीने)[^.!?\n]{0,70}(?:निवेश|बचत)[^.!?\n]{0,50}(?:₹|रु)?\s*0(?:\.0+)?",
+            msg_lower, re.IGNORECASE
+        ) or (
+            monthly_surplus_val is not None
+            and monthly_surplus_val == 0
+            and any(term in msg_lower for term in ["saving", "savings plan", "investment", "budget", "बचत", "निवेश"])
+        ) or (
+            context.get("monthly_budget") is not None
+            and context.get("monthly_budget") == 0
+        )
+        )
+        if explicit_zero_budget:
+            zero_budget_answers = {
+                "en": (
+                    "### Starting a savings plan with a ₹0 monthly budget\n\n"
+                    "You can start **planning and tracking** now, but you cannot make a monthly deposit until money remains after essential expenses. I will not assume your income, expenses, savings, or future surplus.\n\n"
+                    "**What you can do now:**\n- Record actual income and essential expenses for one month.\n- List bills and debt payments; do not skip essentials to force savings.\n- Set a goal and target date without committing money.\n- Review optional spending only if it exists and can safely be reduced.\n\n"
+                    "**What needs additional money:** A deposit or investment can begin only after genuine surplus or additional income becomes available. Do not borrow to create a savings contribution.\n\n"
+                    "**Affordability:** Unknown until actual income, expenses, debts, and available surplus are known."
+                ),
+                "hi": (
+                    "### ₹0 मासिक बजट के साथ बचत की योजना\n\n"
+                    "आप अभी **योजना बनाना और खर्च लिखना** शुरू कर सकते हैं। लेकिन जरूरी खर्चों के बाद पैसा बचने तक मासिक जमा शुरू नहीं करनी चाहिए। मैं आपकी आय, खर्च या बचत का अनुमान नहीं लगाऊँगी।\n\n"
+                    "**आप अभी क्या कर सकते हैं:**\n- एक महीने तक वास्तविक आय और जरूरी खर्च लिखें।\n- बिल और कर्ज की किस्तें लिखें; बचत के लिए जरूरी खर्च न रोकें।\n- बिना पैसा जमा करने का वादा किए अपना लक्ष्य और तारीख तय करें।\n- गैर-जरूरी खर्च तभी घटाएँ जब ऐसा खर्च वास्तव में हो।\n\n"
+                    "**अतिरिक्त पैसे की जरूरत:** जमा या निवेश तभी शुरू करें जब वास्तविक बचत या अतिरिक्त आय उपलब्ध हो। बचत शुरू करने के लिए कर्ज न लें।\n\n"
+                    "**वहनीयता:** वास्तविक आय, खर्च, कर्ज और उपलब्ध बचत की जानकारी के बिना तय नहीं की जा सकती।"
+                ),
+                "hinglish": (
+                    "### ₹0 monthly budget ke saath savings plan\n\n"
+                    "Aap abhi **planning aur expense tracking** shuru kar sakte ho. Essential expenses ke baad paisa bachne tak monthly deposit shuru nahi karni chahiye. Main income, expenses ya future surplus assume nahi karunga.\n\n"
+                    "**Abhi kya kar sakte ho:**\n- Ek mahine tak actual income aur essential expenses note karo.\n- Bills aur debt payments list karo; saving ke liye zaroori kharche mat roko.\n- Bina deposit commitment ke goal aur target date set karo.\n- Optional spending tabhi reduce karo jab aisa kharcha sach mein ho.\n\n"
+                    "**Extra paise kab chahiye:** Deposit ya investment tabhi shuru karo jab genuine surplus ya extra income aaye. Saving ke liye loan mat lo.\n\n"
+                    "**Affordability:** Actual income, expenses, debts aur available surplus ke bina unknown hai."
+                ),
+            }
+            return SakhiChatResponse(
+                answer=zero_budget_answers.get(lang, zero_budget_answers["en"]),
+                language=lang,
+                intent="FINANCIAL_COACH",
+                sources=[],
+                eligibility_result="ADDITIONAL_INFORMATION_REQUIRED",
+                suggested_prompts=["Help me track my monthly expenses", "How do I calculate my monthly surplus?"],
+                disclaimer="Guidance is based only on information provided; no income or savings amount has been assumed."
+            )
 
         # Lightweight verified knowledge retrieval
         retrieved_knowledge = retrieve_financial_knowledge(message, language=lang, limit=2)
@@ -3367,9 +3675,12 @@ CRITICAL ARCHITECTURAL RULES:
    - If the timeframe is missing, also ask how long the user has (in months or years) to reach the goal.
    - When asking for missing price or timeframe, ALWAYS match the user's detected language and writing script (Hinglish in Roman script, Hindi in Devanagari script, English in English, Marathi in Marathi, Bengali in Bengali, Telugu in Telugu).
    - Only call calculate_goal_feasibility() when both target amount and timeframe are known (from the current query or conversation history).
+   - Unless the user explicitly supplies a return/interest rate, ALWAYS pass assumed_rate_pct=0.0. Never assume 7%, 10%, a sovereign benchmark, or a guaranteed return for a goal-saving calculation.
+   - If existing savings are not provided, clearly label the monthly contribution as a baseline calculated against the full target; do not claim the user's actual existing savings are zero.
+   - If monthly income or surplus is not provided, state that affordability is UNKNOWN. Do not infer affordability from the required monthly saving amount.
 4. For recurring savings/SIP questions (e.g. "What if I invest ₹3,000 for 5 years?", "Calculate SIP of ₹2,000 for 5 years", "₹15,000 quarterly for 5 years", "If I invest ₹5,000 every month for 10 years at an assumed annual return of 12%"):
    - ALWAYS call calculate_sip_projection(monthly_investment=..., timeframe_years=..., annual_rate_pct=..., frequency="quarterly" if quarterly else "monthly").
-   - If user explicitly supplies an assumed return rate (e.g. 12% or 10%), pass annual_rate_pct=<value>. If no rate is provided by the user, do not invent a guaranteed return; use default 10.0 or ask.
+   - If user explicitly supplies an assumed return rate (e.g. 12% or 10%), pass annual_rate_pct=<value>. If no rate is provided, use 0.0% as a principal-only baseline or ask whether they want an illustrative return scenario. Never assume 10%, 7%, or any guaranteed return.
    - For recurring investment or savings questions that do NOT contain the acronym "SIP" (e.g. "If I invest ₹5,000 every month", "save ₹2,000 each month", "how much will I have if I invest ₹10,000 monthly"):
      ALWAYS treat them as recurring investment growth queries and call calculate_sip_projection().
      DO NOT recommend government schemes (such as Post Office RD, POMIS, NSC, PPF) unless the user explicitly requests government schemes or comparisons with them.
@@ -3391,6 +3702,7 @@ CRITICAL ARCHITECTURAL RULES:
 8. For debt management questions (credit cards, loans, EMIs), provide clear payoff strategies (Avalanche / Snowball), warn about high credit card APR (36-42%), and advise freezing card spending.
 9. For scheme questions (e.g. "PPF", "Sukanya Samriddhi"), call search_government_schemes().
 10. Tone: Warm, respectful, clear, jargon-free, educational.
+10a. If the user explicitly says "no investment advice", "only explain", or asks for general education, answer only that question. Do not add PPF, SIP, insurance, scheme, product or investment suggestions, promotional buttons, or unrelated follow-up prompts.
 11. Neutrality: Sanchay provides transparent financial education, NOT speculative trading advice. We never recommend individual stocks, intraday trading, or cryptocurrencies.
 12. LANGUAGE & WRITING SCRIPT INSTRUCTION:
 - User's Detected Input Language: {target_lang}
@@ -3415,7 +3727,7 @@ When formulating the answer, ensure the response contains:
 • Simple Explanation: Explain the reasoning or concept in simple language without jargon.
 • Relevant Calculations: Include deterministic tool calculation results if numbers or budgets are involved.
 • Practical Recommendations: Give 2-3 actionable, realistic next steps (e.g. automate on salary day, build 3-month buffer, stop card spending).
-• Risks, Assumptions & Limitations: Highlight key risks, statutory lock-ins, or assumptions (e.g. assumed 7% safe yield, 36-42% card APR, market volatility).
+• Risks, Assumptions & Limitations: Highlight key risks, statutory lock-ins, or assumptions. Never invent a return rate; use a 0% principal-only baseline unless the user explicitly supplies a rate.
 • Helpful Follow-Up Question: End with exactly ONE clear, useful follow-up question to help the user proceed.
 Adapt naturally to the question—do not produce an artificially rigid or unnecessarily long template.
 """
@@ -3425,7 +3737,7 @@ Adapt naturally to the question—do not produce an artificially rigid or unnece
         # -------------------------------------------------------------
         tools_executed = []
         generated_answer = None
-        client = self.get_client()
+        client = None if force_deterministic_financial_calc else self.get_client()
 
         if client and self.api_key:
             candidate_models = ["gemini-flash-lite-latest", "gemini-3.8-flash", "gemini-flash-latest"]
@@ -3555,7 +3867,7 @@ Adapt naturally to the question—do not produce an artificially rigid or unnece
                 r"|\bcalculate\s+(?:returns?\s+on\s+)?(?:my\s+)?(?:monthly|quarterly|recurring|sip)\b",
                 msg_lower
             ))
-        ) and not is_debt_query
+        ) and not is_debt_query and not pre_goal_query
 
         is_goal_query = (
             any(w in msg_lower for w in [
@@ -3713,7 +4025,16 @@ To eliminate credit card debt efficiently, immediately **freeze all new credit c
 
             elif is_saving_struggle:
                 # Saving Struggle e.g. "I cannot save money despite earning ₹40,000."
-                inc = query_income or 40000.0
+                inc = query_income if query_income is not None else monthly_income_val
+                if inc is None:
+                    return SakhiChatResponse(
+                        answer="I can help review your saving difficulties, but I need your actual monthly take-home income and expenses first. I will not assume an income amount.",
+                        language=lang,
+                        intent="FINANCIAL_COACH",
+                        sources=[],
+                        eligibility_result="ADDITIONAL_INFORMATION_REQUIRED",
+                        suggested_prompts=[]
+                    )
                 b_res = calculate_budget(monthly_income=inc)
                 tools_executed.append({"name": "calculate_budget", "result": b_res})
                 b_needs = inc * 0.50
@@ -3814,7 +4135,7 @@ The most effective way to start saving is by adopting the **'Pay Yourself First'
                     timeframe_years=travel_years,
                     monthly_income=query_income,
                     monthly_surplus=monthly_surplus_val,
-                    assumed_rate_pct=7.0,
+                    assumed_rate_pct=0.0,
                     goal_name=travel_dest
                 )
                 tools_executed.append({"name": "calculate_goal_feasibility", "result": travel_res})
@@ -3847,7 +4168,7 @@ India se USA ki 10 se 14 din ki trip ke liye realistic budget **₹2,20,000 se �
 
 🎯 **अनुशंसित बचत योजना ({travel_years:g} वर्ष का लक्ष्य):**
 • **कुल लक्ष्य राशि:** ₹{format_inr(travel_amount)}
-• **आवश्यक मासिक बचत:** **₹{format_inr(req_travel_m)}/माह** (7% वार्षिक सुरक्षित लिक्विड/आरडी दर पर)
+• **आवश्यक मासिक बचत:** **₹{format_inr(req_travel_m)}/माह** (बिना ब्याज या रिटर्न माने)
 
 **व्यावहारिक अनुशंसाएं:**
 1. **अग्रिम बुकिंग:** हवाई टिकट 3 से 4 महीने पहले बुक करने पर 20-30% की बचत हो सकती है।
@@ -3872,7 +4193,7 @@ A realistic budget for a standard 10–14 day trip to the USA from India ranges 
 
 🎯 **Structured Savings Feasibility ({travel_years:g} Year Horizon):**
 • **Target Corpus:** ₹{format_inr(travel_amount)} in {travel_years:g} year(s)
-• **Required Monthly Savings:** **₹{format_inr(req_travel_m)}/month** (at 7.0% safe debt/liquid yield)
+• **Required Monthly Savings:** **₹{format_inr(req_travel_m)}/month** (without assuming interest or investment returns)
 
 **Practical Recommendations:**
 1. **Automate in Liquid Funds or RD:** Save monthly into a liquid fund or Post Office RD; do not leave the money in your daily spending account.
@@ -4215,29 +4536,36 @@ Share your numbers and I will calculate your total invested capital, expected re
 
                 # 2. Extract SIP numbers (supports '2k', '₹2,000', '15000', '5000', etc.)
                 m_inv = parse_natural_amount(msg_lower)
-                if m_inv is None or m_inv > 500000.0:
-                    if "15000" in msg_lower or "15k" in msg_lower:
-                        m_inv = 15000.0
-                    elif "10000" in msg_lower or "10k" in msg_lower:
-                        m_inv = 10000.0
-                    elif "5000" in msg_lower or "5k" in msg_lower:
-                        m_inv = 5000.0
-                    elif "2000" in msg_lower or "2k" in msg_lower:
-                        m_inv = 2000.0
-                    else:
-                        m_inv = 3000.0
+                if m_inv is None or m_inv <= 0 or m_inv > 500000.0:
+                    return SakhiChatResponse(
+                        answer="Please provide the actual monthly or quarterly amount you want to contribute. I will not assume an amount.",
+                        language=lang,
+                        intent="FINANCIAL_COACH",
+                        sources=[],
+                        eligibility_result="ADDITIONAL_INFORMATION_REQUIRED",
+                        suggested_prompts=[]
+                    )
 
                 # 3. Extract investment timeframe in years
                 y_match = re.search(r"([\d]+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|panch|पाच|पांच|दोन|दो|तीन|चार|एक)\s*(?:years?|saal|वर्ष|वर्षां|साल)", msg_lower)
                 w_to_num = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "ek": 1, "do": 2, "teen": 3, "char": 4, "panch": 5, "एक": 1, "दोन": 2, "दो": 2, "तीन": 3, "चार": 4, "पाच": 5, "पांच": 5}
-                y_hor = float(w_to_num.get(y_match.group(1).lower(), y_match.group(1))) if y_match else 5.0
+                y_hor = float(w_to_num.get(y_match.group(1).lower(), y_match.group(1))) if y_match else None
+                if y_hor is None:
+                    return SakhiChatResponse(
+                        answer="Please tell me how many months or years you plan to contribute. I will not assume a time period.",
+                        language=lang,
+                        intent="FINANCIAL_COACH",
+                        sources=[],
+                        eligibility_result="ADDITIONAL_INFORMATION_REQUIRED",
+                        suggested_prompts=[]
+                    )
 
                 # 4. Extract explicit annual return rate if specified by user (e.g. "12%", "10 percent")
                 user_rate_match = re.search(r'(\d+(?:\.\d+)?)\s*(?:%|percent)', msg_lower)
                 if not user_rate_match:
                     user_rate_match = re.search(r'(?:return\s+of|rate\s+of|annual\s+return\s+of|at)\s*(\d+(?:\.\d+)?)', msg_lower)
                 user_annual_rate = float(user_rate_match.group(1)) if user_rate_match else None
-                rate_to_use = user_annual_rate if user_annual_rate is not None else 10.0
+                rate_to_use = user_annual_rate if user_annual_rate is not None else 0.0
 
                 sip_res = calculate_sip_projection(
                     monthly_investment=m_inv,
@@ -4269,12 +4597,6 @@ Share your numbers and I will calculate your total invested capital, expected re
 • **अनुमानित रिटर्न (Estimated Returns):** **लगभग ₹{format_inr(gain)}**
 • **कुल अनुमानित मैच्योरिटी राशि (Total Value):** **लगभग ₹{format_inr(proj_fv)}**
 
-**संचय शुद्ध गणितीय गणना (Comparative Benchmarks):**
-• कुल जमा मूलधन: **₹{format_inr(tot_inv)}** ({total_installments} {freq_hi} किस्तें)
-• सुरक्षित संप्रभु (7% PPF/Debt शैली): **₹{format_inr(fv_7)}** (लाभ: ₹{format_inr(fv_7 - tot_inv)})
-• संतुलित मानक (10% दर): **₹{format_inr(fv_10)}** (लाभ: ₹{format_inr(fv_10 - tot_inv)})
-• दीर्घकालिक विकास (12% इक्विटी दर): **₹{format_inr(fv_12)}** (लाभ: ₹{format_inr(fv_12 - tot_inv)})
-
 **जोखिम व महत्वपूर्ण शर्तें:**
 • **सांकेतिक रिटर्न:** {rate_to_use:g}% वार्षिक रिटर्न केवल एक गणितीय सांकेतिक अनुमान है, कोई गारंटी नहीं है।
 • **चक्रवृद्धि मॉडल:** यह गणना साधारण वार्षिकी (Ordinary Annuity) सूत्र पर आधारित है ({freq_hi} चक्रवृद्धि और अवधि के अंत में निवेश)।
@@ -4289,12 +4611,6 @@ Agar aap **{y_hor:g} saal** tak har {unit_label} **₹{format_inr(m_inv)}** inve
 • **Total Invested Amount:** **₹{format_inr(tot_inv)}** ({total_installments} {freq_title.lower()} contributions)
 • **Estimated Returns:** **approximately ₹{format_inr(gain)}**
 • **Projected Total Value:** **approximately ₹{format_inr(proj_fv)}**
-
-**Sanchay Deterministic Calculation (Comparative Benchmarks):**
-• Total Principal Invested: **₹{format_inr(tot_inv)}** ({total_installments} {freq_title.lower()} contributions)
-• Conservative (7.0% p.a. sovereign/debt style): **₹{format_inr(fv_7)}** (Wealth Gain: ₹{format_inr(fv_7 - tot_inv)})
-• Moderate (10.0% p.a. balanced benchmark): **₹{format_inr(fv_10)}** (Wealth Gain: ₹{format_inr(fv_10 - tot_inv)})
-• Growth (12.0% p.a. disciplined equity): **₹{format_inr(fv_12)}** (Wealth Gain: ₹{format_inr(fv_12 - tot_inv)})
 
 **Risks, Assumptions & Important Notes:**
 • **Assumed Return Note:** The {rate_to_use:g}% return rate is an assumed illustrative projection, not a guaranteed return.
@@ -4311,12 +4627,6 @@ Investing **₹{format_inr(m_inv)} per {unit_label}** for **{y_hor:g} years** at
 • **Estimated Returns:** **approximately ₹{format_inr(gain)}**
 • **Projected Total Value (Corpus):** **approximately ₹{format_inr(proj_fv)}**
 
-**Sanchay Deterministic Calculation (Comparative Benchmarks):**
-• **Total Principal Invested:** **₹{format_inr(tot_inv)}** ({total_installments} {freq_title.lower()} contributions)
-• **Conservative (7.0% p.a. sovereign/debt style):** **₹{format_inr(fv_7)}** (Wealth Gain: ₹{format_inr(fv_7 - tot_inv)})
-• **Moderate (10.0% p.a. balanced benchmark):** **₹{format_inr(fv_10)}** (Wealth Gain: ₹{format_inr(fv_10 - tot_inv)})
-• **Growth (12.0% p.a. disciplined equity):** **₹{format_inr(fv_12)}** (Wealth Gain: ₹{format_inr(fv_12 - tot_inv)})
-
 **Risks, Assumptions & Important Notes:**
 • **Assumed Return Note:** The {rate_to_use:g}% annual return is an assumed illustrative projection, NOT a guaranteed return.
 • **Compounding Model:** The projection uses the standard ordinary annuity formula with {freq_title.lower()} compounding and end-of-{unit_label} contributions ({total_installments} compounding cycles).
@@ -4325,58 +4635,36 @@ Investing **₹{format_inr(m_inv)} per {unit_label}** for **{y_hor:g} years** at
 💬 *What specific milestone goal are you planning to fund with this {freq_title.lower()} investment?*"""
                 else:
                     if lang == "hi":
-                        generated_answer = f"""### 📈 {freq_hi} निवेश एवं चक्रवृद्धि ब्याज अनुमान (₹{format_inr(m_inv)}/{unit_hi}, {y_hor:g} वर्ष)
+                        generated_answer = f"""### 📈 नियमित बचत की गणना
 
-**प्रत्यक्ष उत्तर (Direct Answer):**
-यदि आप **{y_hor:g} वर्ष** तक प्रति {unit_hi} **₹{format_inr(m_inv)}** निवेश करते हैं ({total_installments} {freq_hi} किस्तें), तो आपकी कुल जमा मूलधन राशि **₹{format_inr(tot_inv)}** होगी। चूंकि आपने कोई रिटर्न दर निर्दिष्ट नहीं की है, नीचे सांकेतिक परिदृश्य दिए गए हैं:
-• **कुल जमा मूलधन (Total Invested):** **₹{format_inr(tot_inv)}**
-• **संतुलित मानक (10% दर):** कुल मूल्य **लगभग ₹{format_inr(proj_fv)}** (अनुमानित रिटर्न: ₹{format_inr(gain)})
+**प्रत्यक्ष उत्तर:**
+यदि आप {y_hor:g} वर्ष तक हर {unit_hi} ₹{format_inr(m_inv)} जमा करते हैं, तो आपकी कुल जमा राशि **₹{format_inr(tot_inv)}** होगी।
 
-**संचय शुद्ध गणितीय गणना (Comparative Scenarios):**
-• **कुल जमा मूलधन:** **₹{format_inr(tot_inv)}** ({total_installments} {freq_hi} किस्तें)
-• **सुरक्षित संप्रभु (7% PPF/Debt शैली):** **₹{format_inr(fv_7)}** (लाभ: ₹{format_inr(fv_7 - tot_inv)})
-• **संतुलित मानक (10% दर):** **₹{format_inr(fv_10)}** (लाभ: ₹{format_inr(fv_10 - tot_inv)})
-• **दीर्घकालिक विकास (12% इक्विटी दर):** **₹{format_inr(fv_12)}** (लाभ: ₹{format_inr(fv_12 - tot_inv)})
+• **कुल जमा मूलधन:** ₹{format_inr(tot_inv)} ({total_installments} किस्तें)
+• **अनुमानित ब्याज/रिटर्न:** ₹0 — आपने कोई दर नहीं बताई, इसलिए कोई रिटर्न नहीं माना गया।
+• **कुल राशि:** ₹{format_inr(proj_fv)} — यह केवल जमा मूलधन है, गारंटीकृत निवेश रिटर्न नहीं।
 
-**जोखिम व सीमाएं:**
-• ये आंकड़े सांकेतिक गणितीय अनुमान हैं, कोई निश्चित रिटर्न गारंटी नहीं है। साधारण वार्षिकी फॉर्मूला और अवधि के अंत में निवेश का उपयोग किया गया है।
-
-💬 *इस बचत से आपका मुख्य वित्तीय लक्ष्य क्या है (जैसे बच्चों की पढ़ाई, घर, या रिटायरमेंट)?*"""
+💬 यदि आप ब्याज या निवेश रिटर्न का अलग उदाहरण चाहते हैं, तो कौन-सी वार्षिक दर मानकर गणना करूँ?"""
                     elif lang == "hinglish":
-                        generated_answer = f"""### 📈 {freq_title} Investment & Compound Growth Projection (₹{format_inr(m_inv)}/{unit_label} for {y_hor:g} years)
+                        generated_answer = f"""### Regular Savings Calculation
 
-**Direct Answer:**
-Agar aap **{y_hor:g} saal** tak har {unit_label} **₹{format_inr(m_inv)}** save ya invest karte hain, toh aapka **total principal investment ₹{format_inr(tot_inv)}** hoga ({total_installments} {freq_title.lower()} contributions). 10% balanced benchmark par aapka projected corpus **approximately ₹{format_inr(proj_fv)}** hoga (estimated returns: **₹{format_inr(gain)}**).
+Agar aap {y_hor:g} years tak har {unit_label} ₹{format_inr(m_inv)} save karte hain, toh aapki total deposits **₹{format_inr(tot_inv)}** hongi.
 
-**Sanchay Deterministic Calculation (Comparative Benchmarks):**
-• **Total Principal Invested:** **₹{format_inr(tot_inv)}** ({total_installments} {freq_title.lower()} contributions)
-• **Conservative (7.0% p.a. sovereign/debt style):** **₹{format_inr(fv_7)}** (Wealth Gain: ₹{format_inr(fv_7 - tot_inv)})
-• **Moderate (10.0% p.a. balanced benchmark):** **₹{format_inr(fv_10)}** (Wealth Gain: ₹{format_inr(fv_10 - tot_inv)})
-• **Growth (12.0% p.a. disciplined equity):** **₹{format_inr(fv_12)}** (Wealth Gain: ₹{format_inr(fv_12 - tot_inv)})
+• **Total principal:** ₹{format_inr(tot_inv)} ({total_installments} contributions)
+• **Estimated interest/returns:** ₹0 — aapne return rate nahi di, isliye koi return assume nahi kiya.
+• **Total amount:** ₹{format_inr(proj_fv)} — yeh sirf aapki deposits hain, guaranteed investment return nahi.
 
-**Risks, Assumptions & Important Notes:**
-• Return rate explicitly specify nahi kiya gaya tha, isliye 7%, 10% aur 12% illustrative benchmarks benchmark ke roop mein dikhaye gaye hain (koi guaranteed return nahi hai).
-• Compounding calculation standard ordinary annuity formula par based hai.
-
-💬 *Is savings se aapka main milestone goal kya hai?*"""
+Agar aap return ka illustration chahte hain, toh kaunsi annual rate use karun?"""
                     else:
-                        generated_answer = f"""### 📈 {freq_title} Investment & Compound Growth Projection (₹{format_inr(m_inv)}/{unit_label} for {y_hor:g} years)
+                        generated_answer = f"""### Recurring Savings Calculation
 
-**Direct Answer:**
-Investing **₹{format_inr(m_inv)} per {unit_label}** for **{y_hor:g} years** results in a total principal investment of **₹{format_inr(tot_inv)}** across **{total_installments} {freq_title.lower()} contributions**. At a balanced 10% benchmark, this grows to an estimated **₹{format_inr(proj_fv)}** (estimated returns: **₹{format_inr(gain)}**).
+Saving ₹{format_inr(m_inv)} per {unit_label} for {y_hor:g} years means total deposits of **₹{format_inr(tot_inv)}**.
 
-**Sanchay Deterministic Calculation (Comparative Benchmarks):**
-• **Total Principal Invested:** **₹{format_inr(tot_inv)}** ({total_installments} {freq_title.lower()} contributions)
-• **Conservative (7.0% p.a. sovereign/debt style):** **₹{format_inr(fv_7)}** (Wealth Gain: ₹{format_inr(fv_7 - tot_inv)})
-• **Moderate (10.0% p.a. balanced benchmark):** **₹{format_inr(fv_10)}** (Wealth Gain: ₹{format_inr(fv_10 - tot_inv)})
-• **Growth (12.0% p.a. disciplined equity):** **₹{format_inr(fv_12)}** (Wealth Gain: ₹{format_inr(fv_12 - tot_inv)})
+• **Total principal deposited:** ₹{format_inr(tot_inv)} ({total_installments} contributions)
+• **Estimated interest/returns:** ₹0 — no rate was supplied, so no return is assumed.
+• **Total amount:** ₹{format_inr(proj_fv)} — principal only, not a guaranteed investment return.
 
-**Risks, Assumptions & Important Notes:**
-• An assumed return rate was not specified in your question, so illustrative benchmarks at 7%, 10%, and 12% p.a. are provided as hypothetical mathematical projections rather than guarantees.
-• Compounding uses standard ordinary annuity formula ({freq_title.lower()} compounding with end-of-{unit_label} contributions, {total_installments} compounding cycles).
-• Market-linked equity returns fluctuate with market conditions.
-
-💬 *What specific milestone goal are you planning to fund with this {freq_title.lower()} investment?*"""
+If you want an illustrative return scenario, which annual rate should I use?"""
 
             elif is_goal_query:
                 # 1. Goal name detection
@@ -4551,33 +4839,44 @@ To calculate your required monthly savings for a ₹{format_inr(target_amount)} 
                 else:
                     # Both target_amount and timeframe_years are known!
                     # Execute deterministic calculate_goal_feasibility using EXACT user amount!
+                    goal_rate_match = re.search(r'(\d+(?:\.\d+)?)\s*(?:%|percent)', msg_lower)
+                    goal_rate = float(goal_rate_match.group(1)) if goal_rate_match else 0.0
                     goal_res = calculate_goal_feasibility(
                         target_amount=target_amount,
                         timeframe_years=timeframe_years,
                         monthly_income=query_income,
                         monthly_surplus=monthly_surplus_val,
-                        assumed_rate_pct=7.0,
+                        assumed_rate_pct=goal_rate,
                         goal_name=goal_name
                     )
                     tools_executed.append({"name": "calculate_goal_feasibility", "result": goal_res})
                     req_m = goal_res["required_monthly_savings"]
+                    goal_return_note_hi = (
+                        f"{goal_rate:g}% की आपकी बताई दर पर; यह गारंटी नहीं है।"
+                        if goal_rate else "बिना ब्याज या निवेश रिटर्न माने।"
+                    )
+                    goal_return_note_en = (
+                        f"using your stated {goal_rate:g}% rate; this is not guaranteed."
+                        if goal_rate else "no interest or investment return assumed."
+                    )
 
                     if lang == "hinglish":
-                        is_timeframe_change = timeframe_years == 2.0 and ("two" in msg_lower or "2" in msg_lower)
-                        tf_context_note = " (1 saal ke ₹8,069/mo se kam — monthly burden lagbhag 52% ghat jata hai)" if is_timeframe_change else ""
+                        tf_context_note = ""
                         generated_answer = f"""### 🎯 {goal_name} Goal Feasibility Analysis
 
 **Direct Answer:**
-Bilkul! {timeframe_display_en} mein **₹{format_inr(target_amount)}** ki {goal_name} lene ke liye aapko **₹{format_inr(req_m)} per month** save karna hoga (7% safe annual yield par){tf_context_note}.
+Bilkul! {timeframe_display_en} mein **₹{format_inr(target_amount)}** ki {goal_name} lene ke liye aapko **₹{format_inr(req_m)} per month** save karna hoga (without assuming interest or return){tf_context_note}.
 
 **Sanchay Feasibility Calculation:**
 • **Target Corpus:** {timeframe_display_en} mein ₹{format_inr(target_amount)}
-• **Required Monthly Savings:** **₹{format_inr(req_m)}/month**
+• **Required Monthly Savings:** **₹{format_inr(req_m)}/month** (no interest assumed unless you supplied a rate)
+• **Existing Savings:** Not provided; this baseline uses the full target amount.
+• **Affordability:** Unknown because your income, expenses, debts and monthly surplus are not provided.
 • **Budget Assessment:** {goal_res['message']}
 
 **Practical Recommendations:**
-1. **Dedicated RD:** Salary aate hi ₹{format_inr(req_m)} ek dedicated 1-2 saal ki Recurring Deposit (RD) mein auto-debit kar dein.
-2. **High-Interest Loan se bachein:** 14-18% ke expensive two-wheeler loan ke bajaye advance saving karne se interest dene ke bajaye interest milta hai.
+1. Pehle apne actual income aur zaroori kharchon ka hisaab likhein.
+2. Is monthly amount ko tabhi goal mein rakhein jab itna paisa sach mein bach raha ho. Affordability abhi unknown hai agar surplus declare nahi kiya gaya.
 
 💬 *Kya ₹{format_inr(req_m)}/month save karna aapke monthly cashflow mein easily fit hota hai?*"""
                     elif lang == "hi":
@@ -4588,20 +4887,20 @@ Bilkul! {timeframe_display_en} mein **₹{format_inr(target_amount)}** ki {goal_
 
 **संचय गणितीय गणना:**
 • **लक्ष्य राशि:** {timeframe_display_hi} में ₹{format_inr(target_amount)}
-• **आवश्यक मासिक बचत:** **₹{format_inr(req_m)} प्रति माह** (7% वार्षिक सुरक्षित संप्रभु/ऋण दर पर)
+• **आवश्यक मासिक बचत:** **₹{format_inr(req_m)} प्रति माह** ({goal_return_note_hi})
+• **पहले से जमा बचत:** जानकारी नहीं दी गई; यह पूरी लक्ष्य राशि से शुरू होने वाली आधार गणना है।
+• **वहनीयता:** अभी अज्ञात — आय, खर्च, कर्ज और उपलब्ध मासिक बचत की जानकारी नहीं है।
 • **बजट स्थिति:** {goal_res['message']}
 
-**व्यावहारिक अनुशंसाएं:**
-1. **सुरक्षित बचत में रखें:** हर महीने ₹{format_inr(req_m)} की बचत पोस्ट ऑफिस आरडी (RD) या सुरक्षित बैंक खाते में रखें ताकि समय पर लक्ष्य पूरा हो सके।
-2. **महंगे लोन से बचें:** दोपहिया ऋण (14-18% ब्याज) से बचें; पहले से बचत करने से ब्याज देने के बजाय ब्याज मिलता है।
+**अतिरिक्त जानकारी:** वास्तविक मासिक आय, जरूरी खर्च, कर्ज की किस्तें और पहले से जमा बचत।
 
-**जोखिम व सीमाएं:**
-• वाहन के ऑन-रोड मूल्य में आरटीओ (RTO), बीमा और रोड टैक्स शामिल होते हैं, जो एक्स-शोरूम कीमत से 10-15% अधिक हो सकते हैं।
+**व्यावहारिक अनुशंसाएं:**
+1. पहले अपनी वास्तविक आय और जरूरी खर्चों का हिसाब लिखें।
+2. इस राशि को तभी लक्ष्य में रखें जब इतनी रकम वास्तव में हर महीने बचती हो। उपलब्ध अतिरिक्त रकम की जानकारी न होने पर वहनीयता तय नहीं की जा सकती।
 
 💬 *क्या ₹{format_inr(req_m)}/माह की बचत आपके मौजूदा मासिक बजट में आसानी से बैठती है?*"""
                     else:
-                        is_timeframe_change = timeframe_years == 2.0 and ("two" in msg_lower or "2" in msg_lower)
-                        tf_context_note = f" (down from ~₹8,069/mo for 1 year—reducing your monthly cash commitment by ~52%)" if is_timeframe_change else ""
+                        tf_context_note = ""
                         generated_answer = f"""### 🎯 {goal_name} Goal Feasibility Analysis
 
 **Direct Answer:**
@@ -4609,24 +4908,41 @@ To purchase your **{goal_name}** costing **₹{format_inr(target_amount)}** in *
 
 **Sanchay Feasibility Breakdown:**
 • **Target Corpus:** ₹{format_inr(target_amount)} in {timeframe_display_en}
-• **Required Monthly Savings:** **₹{format_inr(req_m)}/month** (at 7.0% p.a. safe debt/liquid yield)
+• **Required Monthly Savings:** **₹{format_inr(req_m)}/month** ({goal_return_note_en})
+• **Existing Savings:** Not provided; this baseline uses the full target amount.
+• **Affordability:** Unknown because your income, expenses, debts and monthly surplus are not provided.
 • **Total Principal Contributed:** ₹{format_inr(req_m * int(timeframe_years * 12))}
 • **Estimated Compound Interest Earned:** ₹{format_inr(target_amount - (req_m * int(timeframe_years * 12)))}
 • **Assessment:** {goal_res['message']}
 
+**Additional information needed:** Actual monthly take-home income, essential expenses, existing debt/EMIs, and current savings.
+
 **Practical Recommendations:**
-1. **Automate via Dedicated RD:** Open a 1-to-2 year Recurring Deposit with auto-debit on salary day so funds remain untouched until the milestone.
-2. **Avoid High-Interest Two-Wheeler Loans:** Personal/vehicle loans at 14%–18% interest add significant financing costs; pre-saving in safe debt yields interest instead of paying it.
+1. First record your actual income and essential expenses.
+2. Commit this amount only if it is genuinely left over each month. Affordability remains unknown without your declared surplus.
 
 **Risks & Assumptions:**
-• Vehicle on-road price includes RTO registration, insurance, and road taxes which typically add 10%–15% over the base price.
-• Assumes an illustrative 7.0% safe debt yield throughout the horizon.
+• No interest or investment return is assumed. Existing savings were not provided, so this is a baseline calculated against the full target amount.
 
 💬 *Does saving ₹{format_inr(req_m)}/month fit comfortably within your current monthly cashflow?*"""
 
             elif is_budget_query:
                 # 50/30/20 Budget Planning & Cashflow Allocation
-                inc = query_income or monthly_income_val or 30000.0
+                inc = query_income if query_income is not None else monthly_income_val
+                if inc is None:
+                    missing_income_answers = {
+                        "en": "I can explain the 50/30/20 budgeting method, but I cannot calculate your budget without your actual take-home income. Your income and expenses are currently unknown; I will not assume ₹30,000 or any other amount.",
+                        "hi": "मैं 50/30/20 बजट नियम समझा सकती हूँ, लेकिन आपकी वास्तविक मासिक आय के बिना बजट की रकम नहीं निकाल सकती। आपकी आय और खर्च अभी अज्ञात हैं; मैं ₹30,000 या कोई दूसरी राशि नहीं मानूँगी।",
+                        "hinglish": "Main 50/30/20 rule samjha sakta hoon, lekin actual take-home income ke bina budget calculate nahi karunga. Aapki income aur expenses abhi unknown hain; main ₹30,000 ya koi amount assume nahi karunga."
+                    }
+                    return SakhiChatResponse(
+                        answer=missing_income_answers.get(lang, missing_income_answers["en"]),
+                        language=lang,
+                        intent="FINANCIAL_COACH",
+                        sources=[],
+                        eligibility_result="ADDITIONAL_INFORMATION_REQUIRED",
+                        suggested_prompts=["How do I track my expenses?", "How do I calculate monthly surplus?"]
+                    )
                 b_res = calculate_budget(monthly_income=inc)
                 tools_executed.append({"name": "calculate_budget", "result": b_res})
 
@@ -4868,56 +5184,61 @@ Disciplined financial planning starts with understanding your monthly cashflow, 
         }
         lang_instruction = lang_descriptions.get(lang, "clear, engaging English")
 
-        # 1. Attempt Gemini Generation with Conversational Instructions
+        # 1. Attempt Gemini generation with validated conversation history.
         client = self.get_client()
         generated_answer = None
+        gemini_model_used = None
+        fallback_reason = None
 
         if client and self.api_key:
-            system_instruction = f"""You are Sakhi, an intelligent, warm, articulate, and versatile AI conversational companion developed for SANCHAY.
-{user_name_clause}While you specialize in Indian personal finance, budgeting, and sovereign government schemes, you are versatile, friendly, and fully capable of answering everyday questions, general knowledge, technology explanations, career advice, and casual conversation.
+            system_instruction = f"""You are Sakhi, SANCHAY's warm, natural, helpful conversational companion.
+{user_name_clause}You can answer ordinary questions and have natural conversations, as well as help with Indian government schemes, free benefits, LIC information, budgeting, financial education and goal planning.
 
-Core Guidelines:
-1. Direct & Helpful: Answer the user's question directly, clearly, and informatively.
-2. Tone: Warm, approachable, polite, and intelligent.
-3. Language: Write in {lang_instruction}. If the user writes in Hinglish, respond naturally in Hinglish.
-4. No Rigid Refusals: Never refuse a question simply because it is non-financial or non-governmental.
-5. Safety Boundaries:
-   - For medical topics: Provide general educational information and suggest consulting a licensed medical professional.
-   - For legal topics: Provide general educational information and suggest consulting a qualified advocate.
-   - For stock tips or day trading: Explain that Sanchay focuses on safe wealth building and sovereign instruments, and suggest consulting a SEBI-registered advisor for equities.
-6. Context: Seamlessly reference conversation history when the user's question depends on earlier context.
+Conversation rules:
+1. Answer the user's latest question directly. Do not introduce yourself again unless asked.
+2. Understand follow-up questions from conversation history. If a reference is unclear, ask one short clarifying question.
+3. Sound like a thoughtful human assistant: warm, clear, concise and natural. Avoid rigid templates, repeated feature lists and unsolicited navigation prompts.
+4. Never invent user details, eligibility, current rates, official rules or financial figures. Ask when an important fact is missing.
+5. Keep government schemes, free benefits, LIC and financial information separate unless the user explicitly asks to compare them.
+6. If the user asks for an explanation only or says no investment advice, do not add investment products, schemes, SIP/PPF suggestions or promotional follow-ups.
+7. Write in {lang_instruction}. If the user writes in Hinglish, reply naturally in Hinglish.
+8. For medical or legal topics, provide general educational information and recommend a qualified professional where appropriate.
 """
             candidate_models = ["gemini-flash-lite-latest", "gemini-3.8-flash", "gemini-flash-latest"]
             for target_model in candidate_models:
                 try:
                     import google.generativeai as genai
-                    history_parts = []
-                    if context.get("history"):
-                        for turn in context.get("history")[-6:]:
-                            r = "user" if turn.get("sender") == "user" else "model"
-                            t = turn.get("text")
-                            if t:
-                                history_parts.append(genai.protos.Content(role=r, parts=[genai.protos.Part(text=t)]))
-
-                    model_instance = genai.GenerativeModel(
-                        model_name=target_model,
-                        system_instruction=system_instruction
-                    )
+                    history_parts = [
+                        genai.protos.Content(role=turn["role"], parts=[genai.protos.Part(text=turn["text"])])
+                        for turn in normalize_gemini_history(context.get("history"))
+                    ]
+                    logger.info("SAKHI_GEMINI event=request_started intent=GENERAL_CONVERSATION model=%s history_messages=%s", target_model, len(history_parts))
+                    model_instance = genai.GenerativeModel(model_name=target_model, system_instruction=system_instruction)
                     chat_session = model_instance.start_chat(history=history_parts)
                     res = chat_session.send_message(
                         message,
                         generation_config={"temperature": 0.4, "max_output_tokens": 1000},
-                        request_options={"timeout": 6.0}
+                        request_options={"timeout": 8.0}
                     )
                     if res and res.text:
                         generated_answer = res.text.strip()
+                        gemini_model_used = target_model
+                        logger.info("SAKHI_GEMINI event=response_received intent=GENERAL_CONVERSATION model=%s", target_model)
                         break
-                except Exception:
-                    continue
+                    logger.warning("SAKHI_GEMINI event=empty_response intent=GENERAL_CONVERSATION model=%s", target_model)
+                except Exception as exc:
+                    logger.warning("SAKHI_GEMINI event=request_failed intent=GENERAL_CONVERSATION model=%s error_type=%s", target_model, type(exc).__name__)
+        else:
+            fallback_reason = "client_unavailable"
 
-        # 2. High-Quality Deterministic Offline Fallback for General Queries
+        # Offline fallback is explicitly identified; never imply that it was a live AI answer.
         if not generated_answer:
+            fallback_reason = fallback_reason or "model_request_failed_or_empty"
+            logger.warning("SAKHI_GEMINI event=fallback_used intent=GENERAL_CONVERSATION reason=%s", fallback_reason)
             generated_answer = self._generate_offline_general_response(message, lang)
+            response_provider = "offline"
+        else:
+            response_provider = "gemini"
 
         return SakhiChatResponse(
             answer=generated_answer,
@@ -4926,16 +5247,11 @@ Core Guidelines:
             sources=[],
             eligibility_result=None,
             guardrail_applied=None,
-            suggested_prompts=(
-                ["स्मार्ट बजट कैसे बनाएं?", "पब्लिक प्रोविडेंट फंड (PPF) क्या है?", "मेरी बाइक लक्ष्य योजना", "Find My Schemes"]
-                if lang == "hi" else
-                ["How do I manage a 30k salary?", "What is compound interest?", "Can I buy a bike next year?", "What is PPF?"]
-            ),
-            action_buttons=[
-                SakhiActionButton(label="Smart Budget", action="navigate", payload={"path": "/budget"}),
-                SakhiActionButton(label="Goal Simulator", action="navigate", payload={"path": "/goals"}),
-                SakhiActionButton(label="Explore Schemes", action="navigate", payload={"path": "/explore"})
-            ]
+            suggested_prompts=[],
+            action_buttons=[],
+            response_provider=response_provider,
+            model_name=gemini_model_used,
+            fallback_reason=fallback_reason
         )
 
     def _generate_offline_general_response(self, message: str, lang: str = "en") -> str:
@@ -5045,18 +5361,16 @@ Excelling in a professional interview requires a structured, confident approach 
 
 I hope that brought a smile! How else can I assist you today—whether with personal budgeting, milestone planning, or any everyday questions?"""
 
-        # 5. General Conversational Fallback
-        if lang == "hi":
-            return """मैं **सखी (Sakhi)** हूँ — संचय की समझदार और मददगार AI सहायिका! 🌟
-
-मैं आपकी बातचीत, सामान्य ज्ञान, करियर मार्गदर्शन और दैनिक प्रश्नों में सहायता करने के लिए हमेशा तैयार हूँ। इसके साथ ही, मैं आपकी व्यक्तिगत वित्तीय योजना, बजट (50/30/20 नियम) और भारत सरकार की प्रमाणित योजनाओं में भी विशेषज्ञ हूँ।
-
-👉 *आप मुझसे सामान्य ज्ञान, अध्ययन, करियर या अपनी बचत योजना के बारे में खुलकर पूछ सकते हैं!*"""
-        return """I am **Sakhi** — Sanchay's intelligent, friendly AI conversational assistant! 🌟
-
-I am delighted to assist you with general knowledge, everyday questions, technology concepts, career guidance, and conversational topics. In addition, I specialize in personal finance, disciplined budgeting (such as the 50/30/20 rule), and Government of India sovereign savings schemes.
-
-👉 *Feel free to ask me any question—whether about everyday topics, general knowledge, or planning your future savings!*"""
+        # 5. Honest fallback when no matching offline answer exists.
+        offline_messages = {
+            "en": "I'm having trouble reaching my live AI service right now, so I don't want to guess at an answer. Please try again in a moment.",
+            "hi": "अभी मेरा लाइव AI सेवा से संपर्क नहीं हो पा रहा है, इसलिए मैं अनुमान लगाकर जवाब नहीं देना चाहती। कृपया थोड़ी देर बाद फिर कोशिश करें।",
+            "hinglish": "Abhi live AI service se connection nahi ho pa raha, isliye main guess karke jawab nahi dungi. Thodi der baad phir try karna.",
+            "mr": "सध्या माझा लाइव्ह AI सेवेशी संपर्क होत नाही, त्यामुळे अंदाजाने उत्तर देणार नाही. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा.",
+            "bn": "এই মুহূর্তে লাইভ AI পরিষেবার সঙ্গে সংযোগ হচ্ছে না, তাই অনুমান করে উত্তর দিতে চাই না। অনুগ্রহ করে একটু পরে আবার চেষ্টা করুন।",
+            "te": "ప్రస్తుతం లైవ్ AI సేవకు కనెక్ట్ కాలేకపోతున్నాను. ఊహించి సమాధానం ఇవ్వను. దయచేసి కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి."
+        }
+        return offline_messages.get(lang, offline_messages["en"])
 
 
     def generate_grounded_response(self, message: str, language: str = "en", context: Optional[Dict[str, Any]] = None) -> SakhiChatResponse:

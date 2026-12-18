@@ -1,5 +1,8 @@
+import os
 import time
+import logging
 from collections import defaultdict
+from threading import Lock
 from fastapi import APIRouter, HTTPException, Request
 from app.schemas import (
     SakhiChatRequest, SakhiChatResponse,
@@ -9,18 +12,28 @@ from app.services.gemini_adapter import sakhi_adapter
 
 router = APIRouter(prefix="/sakhi", tags=["Sakhi Assistant (AI)"])
 
-# Rate limit: 120 requests per minute
+# Rate limit: 120 requests per minute per client IP.
 _rate_limits = defaultdict(list)
+_rate_limit_lock = Lock()
 RATE_LIMIT_WINDOW = 60  # seconds
 MAX_REQUESTS_PER_WINDOW = 120
+logger = logging.getLogger(__name__)
 
 
 def check_rate_limit(client_ip: str):
     now = time.time()
-    timestamps = _rate_limits[client_ip]
-    _rate_limits[client_ip] = [t for t in timestamps if now - t < RATE_LIMIT_WINDOW]
-    if len(_rate_limits[client_ip]) >= MAX_REQUESTS_PER_WINDOW:
-        pass  # In production, gracefully continue rather than hard erroring out
+    with _rate_limit_lock:
+        timestamps = [t for t in _rate_limits[client_ip] if now - t < RATE_LIMIT_WINDOW]
+        if len(timestamps) >= MAX_REQUESTS_PER_WINDOW:
+            _rate_limits[client_ip] = timestamps
+            raise HTTPException(status_code=429, detail="Too many Sakhi requests. Please try again shortly.")
+        timestamps.append(now)
+        _rate_limits[client_ip] = timestamps
+        # Bound memory for long-running processes.
+        if len(_rate_limits) > 5000:
+            stale = [ip for ip, values in _rate_limits.items() if not values or now - values[-1] >= RATE_LIMIT_WINDOW]
+            for ip in stale:
+                _rate_limits.pop(ip, None)
 
 
 @router.post("/chat", response_model=SakhiChatResponse)
@@ -43,17 +56,21 @@ def chat_with_sakhi(req: SakhiChatRequest, request: Request):
             language=req.language,
             context=context_dict
         )
+        logger.info(
+            "SAKHI_CHAT event=completed intent=%s provider=%s model=%s fallback_reason=%s",
+            getattr(response, "intent", None),
+            getattr(response, "response_provider", None),
+            getattr(response, "model_name", None),
+            getattr(response, "fallback_reason", None)
+        )
         return response
     except Exception as e:
-        import traceback
-        err_trace = traceback.format_exc()
-        print(f"[SAKHI_ERROR] Exception in chat_with_sakhi for message '{req.message}': {e}")
-        print(err_trace)
+        logger.exception("Sakhi chat failed (message omitted for privacy): %s", type(e).__name__)
 
         from app.services.language_service import detect_user_language
         err_lang = detect_user_language(req.message, fallback_lang=req.language)
         err_msgs = {
-            "en": "I am **Sakhi** — Sanchay's Verified Scheme Assistant.\n\nI encountered an issue understanding that question. Please rephrase your query with verified details or choose from the options below.",
+            "en": "I am **Sakhi** — Sanchay's conversational assistant.\n\nI had trouble processing that message. Please rephrase your query with verified details or choose from the options below.",
             "hi": "मैं **सखी** हूँ — संचय की सत्यापित सरकारी योजना सहायक।\n\nमुझे आपके प्रश्न को समझने में कठिनाई हुई। कृपया अपना प्रश्न पुनः स्पष्ट रूप से लिखें या नीचे दिए गए विकल्पों में से चुनें।",
             "mr": "मी **सखी** आहे — संचयची अधिकृत सरकारी योजना सहाय्यक.\n\nमला आपला प्रश्न समजण्यात अडचण आली आहे. कृपया आपला प्रश्न पुन्हा स्पष्टपणे विचारा किंवा खालील पर्यायांमधून निवडा.",
             "bn": "আমি **সখী** — সঞ্চয়ের যাচাইকৃত সরকারি স্কিম সহায়ক।\n\nআপনার প্রশ্নটি বুঝতে কিছুটা সমস্যা হয়েছে। অনুগ্রহ করে আপনার প্রশ্নটি পুনরায় লিখুন অথবা নিচের বিকল্পগুলি থেকে বেছে নিন।",
@@ -78,21 +95,24 @@ def query_sakhi_legacy(req: SakhiQueryRequest, request: Request):
     client_ip = request.client.host if request.client else "127.0.0.1"
     check_rate_limit(client_ip)
 
-    chat_res = sakhi_adapter.chat(
-        message=req.query,
-        language=req.language
-    )
-
-    return SakhiQueryResponse(
-        answer=chat_res.answer,
-        language=chat_res.language,
-        suggested_prompts=chat_res.suggested_prompts,
-        disclaimer=chat_res.disclaimer
-    )
+    try:
+        chat_res = sakhi_adapter.chat(message=req.query, language=req.language)
+        return SakhiQueryResponse(
+            answer=chat_res.answer, language=chat_res.language,
+            suggested_prompts=chat_res.suggested_prompts, disclaimer=chat_res.disclaimer
+        )
+    except Exception as exc:
+        logger.error("Legacy Sakhi query failed (%s); user query omitted for privacy.", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Sakhi is temporarily unavailable. Please try again.") from exc
 
 
 @router.get("/validate_sakhi_suite")
 def validate_sakhi_suite():
+    # This diagnostic triggers multiple paid model calls. It is disabled by default
+    # and must never be exposed as a public production endpoint.
+    if (os.getenv("ENABLE_SAKHI_DIAGNOSTICS", "").strip().lower() != "true"
+            or os.getenv("ENVIRONMENT", "").strip().lower() != "test"):
+        raise HTTPException(status_code=404, detail="Not found")
     results = {}
     from app.services.profile_extractor import extract_user_profile_facts
     from app.services.sakhi_lic_handler import detect_query_domain

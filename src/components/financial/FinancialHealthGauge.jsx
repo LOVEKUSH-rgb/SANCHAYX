@@ -1,3 +1,4 @@
+import { useLanguage } from '../../context/LanguageContext';
 import React from 'react';
 import { 
   ShieldCheck, 
@@ -16,10 +17,11 @@ import {
 } from 'lucide-react';
 
 export const FinancialHealthGauge = ({ calculationResult }) => {
+  const { t } = useLanguage();
   if (!calculationResult) {
     return (
       <div className="bg-white border border-[#E7ECE8] rounded-3xl p-8 text-center text-[#66736C] shadow-card">
-        Enter your financial details to generate your Financial Resilience Score.
+        {t('financial.enterDetails', 'Enter your financial details to generate your Financial Resilience Score.')}
       </div>
     );
   }
@@ -103,13 +105,13 @@ export const FinancialHealthGauge = ({ calculationResult }) => {
           <div className="flex items-center gap-2">
             <HeartPulse className="w-5 h-5 text-[#176B50]" />
             <h2 className="text-lg sm:text-xl font-bold text-[#202B26] tracking-tight font-serif">
-              Financial Resilience Score
+              {t('financial.financialScore')}
             </h2>
           </div>
           <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold tracking-wider uppercase border ${
             hasIncome ? currentGrade.badgeBg : 'bg-slate-100 text-[#66736C] border-slate-200'
           }`}>
-            {hasIncome ? currentGrade.label : 'PENDING INPUTS'}
+            {hasIncome ? currentGrade.label : t('financial.pendingInputs')}
           </span>
         </div>
 
@@ -173,14 +175,14 @@ export const FinancialHealthGauge = ({ calculationResult }) => {
 
           {/* Grade Narrative */}
           <div className="text-center sm:text-left max-w-xs">
-            <div className="text-xs font-mono uppercase tracking-wider text-[#66736C]">Composite Health Grade</div>
+            <div className="text-xs font-mono uppercase tracking-wider text-[#66736C]">{t('financial.compositeGrade')}</div>
             <div className="text-xl sm:text-2xl font-bold mt-1" style={{ color: hasIncome ? currentGrade.color : '#66736C' }}>
               {hasIncome ? currentGrade.label : 'PENDING INCOME DECLARATION'}
             </div>
             <p className="text-xs text-[#66736C] mt-2 leading-relaxed">
               {hasIncome
                 ? currentGrade.desc
-                : 'Enter your monthly take-home income and expenses in the Budget Planner to calculate your verified Financial Resilience Score.'}
+                : t('financial.enterIncomeHint', 'Enter your monthly take-home income and expenses in the Budget Planner to calculate your verified Financial Resilience Score.') }
             </p>
           </div>
         </div>
@@ -189,7 +191,7 @@ export const FinancialHealthGauge = ({ calculationResult }) => {
         <div className="mt-6">
           <div className="text-xs font-mono font-bold uppercase tracking-wider text-[#66736C] mb-3 flex items-center gap-1.5">
             <Award className="w-3.5 h-3.5 text-[#176B50]" />
-            <span>Four Resilience Pillars (25 Points Each)</span>
+            <span>{t('financial.resiliencePillars')}</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -197,7 +199,7 @@ export const FinancialHealthGauge = ({ calculationResult }) => {
             <div className="p-4 rounded-2xl bg-[#FAFAFC] border border-[#E7ECE8] flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between text-xs font-mono mb-1">
-                  <span className="font-semibold text-[#202B26]">1. Surplus Capacity</span>
+                  <span className="font-semibold text-[#202B26]">1. {t('financial.surplusCapacity')}</span>
                   <span className="text-[#176B50] font-bold">{hasIncome ? `${savings_score.toFixed(1)} / 25` : '— / 25'}</span>
                 </div>
                 <div className="w-full bg-[#E7ECE8] rounded-full h-1.5 overflow-hidden my-2">
@@ -217,7 +219,7 @@ export const FinancialHealthGauge = ({ calculationResult }) => {
             <div className="p-4 rounded-2xl bg-[#FAFAFC] border border-[#E7ECE8] flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between text-xs font-mono mb-1">
-                  <span className="font-semibold text-[#202B26]">2. Emergency Runway</span>
+                  <span className="font-semibold text-[#202B26]">2. {t('financial.emergencyRunway')}</span>
                   <span className="text-teal-700 font-bold">{emergency_runway_months > 0 ? `${emergency_score.toFixed(1)} / 25` : '— / 25'}</span>
                 </div>
                 <div className="w-full bg-[#E7ECE8] rounded-full h-1.5 overflow-hidden my-2">
@@ -237,7 +239,7 @@ export const FinancialHealthGauge = ({ calculationResult }) => {
             <div className="p-4 rounded-2xl bg-[#FAFAFC] border border-[#E7ECE8] flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between text-xs font-mono mb-1">
-                  <span className="font-semibold text-[#202B26]">3. EMI Debt Ratio</span>
+                  <span className="font-semibold text-[#202B26]">3. {t('financial.emiRatio')}</span>
                   <span className="text-amber-700 font-bold">{hasIncome ? `${emi_score.toFixed(1)} / 25` : '— / 25'}</span>
                 </div>
                 <div className="w-full bg-[#E7ECE8] rounded-full h-1.5 overflow-hidden my-2">
@@ -257,7 +259,7 @@ export const FinancialHealthGauge = ({ calculationResult }) => {
             <div className="p-4 rounded-2xl bg-[#FAFAFC] border border-[#E7ECE8] flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between text-xs font-mono mb-1">
-                  <span className="font-semibold text-[#202B26]">4. Protection Buffer</span>
+                  <span className="font-semibold text-[#202B26]">4. {t('financial.protectionBuffer')}</span>
                   <span className="text-sky-700 font-bold">{protection_score.toFixed(1)} / 25</span>
                 </div>
                 <div className="w-full bg-[#E7ECE8] rounded-full h-1.5 overflow-hidden my-2">

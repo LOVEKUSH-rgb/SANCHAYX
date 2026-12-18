@@ -22,7 +22,11 @@ CATEGORY_ALIASES = {
     "BUSINESS": ["BUSINESS", "BUSINESS & MSME", "MSME", "SELF EMPLOYMENT"],
     "BUSINESS & MSME": ["BUSINESS", "BUSINESS & MSME", "MSME", "SELF EMPLOYMENT"],
     "FINANCIAL_INCLUSION": ["FINANCIAL_INCLUSION", "FINANCIAL INCLUSION", "BANKING ACCESS"],
-    "FINANCIAL INCLUSION": ["FINANCIAL_INCLUSION", "FINANCIAL INCLUSION", "BANKING ACCESS"]
+    "FINANCIAL INCLUSION": ["FINANCIAL_INCLUSION", "FINANCIAL INCLUSION", "BANKING ACCESS"],
+    "SENIOR_CITIZEN": ["SENIOR_CITIZEN", "SENIOR CITIZEN", "SENIOR CITIZENS"],
+    "SENIOR CITIZEN": ["SENIOR_CITIZEN", "SENIOR CITIZEN", "SENIOR CITIZENS"],
+    "DISABILITY": ["DISABILITY", "DISABILITY SUPPORT", "PERSONS WITH DISABILITIES"],
+    "CHILD_WELFARE": ["CHILD_WELFARE", "CHILD WELFARE", "CHILD WELFARE & DEVELOPMENT"]
 }
 
 GOAL_ALIASES = {
@@ -37,6 +41,33 @@ GOAL_ALIASES = {
     "HOUSING": ["housing", "home_construction", "home_purchase"],
     "BUSINESS": ["business", "self_employment", "livelihood_support"]
 }
+
+HISTORICAL_LIFECYCLE_STATES = (
+    "closed_to_new_applicants",
+    "superseded",
+    "discontinued",
+    "legacy",
+)
+HISTORICAL_OPERATIONAL_STATES = (
+    "closed_to_new_applicants",
+    "superseded",
+    "discontinued",
+)
+
+
+def _historical_scheme_query() -> Dict[str, Any]:
+    """Match lifecycle states understood by the frontend, including legacy-shaped records."""
+    return {
+        "$or": [
+            {"status.legacy": True},
+            {"legacy": True},
+            {"status.active": False},
+            {"active": False},
+            {"status.lifecycle_status": {"$in": list(HISTORICAL_LIFECYCLE_STATES)}},
+            {"lifecycle_status": {"$in": list(HISTORICAL_LIFECYCLE_STATES)}},
+            {"operational_status": {"$in": list(HISTORICAL_OPERATIONAL_STATES)}},
+        ]
+    }
 
 
 def search_schemes(
@@ -67,29 +98,30 @@ def search_schemes(
     col = get_schemes_collection()
     and_conditions = []
 
+    historical_query = _historical_scheme_query()
     if include_legacy:
         if active_only:
             and_conditions.append({
-                "$or": [{"status.active": True}, {"active": True}, {"status.legacy": True}]
+                "$or": [
+                    {"status.active": True},
+                    {"active": True},
+                    historical_query,
+                ]
             })
     else:
         if active_only:
             and_conditions.append({
                 "$or": [{"status.active": True}, {"active": True}]
             })
-        and_conditions.append({
-            "status.legacy": {"$ne": True}
-        })
+        # The default catalog must not expose records that the frontend labels historical,
+        # even when a source omitted status.legacy=True.
+        and_conditions.append({"$nor": [historical_query]})
 
     if verified is not None:
         if verified:
-            and_conditions.append({
-                "$or": [
-                    {"verification.status": "VERIFIED"},
-                    {"verification_status": "verified"},
-                    {"verified": True}
-                ]
-            })
+            and_conditions.append({"verification.status": "VERIFIED"})
+        else:
+            and_conditions.append({"verification.status": {"$ne": "VERIFIED"}})
 
     # Category filtering
     if category and category.upper() != "ALL" and category.lower() != "all":
@@ -105,9 +137,7 @@ def search_schemes(
     if goal and goal.lower() != "all":
         goal_key = goal.upper().strip()
         matching_goals = GOAL_ALIASES.get(goal_key, [goal.lower().strip(), goal.upper().strip()])
-        and_conditions.append({
-            "goals": {"$in": matching_goals}
-        })
+        and_conditions.append({"goals": {"$in": matching_goals}})
 
     # Jurisdiction Level & State/UT filtering
     level_clean = level.strip().lower() if isinstance(level, str) and level.strip().lower() not in ("", "all") else None
@@ -150,35 +180,21 @@ def search_schemes(
         for tok in tokens:
             regex_pattern = {"$regex": re.escape(tok), "$options": "i"}
             token_clauses = [
-                {"scheme_id": regex_pattern},
-                {"id": regex_pattern},
-                {"name.en": regex_pattern},
-                {"name.hi": regex_pattern},
-                {"name.mr": regex_pattern},
-                {"name.bn": regex_pattern},
-                {"name.te": regex_pattern},
-                {"name": regex_pattern},
-                {"short_name": regex_pattern},
-                {"search.keywords": regex_pattern},
-                {"category": regex_pattern},
-                {"sub_category": regex_pattern},
-                {"scheme_type": regex_pattern},
-                {"goals": regex_pattern},
-                {"tags": regex_pattern},
-                {"life_stages": regex_pattern},
-                {"ownership.ministry": regex_pattern},
-                {"ownership.department": regex_pattern},
-                {"ownership.state": regex_pattern},
-                {"authority": regex_pattern},
+                {"scheme_id": regex_pattern}, {"id": regex_pattern},
+                {"name.en": regex_pattern}, {"name.hi": regex_pattern},
+                {"name.mr": regex_pattern}, {"name.bn": regex_pattern},
+                {"name.te": regex_pattern}, {"name": regex_pattern},
+                {"short_name": regex_pattern}, {"search.keywords": regex_pattern},
+                {"category": regex_pattern}, {"sub_category": regex_pattern},
+                {"scheme_type": regex_pattern}, {"goals": regex_pattern},
+                {"tags": regex_pattern}, {"life_stages": regex_pattern},
+                {"ownership.ministry": regex_pattern}, {"ownership.department": regex_pattern},
+                {"ownership.state": regex_pattern}, {"authority": regex_pattern},
                 {"verification.source_authority": regex_pattern},
-                {"benefits.summary": regex_pattern},
-                {"benefits.amount": regex_pattern},
-                {"benefits.tax_benefit": regex_pattern},
-                {"description": regex_pattern},
-                {"short_description": regex_pattern},
-                {"full_description": regex_pattern},
-                {"target_groups": regex_pattern},
-                {"target_users": regex_pattern},
+                {"benefits.summary": regex_pattern}, {"benefits.amount": regex_pattern},
+                {"benefits.tax_benefit": regex_pattern}, {"description": regex_pattern},
+                {"short_description": regex_pattern}, {"full_description": regex_pattern},
+                {"target_groups": regex_pattern}, {"target_users": regex_pattern},
                 {"eligibility.occupation": regex_pattern},
                 {"eligibility.special_conditions": regex_pattern},
                 {"eligibility.residency": regex_pattern},
@@ -196,5 +212,4 @@ def search_schemes(
     skip = max(0, (page - 1) * page_size)
     cursor = col.find(query).skip(skip).limit(page_size)
     results = list(cursor)
-
     return results, total

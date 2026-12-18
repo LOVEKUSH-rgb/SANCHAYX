@@ -56,7 +56,7 @@ export const LICPage = () => {
       }
     }
     loadLicData();
-  }, []);
+  }, [currentLang]);
 
   // Filtered Plans Logic
   const filteredPlans = plans.filter((plan) => {

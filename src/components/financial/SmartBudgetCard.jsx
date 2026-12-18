@@ -1,3 +1,4 @@
+import { useLanguage } from '../../context/LanguageContext';
 import React, { useState } from 'react';
 import { 
   Wallet, 
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 
 export const SmartBudgetCard = ({ values, onChange, calculationResult, onReset, onFillSample, showInsurance = true }) => {
+  const { t } = useLanguage();
   const [incomeMode, setIncomeMode] = useState('monthly'); // 'monthly' | 'annual'
 
   const {
@@ -71,13 +73,13 @@ export const SmartBudgetCard = ({ values, onChange, calculationResult, onReset, 
         <div>
           <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#E7F1EB] border border-[#D5E4DC] text-[#176B50] text-xs font-mono font-medium mb-2">
             <Wallet className="w-3.5 h-3.5 text-[#176B50]" />
-            <span>Monthly Budget Planner</span>
+            <span>{t('financial.monthlyBudget')}</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-bold text-[#202B26] tracking-tight font-serif">
-            Plan Your Monthly Cashflow
+            {t('financial.planCashflow')}
           </h2>
           <p className="text-xs sm:text-sm text-[#66736C] mt-1">
-            Organize your monthly income, living expenses, and loan EMIs to uncover your available savings capacity.
+            {t('financial.cashflowIntro')}
           </p>
         </div>
 
@@ -90,7 +92,7 @@ export const SmartBudgetCard = ({ values, onChange, calculationResult, onReset, 
               title="Populate demo sample data"
             >
               <Sparkles className="w-3.5 h-3.5 text-[#176B50]" />
-              <span>Fill Sample Data</span>
+              <span>{t('financial.fillSample')}</span>
             </button>
           )}
 
@@ -102,7 +104,7 @@ export const SmartBudgetCard = ({ values, onChange, calculationResult, onReset, 
               title="Reset fields to empty"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset Fields</span>
+              <span>{t('financial.resetFields')}</span>
             </button>
           )}
         </div>
@@ -114,7 +116,7 @@ export const SmartBudgetCard = ({ values, onChange, calculationResult, onReset, 
         <div className="bg-[#FAFAFC] p-4 rounded-2xl border border-[#E7ECE8]">
           <div className="flex items-center justify-between mb-2">
             <label className="text-xs font-mono font-bold text-[#202B26] uppercase tracking-wider flex items-center gap-1.5">
-              <span>Take-Home Household Income</span>
+              <span>{t('financial.income')}</span>
             </label>
             <div className="inline-flex bg-white p-0.5 rounded-lg border border-[#E7ECE8] text-[11px] font-mono shadow-sm">
               <button
@@ -177,7 +179,7 @@ export const SmartBudgetCard = ({ values, onChange, calculationResult, onReset, 
           <div className="bg-[#FAFAFC] p-4 rounded-2xl border border-[#E7ECE8]">
             <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-[#202B26] uppercase tracking-wider mb-1.5">
               <Home className="w-3.5 h-3.5 text-[#176B50]" />
-              <span>Basic Monthly Expenses</span>
+              <span>{t('financial.basicExpenses')}</span>
             </div>
             <div className="relative">
               <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#66736C] font-mono text-sm">₹</span>
@@ -198,7 +200,7 @@ export const SmartBudgetCard = ({ values, onChange, calculationResult, onReset, 
           <div className="bg-[#FAFAFC] p-4 rounded-2xl border border-[#E7ECE8]">
             <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-[#202B26] uppercase tracking-wider mb-1.5">
               <ShoppingBag className="w-3.5 h-3.5 text-teal-600" />
-              <span>Personal & Fun Expenses</span>
+              <span>{t('financial.personalExpenses')}</span>
             </div>
             <div className="relative">
               <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#66736C] font-mono text-sm">₹</span>
@@ -219,7 +221,7 @@ export const SmartBudgetCard = ({ values, onChange, calculationResult, onReset, 
           <div className="bg-[#FAFAFC] p-4 rounded-2xl border border-[#E7ECE8]">
             <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-[#202B26] uppercase tracking-wider mb-1.5">
               <CreditCard className="w-3.5 h-3.5 text-amber-600" />
-              <span>Loan & EMI Payments</span>
+              <span>{t('financial.loanPayments')}</span>
             </div>
             <div className="relative">
               <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#66736C] font-mono text-sm">₹</span>
@@ -240,7 +242,7 @@ export const SmartBudgetCard = ({ values, onChange, calculationResult, onReset, 
           <div className="bg-[#FAFAFC] p-4 rounded-2xl border border-[#E7ECE8]">
             <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-[#202B26] uppercase tracking-wider mb-1.5">
               <PiggyBank className="w-3.5 h-3.5 text-sky-600" />
-              <span>Emergency Savings</span>
+              <span>{t('financial.emergencySavings')}</span>
             </div>
             <div className="relative">
               <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#66736C] font-mono text-sm">₹</span>
@@ -264,7 +266,7 @@ export const SmartBudgetCard = ({ values, onChange, calculationResult, onReset, 
             <div className="flex items-center justify-between text-xs font-mono">
               <span className="font-bold text-[#202B26] uppercase tracking-wider flex items-center gap-1.5">
                 <PieChart className="w-3.5 h-3.5 text-[#176B50]" />
-                <span>How Your Monthly Income is Allocated</span>
+                <span>{t('financial.incomeAllocation')}</span>
               </span>
               <span className="text-[11px] text-[#66736C] font-semibold">
                 Total: {formatINR(effectiveMonthlyIncome)}
@@ -333,7 +335,7 @@ export const SmartBudgetCard = ({ values, onChange, calculationResult, onReset, 
           <div className="flex items-center justify-between">
             <span className="text-xs font-mono font-bold text-[#202B26] uppercase tracking-wider flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-[#176B50]" />
-              <span>Insurance Protection Status</span>
+              <span>{t('financial.insuranceStatus')}</span>
             </span>
             <span className="text-[10px] font-mono text-[#66736C]">
               {has_life_insurance !== null && has_health_insurance !== null ? 'Status Declared' : 'Provisional (Unconfirmed)'}
@@ -343,7 +345,7 @@ export const SmartBudgetCard = ({ values, onChange, calculationResult, onReset, 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             {/* Life Insurance */}
             <div className="p-3 rounded-xl bg-white border border-[#E7ECE8] shadow-sm">
-              <div className="text-xs font-semibold text-[#202B26] mb-2">Life Insurance (Term / LIC)</div>
+              <div className="text-xs font-semibold text-[#202B26] mb-2">{t('financial.lifeInsurance')}</div>
               <div className="grid grid-cols-3 gap-1.5 text-[11px] font-mono">
                 <button
                   type="button"
@@ -383,7 +385,7 @@ export const SmartBudgetCard = ({ values, onChange, calculationResult, onReset, 
 
             {/* Health Insurance */}
             <div className="p-3 rounded-xl bg-white border border-[#E7ECE8] shadow-sm">
-              <div className="text-xs font-semibold text-[#202B26] mb-2">Health Insurance (Mediclaim)</div>
+              <div className="text-xs font-semibold text-[#202B26] mb-2">{t('financial.healthInsurance')}</div>
               <div className="grid grid-cols-3 gap-1.5 text-[11px] font-mono">
                 <button
                   type="button"

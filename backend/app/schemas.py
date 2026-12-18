@@ -422,6 +422,10 @@ class SakhiChatResponse(BaseModel):
     language: str = "en"
     suggested_prompts: List[str] = []
     action_buttons: List[SakhiActionButton] = []
+    # Provider diagnostics are safe metadata only; never expose prompts or credentials.
+    response_provider: Optional[str] = None
+    model_name: Optional[str] = None
+    fallback_reason: Optional[str] = None
     disclaimer: Optional[str] = "All scheme data is verified directly against official Government of India gazettes."
 
 
