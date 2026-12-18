@@ -4,7 +4,7 @@ import {
   MessageCircle, Landmark, Gift, ShieldCheck, Wallet, Target,
   Sparkles, ArrowUpRight
 } from 'lucide-react';
-import { fetchSchemes, fetchLicPlans, getFreeBenefits } from '../../services/api';
+import { API_BASE_URL, fetchSchemes, fetchLicPlans } from '../../services/api';
 
 const FEATURES = [
   { id: 'sakhi', title: 'Sakhi AI', subtitle: 'Your money companion', icon: MessageCircle, href: null, color: '#176B50', action: 'Ask Sakhi' },
@@ -31,7 +31,7 @@ export function FinancialGalaxy({ onOpenSakhi }) {
     let active = true;
     Promise.allSettled([
       fetchSchemes({ limit: 300 }),
-      getFreeBenefits({ status: 'active_listed' }),
+      fetch(`${API_BASE_URL}/api/v1/free-benefits?status=active_listed`).then((response) => {\n        if (!response.ok) throw new Error('Free Benefits API unavailable');\n        return response.json();\n      }),
       fetchLicPlans({})
     ]).then(([schemesResult, benefitsResult, licResult]) => {
       if (!active) return;
@@ -68,7 +68,7 @@ export function FinancialGalaxy({ onOpenSakhi }) {
         @media(prefers-reduced-motion:reduce){.financial-galaxy .galaxy-card{transition:none}}
       `}</style>
       <div className="galaxy-orbit" aria-hidden="true" />
-      <div className="relative z-10 grid grid-cols-2 gap-3 sm:gap-4">
+      <div className="galaxy-core relative z-10 mx-auto mb-5 flex h-[82px] w-[82px] flex-col items-center justify-center rounded-full border-[4px] border-[#E7D4A8] text-white ring-4 ring-white/70 sm:mb-6 sm:h-[96px] sm:w-[96px]">\n        <Sparkles size={18} className="mb-1 text-[#F2D89B]" />\n        <span className="text-xs font-extrabold tracking-[.16em]">SANCHAY</span>\n        <span className="mt-0.5 text-[7px] font-medium tracking-[.12em] text-white/75">FINANCIAL GALAXY</span>\n      </div>\n      <div className="relative z-10 grid grid-cols-2 gap-3 sm:gap-4">
         {FEATURES.map((feature, index) => {
           const Icon = feature.icon;
           const metric = metricFor(feature.id);
@@ -95,14 +95,7 @@ export function FinancialGalaxy({ onOpenSakhi }) {
           );
         })}
       </div>
-      <div className="pointer-events-none absolute left-1/2 top-1/2 z-20 hidden -translate-x-1/2 -translate-y-1/2 sm:block">
-        <div className="galaxy-core flex h-[104px] w-[104px] flex-col items-center justify-center rounded-full border-[5px] border-[#E7D4A8] text-white ring-4 ring-white/70">
-          <Sparkles size={19} className="mb-1 text-[#F2D89B]" />
-          <span className="text-sm font-extrabold tracking-[.16em]">SANCHAY</span>
-          <span className="mt-0.5 text-[8px] font-medium tracking-[.12em] text-white/75">FINANCIAL GALAXY</span>
-        </div>
-      </div>
-      <p className="mt-4 text-center text-[10px] text-[#77827C]">Explore SANCHAY's six connected tools. Catalogue figures load from the app's data services.</p>
+      <p className="mt-4 text-center text-[10px] text-[#77827C]">Explore SANCHAY's six connected tools. Catalogue counts appear only when the live services respond.</p>
     </div>
   );
 }
