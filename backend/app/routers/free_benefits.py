@@ -146,34 +146,42 @@ def _localized_free_benefit_fields(
     field_status = {}
     review_required = False
 
+    source_fallback = False
+
     for field_name in text_fields:
         original = benefit.get(field_name)
         if not isinstance(original, str) or not original.strip():
             continue
 
-        cached = get_cached_translation(
-            original,
-            target_language=language,
-            content_type="free_benefit",
-            content_id=benefit_id,
-            field_name=field_name,
-        )
-
-        translation = cached
-        if translation is None and generate_missing:
-            translation = translate_content(
+        # Always retain the authoritative source text as the safe fallback.
+        field_status[field_name] = "source"
+        translation = None
+        try:
+            translation = get_cached_translation(
                 original,
                 target_language=language,
                 content_type="free_benefit",
                 content_id=benefit_id,
                 field_name=field_name,
-                sensitive=True,
             )
 
-        if not isinstance(translation, dict):
-            continue
+            if translation is None and generate_missing:
+                translation = translate_content(
+                    original,
+                    target_language=language,
+                    content_type="free_benefit",
+                    content_id=benefit_id,
+                    field_name=field_name,
+                    sensitive=True,
+                )
+        except Exception:
+            # Translation is optional; an unavailable provider/cache must never
+            # prevent a user from reading the verified source-language benefit.
+            translation = None
 
-        translated_text = translation.get("text")
+        translated_text = (
+            translation.get("text") if isinstance(translation, dict) else None
+        )
         if isinstance(translated_text, str) and translated_text.strip():
             result[field_name] = translated_text.strip()
             field_status[field_name] = translation.get(
@@ -183,11 +191,15 @@ def _localized_free_benefit_fields(
                 translation.get("review_required") is True
                 or field_status[field_name] == "generated_unreviewed"
             )
+        else:
+            result[field_name] = original
+            source_fallback = True
 
     result["display_language"] = language
     result["translation_status"] = {
         "fields": field_status,
         "review_required": review_required,
+        "source_fallback": source_fallback,
     }
     return result
 
