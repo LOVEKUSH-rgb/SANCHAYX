@@ -107,7 +107,27 @@ export const FreeBenefitDetailsModal = ({ benefit, isOpen, onClose, onCheckEligi
 
         {/* Scrollable Body */}
         <div className="px-6 sm:px-8 py-6 overflow-y-auto space-y-6 text-sm text-slate-200 bg-[#08120d]">
-          
+          {(benefit.translation_status?.review_required || benefit.translation_status?.source_fallback) && (
+            <div
+              role="status"
+              className="p-3 rounded-xl bg-amber-950/40 border border-amber-500/30 text-[11.5px] text-amber-200 flex items-start gap-2"
+            >
+              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                {benefit.translation_status?.review_required && (
+                  <p>
+                    <strong>Machine-translated content:</strong> This translation has not been human-reviewed. Confirm eligibility conditions with the official source before applying.
+                  </p>
+                )}
+                {benefit.translation_status?.source_fallback && (
+                  <p>
+                    Some details are shown in their original source language because a translation is unavailable.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* What you get */}
           <div className="p-4 rounded-2xl bg-emerald-950/60 border border-emerald-500/30 space-y-1.5">
             <h3 className="font-serif font-bold text-sm text-emerald-300 flex items-center gap-2">
