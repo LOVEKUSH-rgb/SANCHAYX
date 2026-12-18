@@ -31,7 +31,10 @@ export function FinancialGalaxy({ onOpenSakhi }) {
     let active = true;
     Promise.allSettled([
       fetchSchemes({ limit: 300 }),
-      fetch(`${API_BASE_URL}/api/v1/free-benefits?status=active_listed`).then((response) => {\n        if (!response.ok) throw new Error('Free Benefits API unavailable');\n        return response.json();\n      }),
+      fetch(`${API_BASE_URL}/api/v1/free-benefits?status=active_listed`).then((response) => {
+        if (!response.ok) throw new Error('Free Benefits API unavailable');
+        return response.json();
+      }),
       fetchLicPlans({})
     ]).then(([schemesResult, benefitsResult, licResult]) => {
       if (!active) return;
@@ -68,7 +71,12 @@ export function FinancialGalaxy({ onOpenSakhi }) {
         @media(prefers-reduced-motion:reduce){.financial-galaxy .galaxy-card{transition:none}}
       `}</style>
       <div className="galaxy-orbit" aria-hidden="true" />
-      <div className="galaxy-core relative z-10 mx-auto mb-5 flex h-[82px] w-[82px] flex-col items-center justify-center rounded-full border-[4px] border-[#E7D4A8] text-white ring-4 ring-white/70 sm:mb-6 sm:h-[96px] sm:w-[96px]">\n        <Sparkles size={18} className="mb-1 text-[#F2D89B]" />\n        <span className="text-xs font-extrabold tracking-[.16em]">SANCHAY</span>\n        <span className="mt-0.5 text-[7px] font-medium tracking-[.12em] text-white/75">FINANCIAL GALAXY</span>\n      </div>\n      <div className="relative z-10 grid grid-cols-2 gap-3 sm:gap-4">
+      <div className="galaxy-core relative z-10 mx-auto mb-5 flex h-[82px] w-[82px] flex-col items-center justify-center rounded-full border-[4px] border-[#E7D4A8] text-white ring-4 ring-white/70 sm:mb-6 sm:h-[96px] sm:w-[96px]">
+        <Sparkles size={18} className="mb-1 text-[#F2D89B]" />
+        <span className="text-xs font-extrabold tracking-[.16em]">SANCHAY</span>
+        <span className="mt-0.5 text-[7px] font-medium tracking-[.12em] text-white/75">FINANCIAL GALAXY</span>
+      </div>
+      <div className="relative z-10 grid grid-cols-2 gap-3 sm:gap-4">
         {FEATURES.map((feature, index) => {
           const Icon = feature.icon;
           const metric = metricFor(feature.id);
